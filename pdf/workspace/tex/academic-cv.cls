@@ -393,7 +393,9 @@
         {}%
         {%
           \ifbool{isstart}{\setbool{isstart}{false}}{\acvHeaderSocialSep}%
-          \href{\@orcid}{{\color{orcidgreen}\aiOrcid}\acvHeaderIconSep\@orcid}%
+          % academicons.ttf has no U+0020 glyph; XeTeX probes it on first use of the
+          % icon and warns, so silence lost-char reporting just for the icon group.
+          \href{\@orcid}{{\color{orcidgreen}\tracinglostchars=0\aiOrcid}\acvHeaderIconSep\@orcid}%
         }%
       \ifthenelse{\isundefined{\@homepage}}%
         {}%
