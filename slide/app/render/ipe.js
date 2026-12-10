@@ -1,0 +1,31 @@
+// Ipe の図（.ipe が基準）を、HTML に置く画像にする。
+// OS の一時フォルダで ipetoipe -pdf と iperender -svg を走らせ、.ipe の隣には何も書かない。
+// SVG にできない環境では iperender -png（2 倍の解像度）にする。
+import { execFileSync } from "../web/shim/node.js";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from "../web/shim/fs.js";
+import { tmpdir } from "../web/shim/node.js";
+import { join } from "../web/shim/path.js";
+
+                                                                            
+
+/** PNG にするときの解像度（dpi）。72 dpi = 1 pt/px の 2 倍。 */
+const PNG_DPI = 144;
+
+export function renderIpe(srcPath        )          {
+  const dir = mkdtempSync(join(tmpdir(), "absm-ipe-"));
+  try {
+    const run = (cmd        , args          ) => execFileSync(cmd, args, { cwd: dir, stdio: ["ignore", "pipe", "pipe"] });
+    copyFileSync(srcPath, join(dir, "figure.ipe"));
+    run("ipetoipe", ["-pdf", "figure.ipe", "figure.pdf"]);
+    try {
+      run("iperender", ["-svg", "figure.pdf", "figure.svg"]);
+    } catch {
+      // SVG にできないときだけ PNG に落とす。
+    }
+    if (existsSync(join(dir, "figure.svg"))) return { mime: "image/svg+xml", data: readFileSync(join(dir, "figure.svg")) };
+    run("iperender", ["-png", "-resolution", String(PNG_DPI), "figure.pdf", "figure.png"]);
+    return { mime: "image/png", data: readFileSync(join(dir, "figure.png")) };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}

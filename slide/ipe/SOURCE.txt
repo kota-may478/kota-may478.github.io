@@ -1,0 +1,7 @@
+Ipe Web Edition（ipe/assets/ の index.js、index.css、ipe.wasm）のソースの所在
+
+上流:           https://github.com/otfried/ipe
+固定コミット:   1d6939ddfce208579adbf8916cb4ca8f2c455a0d
+作り直しの手順: agent-based-slide-maker の vendor/ipe-web/build.sh。上流のこのコミットを取り、無改造の UI のソースに、
+                入口 vendor/ipe-web/app/entry.ts と橋 src/figure/bridge.ts を足して束ねる（ipe.wasm も上流のソースから作る）。
+許諾:           ipe/LICENSE.txt（上流の LICENSE.txt の写し。GNU GPL 第 3 版以降）と ipe/GPL-3.0.txt（GNU GPL 第 3 版の本文）
