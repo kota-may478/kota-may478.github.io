@@ -16,7 +16,7 @@ export function renderIpe(srcPath        )          {
   const dir = mkdtempSync(join(tmpdir(), "absm-ipe-"));
   try {
     // ipetoipe が走らせる XeLaTeX に同梱フォントのフォルダを見せる（iperender にも渡すが害はない）。
-    const env = latexFontEnv();
+    const env = { ...latexFontEnv(), IPELATEXDIR: dir };
     const run = (cmd        , args          ) => execFileSync(cmd, args, { cwd: dir, env, stdio: ["ignore", "pipe", "pipe"] });
     copyFileSync(srcPath, join(dir, "figure.ipe"));
     run("ipetoipe", ["-pdf", "figure.ipe", "figure.pdf"]);

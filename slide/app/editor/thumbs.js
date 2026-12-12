@@ -5,9 +5,14 @@
 // 当てた後の複製からは section と .el の id 属性と data-steps を外す（文書全体から id で引く箇所と、.slide[data-steps] を数える箇所に当たらない）。
 // 列の骨格（枚数と番号）はいつも deck から作り、絵は id で引けるものだけを置く（舞台の枚数が deck と合わない間も）。
 // 並べ替えは pointer イベントのドラッグ（4px 未満の動きはクリック）で、HTML5 のドラッグ＆ドロップは使わない。
-// 目印: [data-slide-index="<i>"]（枚のボタン。aria-current、data-thumb-rev）、[data-thumb-picture]（絵の入れ物）
+// ステップ: 選んでいる枚のステップが 2 つ以上なら、その枚の li の中、枚のボタンの下に、ステップごとの小さいサムネイルを字下げして出す
+// （1 つなら出さない）。絵は枚の絵と同じ作り方（舞台の section の複製にそのステップを当てる）で、枚の鍵（thumbKey）ごとに持ち、
+// 鍵が変わった枚だけを作り直す（ステップとスライドの切り替えでは作り直さず、data-thumb-rev も増やさない）。ステップの一覧だけを
+// 付け替え、枚の li とボタンは作り直さない。ステップのボタンからは並べ替えのドラッグを始めない。
+// 目印: [data-slide-index="<i>"]（枚のボタン。aria-current、data-thumb-rev）、[data-thumb-picture]（絵の入れ物）、
+//   [data-step-list]（ステップの一覧）の [data-step="<s>"]（ステップのボタン。aria-current）
 import { applyStaticStep } from "../player/runtime.js";
-                                                      
+                                                              
 import { thumbKey } from "./view.js";
 
 /** ドラッグとみなす動きの下限（px）。 */
@@ -18,15 +23,21 @@ const DRAG_MIN = 4;
                             
                                      
                                        
+                            
+                        
   
 
-                                                                
+/** 枚の絵。section と slide はステップの絵の材料、steps はステップの絵（初めて出すときに作る）。 */
+                                                                                                                        
 
                       
                                              
                                                      
-                                                                                     
+     
                                                                                  
+                                    
+     
+                                                                                                                            
   
 
 /** サムネイルの列を list（ol）に作る。width は舞台の幅（縮める倍率の元）。 */
@@ -37,21 +48,55 @@ export function startThumbs(list                  , stageWidth        , handlers
   let shownIds                    ;
   let shownCurrent = -1;
   const thumbWidth = () => parseFloat(getComputedStyle(list).getPropertyValue("--ab-thumb-w")) || 168;
+  const stepWidth = () => parseFloat(getComputedStyle(list).getPropertyValue("--ab-step-thumb-w")) || 128;
 
-  function picture(section         , slide                              )              {
+  /** 枚の絵（最終ステップ）。 */
+  function picture(section         , slide        )              {
+    const pic = drawn(section, slide, slide.stepCount - 1, thumbWidth(), "ed-thumb-pic");
+    pic.dataset.thumbPicture = "";
+    return pic;
+  }
+
+  /** section の複製に step を当てて、幅 width に縮めた絵（クラス className の入れ物）。 */
+  function drawn(section         , slide        , step        , width        , className        )              {
     const clone = doc.importNode(section, true)               ;
-    applyStaticStep(doc, clone, slide, slide.stepCount - 1);
+    applyStaticStep(doc, clone, slide, step);
     clone.removeAttribute("id");
     clone.removeAttribute("data-steps");
     clone.hidden = false;
     for (const el of clone.querySelectorAll(":scope > .el[id]")) el.removeAttribute("id");
     const stage = Object.assign(doc.createElement("div"), { className: "stage" });
-    stage.style.transform = `scale(${thumbWidth() / stageWidth})`;
+    stage.style.transform = `scale(${width / stageWidth})`;
     stage.append(clone);
-    const pic = Object.assign(doc.createElement("div"), { className: "ed-thumb-pic" });
-    pic.dataset.thumbPicture = "";
+    const pic = Object.assign(doc.createElement("div"), { className });
     pic.append(stage);
     return pic;
+  }
+
+  /** 枚のステップの絵（初めて求められたときに作り、鍵が変わるまで使い回す）。 */
+  function stepPictures(entry       )                {
+    entry.steps ??= Array.from({ length: entry.slide.stepCount }, (_, s) => drawn(entry.section, entry.slide, s, stepWidth(), "ed-step-pic"));
+    return entry.steps;
+  }
+
+  /** ステップの一覧（ol）。count はステップの数、entry は枚の絵（無ければ絵の無い枠）。 */
+  function stepList(count        , entry                   )                   {
+    const pics = entry !== undefined && entry.slide.stepCount === count ? stepPictures(entry) : [];
+    const ol = Object.assign(doc.createElement("ol"), { className: "ed-steps" });
+    ol.dataset.stepList = "";
+    ol.append(...Array.from({ length: count }, (_, s) => {
+      const button = Object.assign(doc.createElement("button"), { type: "button", className: "ed-step" });
+      button.dataset.step = String(s);
+      button.setAttribute("aria-label", `ステップ ${s}`);
+      button.addEventListener("click", () => handlers.step(s));
+      const frame = Object.assign(doc.createElement("span"), { className: "ed-step-frame" });
+      frame.append(pics[s] ?? Object.assign(doc.createElement("div"), { className: "ed-step-pic" }));
+      button.append(Object.assign(doc.createElement("span"), { className: "ed-step-num", textContent: String(s) }), frame);
+      const li = doc.createElement("li");
+      li.append(button);
+      return li;
+    }));
+    return ol;
   }
 
   // ---- ドラッグ ----
@@ -109,13 +154,13 @@ export function startThumbs(list                  , stageWidth        , handlers
         const key = thumbKey(section.outerHTML, slide);
         const entry = cache.get(section.id);
         if (entry?.key === key) return;
-        cache.set(section.id, { key, rev: (entry?.rev ?? 0) + 1, picture: picture(section, slide) });
+        cache.set(section.id, { key, rev: (entry?.rev ?? 0) + 1, picture: picture(section, slide), section, slide });
       });
       // 消えたスライドの絵は捨てる（舞台が古い間は paint が呼ばれないので、直前の絵はそのまま残る）。
       const live = new Set(sections.map((n) => n.id));
       for (const id of cache.keys()) if (!live.has(id)) cache.delete(id);
     },
-    show(slides, current, stale) {
+    show(slides, current, stale, steps) {
       list.classList.toggle("ed-stale", stale);
       const ids = slides.map((s) => s.id).join("\n");
       // id の並びが前回と同じなら枚の節点は作り直さない（押した枚のフォーカスと列のスクロールを保つ）。並びが変わったときだけ作り直す。
@@ -144,6 +189,20 @@ export function startThumbs(list                  , stageWidth        , handlers
         const pic = entry?.picture ?? (button.firstElementChild ?? Object.assign(doc.createElement("div"), { className: "ed-thumb-pic" }));
         if (button.firstElementChild !== pic) button.replaceChildren(pic);
       });
+      // ステップの一覧: 選んでいる枚の li にだけ置く。枚・ステップの数・絵の版が同じなら節点を保ち、押された印だけを替える。
+      const old = list.querySelector                  (":scope > li > [data-step-list]");
+      const host = buttons[current]?.parentElement ?? null;
+      if (steps.count < 2 || host === null) {
+        old?.remove();
+      } else {
+        const entry = cache.get(slides[current].id);
+        const sig = `${slides[current].id}\n${steps.count}\n${entry?.rev ?? 0}`;
+        const ol = old !== null && old.dataset.sig === sig ? old : stepList(steps.count, entry);
+        ol.dataset.sig = sig;
+        if (ol !== old) old?.remove();
+        if (ol.parentElement !== host) host.append(ol);
+        for (const b of ol.querySelectorAll             ("[data-step]")) b.setAttribute("aria-current", String(Number(b.dataset.step) === steps.current));
+      }
       // 今の枚が列の見える範囲に入るようにする（選ぶ枚が替わったときと、列を作り直したときだけ）。
       if (rebuilt || current !== shownCurrent) buttons[current]?.scrollIntoView({ block: "nearest" });
       shownCurrent = current;

@@ -325,9 +325,9 @@ function resolveElement(
   };
   switch (raw.kind) {
     case "text":
-      return { ...common, ...placement(slot), kind: "text", role, sizePt: raw.size ?? style.sizePt, align: raw.align ?? style.align, lineHeight: style.lineHeight, weight: style.weight };
+      return { ...common, ...placement(slot, raw.valign), kind: "text", role, sizePt: raw.size ?? style.sizePt, align: raw.align ?? style.align, lineHeight: style.lineHeight, weight: style.weight };
     case "math":
-      return { ...common, ...placement(slot), kind: "math", tex: raw.tex, display: raw.display ?? false, role, sizePt: raw.size ?? style.sizePt };
+      return { ...common, ...placement(slot, raw.valign), kind: "math", tex: raw.tex, display: raw.display ?? false, role, sizePt: raw.size ?? style.sizePt };
     case "ipe":
     case "image":
       return { ...common, kind: raw.kind, src: raw.src, srcPath: resolvePath(dir, raw.src) };
@@ -346,9 +346,12 @@ function resolveElement(
 /** 内側余白 0・上寄せ（スロットを持たない文字と、項目の無いスロット）。 */
 const NO_INSET            = { x: 0, y: 0 };
 
-/** 文字の置き方。スロットを持つ文字はスロットの値（無い項目は既定）、持たない文字は内側余白 0・上寄せ。 */
-function placement(slot                  )                                                   {
-  return { textInset: slot?.textInset ?? NO_INSET, textValign: slot?.textValign ?? "top" };
+/**
+ * 文字の置き方。スロットを持つ文字はスロットの値（無い項目は既定）、持たない文字は内側余白 0・上寄せ。
+ * 上下寄せは、要素の valign（明示したとき）→ スロットの textValign → top の順に決める。
+ */
+function placement(slot                  , valign             )                                                   {
+  return { textInset: slot?.textInset ?? NO_INSET, textValign: valign ?? slot?.textValign ?? "top" };
 }
 
 function resolveSlide(raw          , theme       , dir        , declared                 , loaded            )                {

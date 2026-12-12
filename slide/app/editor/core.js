@@ -342,11 +342,12 @@ export function resizeElement(deck         , slideIndex        , id        , pel
 
 /**
  * スライドのステップ step のスナップの対象。theme.snap.targets のうち grid 以外を集める:
- *   element-anchors: 自分（selfId）以外の、見えている要素の anchor の点
+ *   element-anchors: 自分（selfId。複数選択では id の配列）以外の、見えている要素の anchor の点
  *   slot-bounds: レイアウトのスロットの境界、slide-edges: 舞台の端、center-lines: 舞台の中心線
  */
-export function snapTargets(theme       , slide          , pslide        , step        , selfId                    )              {
+export function snapTargets(theme       , slide          , pslide        , step        , selfId                                        )              {
   const out              = { x: [], y: [] };
+  const self = new Set(selfId === undefined ? [] : typeof selfId === "string" ? [selfId] : selfId);
   const want = new Set(theme.snap.targets);
   const add = (x                    , y                    , label        ) => {
     if (x !== undefined) out.x.push({ at: x, label });
@@ -354,7 +355,7 @@ export function snapTargets(theme       , slide          , pslide        , step 
   };
   if (want.has("element-anchors")) {
     for (const pe of pslide.elements) {
-      if (pe.id === selfId || !(pe.appearAt <= step && step < pe.disappearAt)) continue;
+      if (self.has(pe.id) || !(pe.appearAt <= step && step < pe.disappearAt)) continue;
       const [x, y] = anchorPoint(pe.anchor, frameRect(pe, step));
       add(x, y, `要素 ${pe.id} の anchor`);
     }
@@ -409,6 +410,8 @@ export function snapMove(pel          , step        , delta        , targets    
 
 /** 追加できる種類（既存の種類だけ）。 */
 export const ADD_KINDS                         = ["text", "math", "shape", "path", "region", "ipe", "image"];
+/** 画面（ツールバーの追加のボタンとメニューの「挿入」）に出す追加の種類。shape・path・region は既存の要素の表示と編集だけを残す。 */
+export const TOOLBAR_ADD_KINDS                         = ["text", "math", "ipe", "image"];
 
 /** 図と画像の、選べるファイル（デッキの assets/ にある、その種類の拡張子のファイル）。 */
 export function assetChoices(kind             , assets                   )           {
@@ -574,7 +577,7 @@ const OUTPUT_VERB                                       = { present: "発表す�
  */
 export function figureRefusal(kind            , figures                        )                     {
   const pending = figures.filter((f) => f.kind === "pending");
-  if (pending.length > 0) return `図の絵を準備している: ${pending.map((f) => f.path).join("、")}`;
+  if (pending.length > 0) return `ipeのビルド中: ${pending.map((f) => f.path).join("、")}`;
   if (kind === "present") return undefined;
   const broken = figures.filter((f) => f.kind !== "pending");
   if (broken.length === 0) return undefined;

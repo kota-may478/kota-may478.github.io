@@ -5,7 +5,7 @@
 //   保存状態 saveStatus（kind と文言。優先は conflict → saving → failed → unsaved → saved）と、時刻の文言 hhmm
 //   右の作業パネルの開閉 togglePanel（同じタブで閉じ、別のタブで替える）
 //   倍率 ZOOM_CHOICES と zoomScale（合わせるときはキャンバスに収まる倍率）
-//   選択とステップの寄せ settlePosition（deck が変わった後に、スライド・ステップ・選択を範囲へ寄せる）と、
+//   選択とステップの寄せ settlePosition（deck が変わった後に、スライド・ステップ・選択〔id の配列〕を範囲へ寄せる）と、
 //   外の版との合流の後にスライドを id で探して保つ keepPosition
 //   サムネイルの作り直しの鍵 thumbKey（接続口が返した舞台の section の HTML ＋ そのスライドのプレイヤー用データ）
 import { effectiveStepCount } from "../model/steps.js";
@@ -79,11 +79,12 @@ export const zoomLabel = (scale        )         => `${Math.round(scale * 100)}%
 
 // ---- 選択とステップ ----
 
-                                                                                     
+/** 表示中のスライドとステップと、選んでいる要素の id（複数選択。選んだ順）。 */
+                                                                                    
 
 /**
  * deck が変わった後の位置の寄せ（commit・Undo・Redo の共通の通り道でかける）。
- *   スライドは 0 .. slides.length-1 へ、ステップは 0 .. 実効の stepCount-1 へ寄せる。選択がそのスライドに無ければ外す。
+ *   スライドは 0 .. slides.length-1 へ、ステップは 0 .. 実効の stepCount-1 へ寄せる。選択はそのスライドに無い id だけを外す。
  * 変わらなければ同じオブジェクトを返す。
  */
 export function settlePosition(deck         , pos          )           {
@@ -91,7 +92,8 @@ export function settlePosition(deck         , pos          )           {
   const raw = deck.slides[slide];
   const count = raw === undefined ? 1 : effectiveStepCount(raw.stepCount, raw.elements);
   const step = Math.max(0, Math.min(pos.step, count - 1));
-  const selected = pos.selected !== undefined && raw?.elements.some((e) => e.id === pos.selected) ? pos.selected : undefined;
+  const kept = pos.selected.filter((id) => raw?.elements.some((e) => e.id === id) === true);
+  const selected = kept.length === pos.selected.length ? pos.selected : kept;
   return slide === pos.slide && step === pos.step && selected === pos.selected ? pos : { slide, step, selected };
 }
 

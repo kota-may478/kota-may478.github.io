@@ -107,6 +107,7 @@
   --ab-toolbar-pad:12px;--ab-icon-button:30px;--ab-icon:20px;--ab-icon-gap:2px;
   --ab-dropdown-radius:8px;--ab-dropdown-item-h:32px;--ab-dropdown-shadow:0 2px 6px 2px rgba(60,64,67,.15),0 1px 2px rgba(60,64,67,.3);
   --ab-thumbs-w:216px;--ab-thumb-num-w:24px;--ab-thumb-num-size:12px;--ab-thumb-w:168px;--ab-thumb-h:95px;--ab-thumb-gap:10px;--ab-thumb-radius:4px;
+  --ab-step-thumb-w:128px;--ab-step-thumb-h:72px;--ab-step-indent:24px;--ab-step-gap:6px;--ab-step-num-w:16px;
   --ab-rail-w:56px;--ab-panel-w:300px;--ab-panel-head:16px;--ab-label:13px;
   --ab-stepbar-h:36px;--ab-present-h:36px;
   --ab-stage-radius:2px;--ab-stage-shadow:0 1px 3px rgba(60,64,67,.22), 0 4px 12px rgba(60,64,67,.12);
@@ -175,7 +176,7 @@ html,body{overflow:hidden;background:var(--ab-surface);color:var(--ab-text);font
 .ed-left{grid-column:1;grid-row:2/4;overflow-y:auto;overflow-x:hidden;background:var(--ab-surface);padding:8px 0 16px}
 .ed-thumbs{list-style:none;margin:0;padding:0 0 0 var(--ab-thumb-num-w);display:flex;flex-direction:column;gap:var(--ab-thumb-gap);position:relative}
 .ed-thumbs.ed-stale .ed-thumb-pic{opacity:.4}
-.ed-thumbs li{position:relative;display:flex}
+.ed-thumbs>li{position:relative;display:flex;flex-direction:column;align-items:flex-start}
 .ed-thumb-num{position:absolute;left:calc(-1 * var(--ab-thumb-num-w));width:var(--ab-thumb-num-w);top:2px;text-align:center;font-size:var(--ab-thumb-num-size);color:var(--ab-text-2)}
 .ed-body .ed-thumb{position:relative;display:block;box-sizing:content-box;width:var(--ab-thumb-w);height:var(--ab-thumb-h);padding:1px;border:1px solid var(--ab-border);border-radius:var(--ab-thumb-radius);background:var(--ab-surface);touch-action:none}
 .ed-body .ed-thumb[aria-current="true"]{border:2px solid var(--ab-accent);padding:0;background:var(--ab-selected)}
@@ -183,8 +184,20 @@ html,body{overflow:hidden;background:var(--ab-surface);color:var(--ab-text);font
 .ed-thumb-pic{position:relative;display:block;width:var(--ab-thumb-w);height:var(--ab-thumb-h);overflow:hidden;border-radius:calc(var(--ab-thumb-radius) - 2px);pointer-events:none}
 .ed-thumb-pic>.stage{position:absolute;left:0;top:0}
 .ed-thumb-pic>.stage>.slide{display:block}
-.ed-thumbs li.ed-drop-before::before{content:"";position:absolute;left:0;right:0;top:calc(-1 * var(--ab-thumb-gap) / 2 - 1px);height:3px;background:var(--ab-accent);border-radius:2px}
-.ed-thumbs li.ed-drop-after::after{content:"";position:absolute;left:0;right:0;bottom:calc(-1 * var(--ab-thumb-gap) / 2 - 1px);height:3px;background:var(--ab-accent);border-radius:2px}
+.ed-steps{list-style:none;margin:var(--ab-step-gap) 0 0;padding:0 0 0 var(--ab-step-indent);display:flex;flex-direction:column;gap:var(--ab-step-gap)}
+.ed-body .ed-step{display:flex;align-items:flex-start;gap:4px;color:var(--ab-text-2);touch-action:none}
+.ed-step-num{width:var(--ab-step-num-w);text-align:right;font-size:var(--ab-thumb-num-size)}
+.ed-step-frame{display:block;box-sizing:content-box;width:var(--ab-step-thumb-w);height:var(--ab-step-thumb-h);padding:1px;border:1px solid var(--ab-border);border-radius:var(--ab-thumb-radius);background:var(--ab-surface)}
+.ed-body .ed-step:hover .ed-step-frame{border-color:var(--ab-text-2)}
+.ed-body .ed-step[aria-current="true"]{color:var(--ab-accent);font-weight:500}
+.ed-body .ed-step[aria-current="true"] .ed-step-frame{border:2px solid var(--ab-accent);padding:0;background:var(--ab-selected)}
+.ed-step-pic{position:relative;display:block;width:var(--ab-step-thumb-w);height:var(--ab-step-thumb-h);overflow:hidden;border-radius:calc(var(--ab-thumb-radius) - 2px);pointer-events:none}
+.ed-body .ed-step[aria-current="true"] .ed-step-pic{margin:1px}
+.ed-step-pic>.stage{position:absolute;left:0;top:0}
+.ed-step-pic>.stage>.slide{display:block}
+.ed-thumbs.ed-stale .ed-step-pic{opacity:.4}
+.ed-thumbs>li.ed-drop-before::before{content:"";position:absolute;left:0;right:0;top:calc(-1 * var(--ab-thumb-gap) / 2 - 1px);height:3px;background:var(--ab-accent);border-radius:2px}
+.ed-thumbs>li.ed-drop-after::after{content:"";position:absolute;left:0;right:0;bottom:calc(-1 * var(--ab-thumb-gap) / 2 - 1px);height:3px;background:var(--ab-accent);border-radius:2px}
 
 .ed-canvas-wrap{grid-column:2;grid-row:2;position:relative;min-width:0;min-height:0;background:var(--ab-canvas)}
 .ed-canvas{position:absolute;inset:0;overflow:auto}
@@ -204,21 +217,21 @@ html,body{overflow:hidden;background:var(--ab-surface);color:var(--ab-text);font
 .ed-overlay{position:absolute;inset:0;pointer-events:none;z-index:10}
 .ed-sel{position:absolute;box-sizing:border-box;border:calc(2px / var(--ed-scale,1)) solid var(--ab-accent)}
 .ed-sel.ed-hidden{border-style:dashed;border-color:var(--ab-sel-hidden)}
+.ed-sel-bounds{position:absolute;box-sizing:border-box;border:calc(1px / var(--ed-scale,1)) dashed var(--ab-accent)}
+.ed-marquee{position:absolute;box-sizing:border-box;border:calc(1px / var(--ed-scale,1)) solid var(--ab-accent);background:rgba(11,87,208,.08)}
+.ed-marquee-hit{position:absolute;box-sizing:border-box;border:calc(2px / var(--ed-scale,1)) solid var(--ab-accent);opacity:.6}
 .ed-handle{position:absolute;box-sizing:border-box;width:calc(10px / var(--ed-scale,1));height:calc(10px / var(--ed-scale,1));
   margin:calc(-5px / var(--ed-scale,1)) 0 0 calc(-5px / var(--ed-scale,1));background:var(--ab-surface);border:calc(1.5px / var(--ed-scale,1)) solid var(--ab-accent);border-radius:50%;pointer-events:auto}
 .ed-guide{position:absolute;background:var(--ab-guide)}
 .ed-guide.ed-x{top:0;bottom:0;width:calc(1px / var(--ed-scale,1))}
 .ed-guide.ed-y{left:0;right:0;height:calc(1px / var(--ed-scale,1))}
 .ed-direct-box{position:absolute;z-index:15;box-sizing:border-box;display:flex;flex-direction:column;justify-content:flex-start;
-  outline:calc(2px / var(--ed-scale,1)) solid var(--ab-accent)}
-.ed-direct{flex:none;width:100%;box-sizing:border-box;margin:0;padding:0;border:0;resize:none;overflow:hidden;background:transparent;outline:none}
+  outline:calc(2px / var(--ed-scale,1)) solid var(--ab-accent);outline-offset:calc(-2px / var(--ed-scale,1))}
+.ed-body .ed-direct,.ed-body .ed-direct:focus-visible{flex:none;width:100%;box-sizing:border-box;margin:0;padding:0;border:0;border-radius:0;
+  resize:none;overflow:hidden;background:transparent;outline:none}
 
 .ed-stepbar{grid-column:2;grid-row:3;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--ab-surface);border-top:1px solid var(--ab-border);
   min-width:0;overflow:hidden;white-space:nowrap;font-size:var(--ab-small-size);color:var(--ab-text-2)}
-.ed-steps{list-style:none;margin:0;padding:0;display:flex;gap:2px;overflow-x:auto;min-width:0}
-.ed-body .ed-steps button{min-width:26px;height:24px;padding:0 6px;border-radius:12px;color:var(--ab-text-2)}
-.ed-body .ed-steps button:hover{background:var(--ab-hover)}
-.ed-body .ed-steps button[aria-current="true"]{background:var(--ab-on);color:var(--ab-text);font-weight:500}
 .ed-slide-inspector{margin-left:auto;display:flex;gap:12px;align-items:center;min-width:0}
 .ed-stepbar .ed-field{display:flex;align-items:center;gap:4px;margin:0}
 .ed-stepbar .ed-field label{display:flex;align-items:center;gap:4px;color:var(--ab-text-2)}
@@ -253,6 +266,7 @@ html,body{overflow:hidden;background:var(--ab-surface);color:var(--ab-text);font
 .ed-field input[type="checkbox"]{width:auto}
 .ed-why{color:var(--ab-warn);font-size:var(--ab-small-size)}
 .ed-head{font-weight:500;margin:4px 0 8px;overflow-wrap:anywhere}
+.ed-align-row{display:flex;align-items:center;gap:2px;margin-top:2px}
 .ed-element-actions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .ed-body .ed-element-actions button{height:32px;padding:0 14px;border:1px solid var(--ab-border);border-radius:16px;color:var(--ab-accent);font-weight:500}
 .ed-body .ed-element-actions button:hover{background:var(--ab-hover)}
@@ -290,7 +304,7 @@ html,body{overflow:hidden;background:var(--ab-surface);color:var(--ab-text);font
 <body class="ed-body">
 <form class="ed-unlock" data-unlock><div class="ed-unlock-card">
 <span class="ed-logo" role="img" aria-label="いるかの印"></span>
-<h1>デッキのエディタ（Web 版）</h1>
+<h1>My Slide Maker</h1>
 <label>パスワード <input type="password" autocomplete="current-password" data-unlock-password></label>
 <button type="submit" data-unlock-submit>解錠</button>
 <p class="ed-message" data-unlock-message></p>
@@ -313,7 +327,7 @@ html,body{overflow:hidden;background:var(--ab-surface);color:var(--ab-text);font
 <span class="ed-tool-sep"></span><span class="ed-add" data-add></span>
 <span class="ed-tool-sep"></span><button type="button" class="ed-tool" data-tool="delete" title="削除（Delete）" aria-label="削除（Delete）"><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/></svg></button><button type="button" class="ed-tool" data-tool="duplicate" title="複製（Ctrl+D）" aria-label="複製（Ctrl+D）"><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="11.5" height="11.5" rx="1.5"/><path d="M5 15.5V6a1.5 1.5 0 0 1 1.5-1.5H16"/></svg></button><button type="button" class="ed-tool" data-tool="copy" title="コピー（Ctrl+C）" aria-label="コピー（Ctrl+C）"><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><rect x="4.5" y="4.5" width="11" height="11" rx="1.5"/></svg></button><button type="button" class="ed-tool" data-tool="paste" title="貼り付け（Ctrl+V）" aria-label="貼り付け（Ctrl+V）"><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H6.5A1.5 1.5 0 0 0 5 6.5v12A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-12A1.5 1.5 0 0 0 17.5 5H15"/><rect x="9" y="3.5" width="6" height="3" rx="1"/></svg></button>
 <span class="ed-tool-sep"></span><button type="button" class="ed-tool" data-tool="front" title="最前面へ" aria-label="最前面へ"><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="11" height="11" rx="1" fill="currentColor"/><path d="M5 15V5h10"/></svg></button><button type="button" class="ed-tool" data-tool="forward" title="前へ" aria-label="前へ"><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V7M7.5 11.5 12 7l4.5 4.5M6 4h12"/></svg></button><button type="button" class="ed-tool" data-tool="backward" title="後ろへ" aria-label="後ろへ"><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v12M7.5 12.5 12 17l4.5-4.5M6 20h12"/></svg></button><button type="button" class="ed-tool" data-tool="back" title="最背面へ" aria-label="最背面へ"><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="11" height="11" rx="1"/><rect x="4.5" y="4.5" width="8" height="8" rx="1" fill="currentColor"/></svg></button>
-<span class="ed-tool-sep"></span><button type="button" class="ed-tool" data-tool="align-left" title="左に揃える（舞台）" aria-label="左に揃える（舞台）"><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4v16M8 8h11M8 16h7"/></svg></button><button type="button" class="ed-tool" data-tool="align-center" title="左右中央に揃える（舞台）" aria-label="左右中央に揃える（舞台）"><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M6 8h12M8 16h8"/></svg></button><button type="button" class="ed-tool" data-tool="align-right" title="右に揃える（舞台）" aria-label="右に揃える（舞台）"><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 4v16M5 8h11M9 16h7"/></svg></button><button type="button" class="ed-tool" data-tool="align-top" title="上に揃える（舞台）" aria-label="上に揃える（舞台）"><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5h16M8 8v11M16 8v7"/></svg></button><button type="button" class="ed-tool" data-tool="align-middle" title="上下中央に揃える（舞台）" aria-label="上下中央に揃える（舞台）"><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M8 6v12M16 8v8"/></svg></button><button type="button" class="ed-tool" data-tool="align-bottom" title="下に揃える（舞台）" aria-label="下に揃える（舞台）"><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5h16M8 5v11M16 9v7"/></svg></button>
+<span class="ed-tool-sep"></span><button type="button" class="ed-tool" data-tool="align-left" title="左に揃える" aria-label="左に揃える"><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4v16M8 8h11M8 16h7"/></svg></button><button type="button" class="ed-tool" data-tool="align-center" title="左右中央に揃える" aria-label="左右中央に揃える"><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M6 8h12M8 16h8"/></svg></button><button type="button" class="ed-tool" data-tool="align-right" title="右に揃える" aria-label="右に揃える"><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 4v16M5 8h11M9 16h7"/></svg></button><button type="button" class="ed-tool" data-tool="align-top" title="上に揃える" aria-label="上に揃える"><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5h16M8 8v11M16 8v7"/></svg></button><button type="button" class="ed-tool" data-tool="align-middle" title="上下中央に揃える" aria-label="上下中央に揃える"><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M8 6v12M16 8v8"/></svg></button><button type="button" class="ed-tool" data-tool="align-bottom" title="下に揃える" aria-label="下に揃える"><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5h16M8 5v11M16 9v7"/></svg></button><button type="button" class="ed-tool" data-tool="distribute-h" title="左右に等間隔" aria-label="左右に等間隔"><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16M20 4v16"/><rect x="9.5" y="7" width="5" height="10" rx="1"/></svg></button><button type="button" class="ed-tool" data-tool="distribute-v" title="上下に等間隔" aria-label="上下に等間隔"><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16M4 20h16"/><rect x="7" y="9.5" width="10" height="5" rx="1"/></svg></button>
 </div>
 </header>
 <nav class="ed-left" aria-label="スライド"><ol class="ed-thumbs" data-slides></ol></nav>
@@ -322,7 +336,7 @@ html,body{overflow:hidden;background:var(--ab-surface);color:var(--ab-text);font
 <div class="ed-sync-notice" data-sync-notice role="status" hidden></div>
 <div class="ed-canvas" data-canvas><div class="ed-sizer"><div class="ed-frame" data-frame><div class="stage" data-stage></div><div class="ed-overlay" data-overlay></div></div></div></div>
 </main>
-<footer class="ed-stepbar"><span>ステップ</span><ol class="ed-steps" data-step-list></ol><div class="ed-slide-inspector" data-slide-inspector></div></footer>
+<footer class="ed-stepbar"><div class="ed-slide-inspector" data-slide-inspector></div></footer>
 <aside class="ed-panel" data-work-panel hidden>
 <div class="ed-panel-head"></div>
 <section class="ed-panel-body" data-panel-body="format" hidden>
