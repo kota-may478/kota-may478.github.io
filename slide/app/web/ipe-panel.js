@@ -1,12 +1,16 @@
 // デッキのページの中の Ipe のパネル。解錠の後に DOM で足す（殻 src/editor/page.ts は変えない）。2 つの部分がある:
-//   左の列の末尾  図の選択（デッキの assets/ の下の .ipe）、「Ipe で開く」、組版の結果の欄（最後の状態コードと、ログの先頭の数行と誤りの行）、
-//                 図の絵の状態の一覧（図ごとの状態と理由）
+// 色と形と書体は、殻が置く外側の見た目の値（page.ts の CSS のカスタムプロパティ --ab-*）を使う。
+//   右の作業パネルの「Ipe の図」のタブ（[data-panel-body="figures"]）
+//                 図の選択（デッキの assets/ の下の .ipe）、「Ipe で開く」、組版の結果の欄（最後の状態コードと、ログの先頭の数行と誤りの行）、
+//                 図の絵の状態の一覧（図ごとの状態と理由）。エディタで選んだ ipe 要素の「Ipe で開く」は、戻り値の open で同じ道を通る
 //   重ねる枠      開いたときだけ出る。帯（図の名前、「広げる／戻す」「閉じる」、保存の結果）と、iframe（ipe/frame.html?figure=<図>&frame=<枠の ID>）
 // 開くと、重ねる枠の中の iframe に無改造の Ipe が起き、図を GitHub から読む（図の置き場 figure-store.ts。独立したページへは遷移しない）。
 // 組版サービスがあり、図に文字があれば、開いた直後に組版する（Ipe の run_latex）。無ければ組版せず、組版できない理由を組版の欄に出す。
 // 保存は Ipe の保存（Ctrl+S）で、置き場が版の照合つきで同じ .ipe へコミットする（相手側が変わっていれば 409）。
 // 保存が通ったら、保存したバイト列と新しい版を saved へ渡す（ページのメモリ → 図の絵の置き場 → 再検証と再描画）。
-// 閉じるときは iframe を外すだけで、図の絵には何も知らせない（版が変わっていなければ絵を作り直さない）。
+// 閉じるときは iframe を外すだけで、図の絵には何も知らせない（版が変わっていなければ絵を作り直さない）。閉じたことは closed で知らせる
+// （共同編集はパネルが開いている間、外の変更を当てずに待つ。開いている図を外の版で黙って置き換えない）。
+// 外の変更で図が増えた・消えたときは、setFigures で選べる図を入れ替える（開いている図はそのまま）。
 // 場面のスクリプト（src/web/e2e.ts）が使う目印（body）:
 //   data-ipe-panel="closed" | "open" | "expanded"   パネルの開閉と、広げた状態
 //   data-figure-loaded="1" | "0"                     開いた図を読めた / 読めなかった
@@ -14,7 +18,7 @@
 //   data-latex="configured" | "unconfigured"         組版サービスが設定されているか
 //   data-latex-status                                パネルの最後の組版の状態コード（0 は届かない、または送っていない）
 //   data-figure-pictures="ready=<n> pending=<n> failed=<n>"   図の絵の状態の数
-// パネルの部品の目印: [data-ipe-dock]（左の列の部分）、[data-ipe-overlay]（重ねる枠）、[data-ipe-figure]（選択）、[data-ipe-open]、[data-ipe-expand]、[data-ipe-close]、[data-ipe-frame]（iframe）、
+// パネルの部品の目印: [data-ipe-dock]（作業パネルの部分）、[data-ipe-overlay]（重ねる枠）、[data-ipe-figure]（選択）、[data-ipe-open]、[data-ipe-expand]、[data-ipe-close]、[data-ipe-frame]（iframe）、
 //   [data-ipe-save-message]、[data-latex-summary]、[data-latex-log]、[data-figure-status] の li[data-figure-path][data-state]（理由は文言）
                                                          
 import { FigureStoreError,                  } from "./figure-store.js";
@@ -35,25 +39,36 @@ import { figureFetch } from "./figure-fetch.js";
                        
                                                                
                                                                   
+                         
+                  
   
 
                         
                         
                                                        
+                                                                     
+                             
+                  
+                    
+                                    
+                                               
   
 
 const CSS = `
-.ab-ipe-side select,.ab-ipe-side button,.ab-ipe-bar button{font:inherit}
 .ab-ipe-side select{width:100%;box-sizing:border-box}
-.ab-ipe-side pre{margin:2px 0;max-height:8em;overflow:auto;white-space:pre-wrap;word-break:break-all;font:10px/1.3 ui-monospace,monospace;background:#fff}
-.ab-ipe-side ul{margin:2px 0;padding-left:14px;font-size:11px}
-.ab-ipe-side .ab-failed{color:#a03030}
-.ab-ipe-side .ab-untypeset{color:#9a5b00}
-.ab-ipe-overlay{position:fixed;right:8px;bottom:8px;z-index:50;width:min(960px,70vw);height:min(700px,80vh);display:none;flex-direction:column;
-  box-sizing:border-box;background:#fff;border:1px solid #8a93a3;box-shadow:0 2px 12px rgba(0,0,0,.3);font:12px/1.4 system-ui,sans-serif}
+.ab-ipe-side button{margin:4px 0}
+.ab-ipe-side pre{margin:2px 0;max-height:8em;overflow:auto;white-space:pre-wrap;word-break:break-all;font:11px/1.35 var(--ab-font);background:var(--ab-canvas);border-radius:4px;padding:4px 6px}
+.ab-ipe-side ul{margin:2px 0;padding-left:14px;font-size:var(--ab-small-size)}
+.ab-ipe-side .ab-failed{color:var(--ab-error)}
+.ab-ipe-side .ab-untypeset{color:var(--ab-warn)}
+.ed-body .ab-ipe-side>button,.ed-body .ab-ipe-bar button{height:32px;padding:0 14px;border:1px solid var(--ab-border);border-radius:16px;background:var(--ab-surface);color:var(--ab-accent);font-weight:500}
+.ed-body .ab-ipe-side>button:hover:not(:disabled),.ed-body .ab-ipe-bar button:hover:not(:disabled){background:var(--ab-hover)}
+.ed-body .ab-ipe-side>button:disabled,.ed-body .ab-ipe-bar button:disabled{color:var(--ab-disabled)}
+.ab-ipe-overlay{position:fixed;right:64px;bottom:8px;z-index:50;width:min(960px,70vw);height:min(700px,80vh);display:none;flex-direction:column;
+  box-sizing:border-box;background:var(--ab-surface);border-radius:var(--ab-dropdown-radius);overflow:hidden;box-shadow:var(--ab-dropdown-shadow);font:var(--ab-small-size)/1.4 var(--ab-font);color:var(--ab-text)}
 .ab-ipe-overlay.ab-open{display:flex}
 .ab-ipe-overlay.ab-expanded{inset:8px;width:auto;height:auto}
-.ab-ipe-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 8px;border-bottom:1px solid #c8ced8}
+.ab-ipe-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 12px;background:var(--ab-toolbar);color:var(--ab-text)}
 .ab-ipe-overlay iframe{flex:1;min-height:0;width:100%;border:0;display:block}
 `;
 
@@ -80,17 +95,25 @@ function logExcerpt(log        )         {
 export function startIpePanel(opts              )           {
   const style = make("style", { textContent: CSS });
   const select = make("select", {}, { ipeFigure: "" });
-  for (const f of opts.figures) select.append(make("option", { value: f, textContent: f }));
-  const open = make("button", { type: "button", textContent: "Ipe で開く", disabled: opts.figures.length === 0 }, { ipeOpen: "" });
+  const open = make("button", { type: "button", textContent: "Ipe で開く" }, { ipeOpen: "" });
+  let figures                    = [];
+  function setFigures(next                   )       {
+    const chosen = select.value;
+    figures = [...next];
+    select.replaceChildren(...figures.map((f) => make("option", { value: f, textContent: f })));
+    if (figures.includes(chosen)) select.value = chosen;
+    open.disabled = figures.length === 0;
+  }
+  setFigures(opts.figures);
   const latexSummary = make("span", {}, { latexSummary: "" });
   const latexLog = make("pre", {}, { latexLog: "" });
   const statusList = make("ul", {}, { figureStatus: "" });
-  // 選択・開く・組版の結果・図の絵の状態は、左の列（スクロールする）の末尾に置く。舞台と右の列の操作を覆わない。
+  // 選択・開く・組版の結果・図の絵の状態は、右の作業パネルの「Ipe の図」のタブ（スクロールする）に置く。舞台の操作を覆わない。
   const side = make("div", { className: "ab-ipe-side" }, { ipeDock: "" });
   side.append(select, open, make("div", {}, { latexResult: "" }), latexLog, make("div", { textContent: "図の絵:" }), statusList);
   side.children[2].append("組版: ", latexSummary);
-  const left = document.querySelector(".ed-left") ?? document.body;
-  left.append(make("h2", { textContent: "Ipe の図" }), side);
+  const tab = document.querySelector('[data-panel-body="figures"]') ?? document.body;
+  tab.append(side);
   // 開いた Ipe は、ページに重ねる枠（自分の操作の帯つき）に置く。広げると、ページの大半を覆う。
   const title = make("strong");
   const expand = make("button", { type: "button", textContent: "広げる", disabled: true }, { ipeExpand: "" });
@@ -162,6 +185,7 @@ export function startIpePanel(opts              )           {
     opts.host.delete(current.id);
     current = undefined;
     setState("closed");
+    opts.closed?.();
   }
 
   function openFrame(figure        )       {
@@ -201,6 +225,13 @@ export function startIpePanel(opts              )           {
   setState("closed");
 
   return {
+    isOpen: () => current !== undefined,
+    setFigures,
+    open(figure) {
+      if (!figures.includes(figure)) return;
+      select.value = figure;
+      openFrame(figure);
+    },
     showPictures(states) {
       const counts = { ready: 0, pending: 0, failed: 0 };
       statusList.replaceChildren(...states.map(([path, state]) => {

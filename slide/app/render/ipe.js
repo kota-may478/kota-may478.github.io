@@ -5,6 +5,7 @@ import { execFileSync } from "../web/shim/node.js";
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from "../web/shim/fs.js";
 import { tmpdir } from "../web/shim/node.js";
 import { join } from "../web/shim/path.js";
+import { latexFontEnv } from "./font-files.js";
 
                                                                             
 
@@ -14,7 +15,9 @@ const PNG_DPI = 144;
 export function renderIpe(srcPath        )          {
   const dir = mkdtempSync(join(tmpdir(), "absm-ipe-"));
   try {
-    const run = (cmd        , args          ) => execFileSync(cmd, args, { cwd: dir, stdio: ["ignore", "pipe", "pipe"] });
+    // ipetoipe が走らせる XeLaTeX に同梱フォントのフォルダを見せる（iperender にも渡すが害はない）。
+    const env = latexFontEnv();
+    const run = (cmd        , args          ) => execFileSync(cmd, args, { cwd: dir, env, stdio: ["ignore", "pipe", "pipe"] });
     copyFileSync(srcPath, join(dir, "figure.ipe"));
     run("ipetoipe", ["-pdf", "figure.ipe", "figure.pdf"]);
     try {

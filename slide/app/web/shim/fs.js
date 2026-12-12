@@ -33,6 +33,11 @@ export function putFile(path        , data                     )       {
   }
 }
 
+/** 置き場からファイルを消す（外の変更で消えたファイル。フォルダの記録は残す）。 */
+export function removeFile(path        )       {
+  files.delete(resolve(path));
+}
+
 export function existsSync(path        )          {
   const abs = resolve(path);
   return files.has(abs) || folders.has(abs);
