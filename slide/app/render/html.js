@@ -1,19 +1,25 @@
 // 継承を解決したデッキを、外部への参照を持たない単一の HTML にする。
 // 舞台は 1920×1080 px の箱（1 pt = 2 px）で、プレイヤーがビューポートに合わせて拡大縮小する。
-// 色は必ず theme のトークンから引く。文字は縮めない。フォントは埋め込まない（KaTeX の数式用フォントを除く）。
+// 色は必ず theme のトークンから引く。文字は縮めない。
+// 書体は同梱の Roboto と Noto Sans JP（vendor/fonts/）で、文字に要る分割片だけを data URI で埋め込む（src/render/fonts.ts）。
+// KaTeX の数式用フォントも埋め込む。文字の決まり（禁則、行頭の約物の詰め、和欧間の空き、カーニング、等幅数字）は全役割で同じで、
+// ブラウザの組版に任せる。文中の空白は消さない。
 // 各要素の inline の style はステップ appearAt の静的な状態で、ステップごとの状態（frames）と遷移のプリセットは
 // プレイヤー用データ（<script type="application/json" id="deck-data">）に埋め込み、プレイヤーがそれを当てはめる。
 // 系列に結びついた path は、点列ではなく参照された系列の行を埋め込み、プレイヤーが同じ expandSeries で点列にする。
 import { readFileSync } from "../web/shim/fs.js";
 import { stripTypeScriptTypes } from "../web/shim/node.js";
 import { extname } from "../web/shim/path.js";
-                                                                                                                          
+                                                                                                                                                 
 import { anchoredRect } from "../model/resolve.js";
 import { polylineLength } from "../player/interp.js";
                                                                         
 import { renderIpe,              } from "./ipe.js";
 import { inlineKatexCss, renderMath } from "./math.js";
 import { pageNumberLabel } from "./pageNumber.js";
+import { lineClass, textLines, textShape } from "../player/text.js";
+import { deckSlices, embeddedFontCss, fontNote } from "./fonts.js";
+import { readFontManifest, readSlice } from "./font-files.js";
 
                                                              
 
@@ -27,12 +33,22 @@ function boxStyle(r      , extra = "")         {
   return `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;${extra}`;
 }
 
+/**
+ * 文字の箱の置き方の style。内側余白は padding（箱の外形は変えない。.el は border-box）、中央寄せは縦の flex の中央
+ * （中身が高さを超えたら上下へ同じだけあふれる）。内側余白 0・上寄せは空文字列（今までの出力のまま）。
+ */
+export function placementStyle(inset           , valign            )         {
+  const pad = inset.x === 0 && inset.y === 0 ? "" : `padding:${inset.y}px ${inset.x}px;`;
+  const center = valign === "center" ? "display:flex;flex-direction:column;justify-content:center;" : "";
+  return pad + center;
+}
+
 function dataUri(p         )         {
   return `data:${p.mime};base64,${p.data.toString("base64")}`;
 }
 
-/** プレイヤーの script を作るファイル。この順に連結する（runtime.ts が series.ts と interp.ts の名前を使う）。 */
-const PLAYER_SOURCES = ["../player/series.ts", "../player/interp.ts", "../player/runtime.ts"];
+/** プレイヤーの script を作るファイル。この順に連結する（runtime.ts が series.ts、interp.ts、text.ts の名前を使う）。 */
+const PLAYER_SOURCES = ["../player/series.ts", "../player/interp.ts", "../player/text.ts", "../player/runtime.ts"];
 /** 相対 import の行。連結すると同じ module になるので落とす。 */
 const RELATIVE_IMPORT = /^[ \t]*import\s[^;]*?\sfrom\s+["']\.\.?\/[^"']+["'];?[ \t]*$/gm;
 
@@ -103,6 +119,7 @@ export function playerData(deck              )             {
         disappear: el.disappear,
         morph: el.morph,
         ...pathGeometry(el),
+        ...(el.kind === "text" ? { bullets: theme.bullet.markers } : {}),
         frames: el.frames.map(frame),
       })),
     })),
@@ -128,9 +145,11 @@ function renderSlide(slide               , index        , deck              , pi
     const { x: left, y: top, w, h } = f.rect;
     switch (el.kind) {
       case "text": {
-        const lastLine = el.align === "justify" ? "text-align-last:left;" : "";
-        const style = `font-size:${px(el.sizePt)}px;line-height:${el.lineHeight};color:${hex(f.colors.color )};text-align:${el.align};${lastLine}`;
-        return `<div class="text role-${el.role}" style="${style}">${esc(f.text ?? "").replace(/\n/g, "<br>")}</div>`;
+        // 英語のデッキは左揃え（両端揃えは日本語の本文だけ）。
+        const align = deck.lang === "en" && el.align === "justify" ? "left" : el.align;
+        const lastLine = align === "justify" ? "text-align-last:left;" : "";
+        const style = `font-size:${px(el.sizePt)}px;font-weight:${el.weight};line-height:${el.lineHeight};color:${hex(f.colors.color )};text-align:${align};${lastLine}`;
+        return `<div class="text role-${el.role}" style="${style}">${textHtml(f.text ?? "", theme.bullet.markers)}</div>`;
       }
       case "math":
         return `<div class="math" style="font-size:${px(el.sizePt)}px;color:${hex(f.colors.color )}">${renderMath(el.tex, el.display)}</div>`;
@@ -166,17 +185,45 @@ function renderSlide(slide               , index        , deck              , pi
 
   const elements = slide.elements.map((el) => {
     const f = initialFrame(el);
-    return `<div class="el ${el.kind}-box" id="${esc(el.id)}" style="${boxStyle(f.rect, `z-index:${el.z};opacity:${f.opacity};`)}">${body(el, f)}</div>`;
+    const place = el.kind === "text" || el.kind === "math" ? placementStyle(el.textInset, el.textValign) : "";
+    return `<div class="el ${el.kind}-box" id="${esc(el.id)}" style="${boxStyle(f.rect, `z-index:${el.z};opacity:${f.opacity};${place}`)}">${body(el, f)}</div>`;
   });
+  // ページ番号は文字設定の行間で枠の上から描く（枠の高さを行の高さにしない）。オフのスライド（白紙だけ）には節点を出さない。
   const pn = theme.pageNumber;
   const pnStyle = theme.textStyles.pageNumber;
-  const pageNumber = `<div class="el page-number" style="${boxStyle(anchoredRect(pn.anchor, pn.x, pn.y, pn.w, pn.h), `font-size:${px(pnStyle.sizePt)}px;line-height:${pn.h}px;color:${hex(pnStyle.color)};text-align:${pnStyle.align};`)}">${esc(pageNumberLabel(deck.slides, index))}</div>`;
-  return `<section class="slide" id="${esc(slide.id)}" data-steps="${slide.stepCount}" hidden>\n${[...elements, pageNumber].join("\n")}\n</section>`;
+  const pnPlace = placementStyle(pn.textInset ?? { x: 0, y: 0 }, pn.textValign ?? "top");
+  const pageNumber = slide.pageNumber
+    ? [`<div class="el page-number" style="${boxStyle(anchoredRect(pn.anchor, pn.x, pn.y, pn.w, pn.h), `font-size:${px(pnStyle.sizePt)}px;font-weight:${pnStyle.weight};line-height:${pnStyle.lineHeight};color:${hex(pnStyle.color)};text-align:${pnStyle.align};${pnPlace}`)}">${esc(pageNumberLabel(deck.slides, index))}</div>`]
+    : [];
+  return `<section class="slide" id="${esc(slide.id)}" data-steps="${slide.stepCount}" lang="${deck.lang}" hidden>\n${[...elements, ...pageNumber].join("\n")}\n</section>`;
 }
 
-/** 舞台の CSS（舞台の寸法、背景、フォント、要素の箱）。ビルドした HTML とエディタの画面が使う。 */
+/**
+ * 文章の中身の HTML。src/player/runtime.ts の setPlayerText と同じ DOM の形にする:
+ * 箇条書きの行が無ければ改行を <br> にし、あれば行ごとの div（箇条書きの行は記号の span と本文の span）にする。
+ */
+export function textHtml(text        , markers                   )         {
+  const lines = textLines(text, markers);
+  if (textShape(lines) === "plain") return lines.map((l) => esc(l.text)).join("<br>");
+  return lines.map((l) => {
+    const inner = l.marker === undefined
+      ? (l.text === "" ? "<br>" : esc(l.text))
+      : `<span class="marker">${esc(l.marker)}</span><span class="item">${esc(l.text)}</span>`;
+    return `<div class="${lineClass(l)}">${inner}</div>`;
+  }).join("");
+}
+
+/**
+ * 文字の決まり（全役割で同じ。文章とページ番号に当てる）。禁則、行頭の約物だけの詰め、和欧間の空き、カーニング、等幅数字、
+ * 段落の折り返しの調整、長い語だけの折り返し、ハイフネーションなし。約物の幅（全角のまま）と字間は変えない。
+ * 未対応のブラウザでは指定が無視されるだけで、配置の計算はこれに頼らない。
+ */
+const TEXT_RULES = "line-break:strict;text-spacing-trim:trim-start;text-autospace:normal;font-kerning:normal;font-variant-numeric:tabular-nums;text-wrap:pretty;overflow-wrap:break-word;hyphens:manual";
+
+/** 舞台の CSS（舞台の寸法、背景、書体、文字の決まり、要素の箱）。ビルドした HTML とエディタの画面が使う。 */
 export function baseCss(theme       )         {
   const { width, height } = theme.stage;
+  const gap = theme.bullet.gapPt * theme.stage.unitsPerPt;
   return `
 html,body{margin:0;height:100%;overflow:hidden;background:#000}
 .stage{position:absolute;left:0;top:0;width:${width}px;height:${height}px;transform-origin:0 0;background:${theme.colors[theme.background].hex};overflow:hidden;font-family:"${theme.fonts.latin}","${theme.fonts.japanese}",sans-serif}
@@ -185,7 +232,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000}
 .el{position:absolute;box-sizing:border-box}
 .el>img,.el>svg{display:block;width:100%;height:100%;object-fit:contain}
 .path-box>svg,.region-box>svg{min-width:1px;min-height:1px}
-.text{white-space:normal;line-break:strict;word-break:normal;overflow-wrap:anywhere}
+.text,.page-number{${TEXT_RULES}}
+.text{white-space:normal;word-break:normal}
+.text.role-title,.text.role-main{word-break:auto-phrase}
+.text>.bullet{display:flex;text-align:left;text-align-last:left;word-break:auto-phrase}
+.text>.bullet>.marker{flex:none;white-space:pre}
+.text>.bullet>.item{flex:1 1 auto;min-width:0}
+.text>.line+.bullet{margin-top:${gap}px}
 `;
 }
 
@@ -204,33 +257,51 @@ export function renderStage(deck              , ipe                             
       notes.push(`ipe ${el.src}: ${p.mime === "image/svg+xml" ? "SVG" : "PNG（2 倍）"}`);
       return p;
     }
-    return { mime: IMAGE_MIME[extname(el.srcPath).toLowerCase()], data: readFileSync(el.srcPath) };
+    return { mime: IMAGE_MIME[extname(el.srcPath)], data: readFileSync(el.srcPath) };
   };
   const slides = deck.slides.map((s, i) => renderSlide(s, i, deck, picture)).join("\n");
   return { slides, css: baseCss(deck.theme), notes };
 }
 
-export function renderDeck(deck              )               {
-  const { slides, css, notes } = renderStage(deck);
-  const html = `<!doctype html>
-<html lang="ja">
+/**
+ * 単一の HTML に入れる、舞台の外の材料。katexCss は inlineKatexCss() の結果、player は playerScript() の結果、
+ * fontCss は文字に要る分割片だけを data URI で持つ @font-face（src/render/fonts.ts の embeddedFontCss）。
+ */
+                                                                               
+
+/**
+ * 単一の HTML を組み立てる（純関数。ファイルを読まない）。stage は renderStage の結果。
+ * renderDeck と Web 版の発表用 HTML の出力（src/web/export.ts）が共有する。Web 版は、バンドルを作るときにページへ入れた
+ * KaTeX の CSS とプレイヤーの script を assets に渡す。
+ */
+export function deckHtml(deck              , stage             , assets            )         {
+  return `<!doctype html>
+<html lang="${deck.lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(deck.title)}</title>
-<style>${css}</style>
-<style>${inlineKatexCss()}</style>
+<style>${stage.css}</style>
+<style>${assets.katexCss}</style>
+<style data-font-css>${assets.fontCss}</style>
 </head>
 <body>
 <div class="stage">
-${slides}
+${stage.slides}
 </div>
 <script type="application/json" id="deck-data">${embedJson(playerData(deck))}</script>
 <script type="module">
-${playerScript()}
+${assets.player}
 </script>
 </body>
 </html>
 `;
-  return { html, notes };
+}
+
+export function renderDeck(deck              )               {
+  const stage = renderStage(deck);
+  const slices = deckSlices(readFontManifest(), deck);
+  const fontCss = embeddedFontCss(slices, (s) => readSlice(s).toString("base64"));
+  const html = deckHtml(deck, stage, { katexCss: inlineKatexCss(), player: playerScript(), fontCss });
+  return { html, notes: [...stage.notes, fontNote(slices, fontCss, html)] };
 }

@@ -1,11 +1,17 @@
 // GitHub API のクライアント（contents API と git/blobs）。Web 版の接続口（backend.ts）が、デッキの読み書きに使う。
+// デッキの一覧（deck-list.ts）は、decks/ の直下を listDir で 1 回だけ読む。
 // 鍵（token）はこのクライアントを作った関数の中だけに持ち、要求の Authorization にだけ使う。
 // 読みは cache: "no-store"（保存の直後の再読み込みで、古い版を返させない）。fetch は引数で受ける（テストはモックを相手にする）。
 // 保存は contents API の PUT に、読み込み時の blob の SHA（版）を付けて送る。GitHub は SHA が今の版と違えば 409 で断る。
+// 共同編集の確認（sync.ts）は、branch の ref を ETag 付きで 1 回だけ読む（branchState）。変わっていなければ 304 で、何も読まない。
 import { fromBase64, toBase64 } from "./base64.js";
 
                                                                                         
                                                                         
+/** フォルダの直下の項目。type は "file" か "dir" など（contents API のまま）。 */
+                                                                    
+/** branch の状態の確認の結果。changed が false なら 304（前の ETag のまま）。etag は次の確認に付ける値。 */
+                                                                                           
 /** 保存の結果。版が合わない（409）と、それ以外の失敗を分ける。 */
                                                                                                                                                
 
@@ -14,9 +20,13 @@ import { fromBase64, toBase64 } from "./base64.js";
                                                         
                                             
                                                                    
+                                                                    
+                                            
                                              
                                                          
                                                                                                      
+                                                                                          
+                                                   
   
 
 /** API が予期しない状態コードを返した。 */
@@ -28,7 +38,7 @@ export class GitHubError extends Error {
   }
 }
 
-                                                                                                     
+                                                                                                                   
 
 const encodePath = (path        ) => path.split("/").map(encodeURIComponent).join("/");
 
@@ -61,6 +71,11 @@ export function gitHub(config              , token        , fetchFn             
     return out;
   }
 
+  async function listDir(dir        )                      {
+    const entries = (await get(`${repoUrl}/contents/${encodePath(dir)}${ref}`))                                             ;
+    return Array.isArray(entries) ? entries.map((e) => ({ type: e.type, name: e.name, path: e.path })) : [];
+  }
+
   return {
     async readFile(path) {
       const entry = (await get(`${repoUrl}/contents/${encodePath(path)}${ref}`))                                             ;
@@ -70,7 +85,18 @@ export function gitHub(config              , token        , fetchFn             
       return { path: entry.path, sha: entry.sha, bytes };
     },
     listFiles,
+    listDir,
     readBlob,
+    async branchState(etag) {
+      const res = await fetchFn(`${repoUrl}/git/ref/heads/${encodePath(config.branch)}`, {
+        headers: etag === undefined ? headers : { ...headers, "if-none-match": etag },
+        cache: "no-store",
+      });
+      if (res.status === 304) return { changed: false };
+      if (!res.ok) throw new GitHubError(res.status, `GitHub の応答が ${res.status}: ${(await res.text()).slice(0, 200)}`);
+      await res.arrayBuffer();
+      return { changed: true, etag: res.headers.get("etag") ?? undefined };
+    },
     async putFile(path, data, sha, message) {
       const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
       const res = await fetchFn(`${repoUrl}/contents/${encodePath(path)}`, {

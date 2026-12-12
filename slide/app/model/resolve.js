@@ -13,10 +13,11 @@ import { effectiveStepCount } from "./steps.js";
              
                                                                                                                           
                                                                                                                     
-                                                                           
+                                                                                                  
                     
+import { hasPageNumber } from "../render/pageNumber.js";
 
-/** 文字の上端からベースラインまでの、字面の高さに対する比（Arial と Noto Sans JP の近似）。 */
+/** 文字の上端からベースラインまでの、字面の高さに対する比（欧文と和文の書体の近似）。 */
 const ASCENT_RATIO = 0.88;
 
 /** 標準の 9 点の、矩形の中での相対位置（0 = 左・上、1 = 右・下）。 */
@@ -324,9 +325,9 @@ function resolveElement(
   };
   switch (raw.kind) {
     case "text":
-      return { ...common, kind: "text", role, sizePt: raw.size ?? style.sizePt, align: raw.align ?? style.align, lineHeight: style.lineHeight };
+      return { ...common, ...placement(slot), kind: "text", role, sizePt: raw.size ?? style.sizePt, align: raw.align ?? style.align, lineHeight: style.lineHeight, weight: style.weight };
     case "math":
-      return { ...common, kind: "math", tex: raw.tex, display: raw.display ?? false, role, sizePt: raw.size ?? style.sizePt };
+      return { ...common, ...placement(slot), kind: "math", tex: raw.tex, display: raw.display ?? false, role, sizePt: raw.size ?? style.sizePt };
     case "ipe":
     case "image":
       return { ...common, kind: raw.kind, src: raw.src, srcPath: resolvePath(dir, raw.src) };
@@ -342,6 +343,14 @@ function resolveElement(
   }
 }
 
+/** 内側余白 0・上寄せ（スロットを持たない文字と、項目の無いスロット）。 */
+const NO_INSET            = { x: 0, y: 0 };
+
+/** 文字の置き方。スロットを持つ文字はスロットの値（無い項目は既定）、持たない文字は内側余白 0・上寄せ。 */
+function placement(slot                  )                                                   {
+  return { textInset: slot?.textInset ?? NO_INSET, textValign: slot?.textValign ?? "top" };
+}
+
 function resolveSlide(raw          , theme       , dir        , declared                 , loaded            )                {
   const stepCount = effectiveStepCount(raw.stepCount, raw.elements);
   const lookups = new Map                      ();
@@ -350,6 +359,7 @@ function resolveSlide(raw          , theme       , dir        , declared        
     id: raw.id,
     layout: raw.layout,
     appendix: raw.section === "appendix",
+    pageNumber: hasPageNumber(raw, theme),
     stepCount,
     transition: resolvePreset(theme, "slide", raw.transition),
     stepDurations: Array.from({ length: stepCount }, (_, s) => stepDuration(raw, theme, s)),
@@ -359,5 +369,5 @@ function resolveSlide(raw          , theme       , dir        , declared        
 
 /** data は loadDeckData（src/model/data.ts）が読んだ計算データ。 */
 export function resolveDeck(raw         , theme       , dir        , data            )               {
-  return { title: raw.title, dir, theme, data, slides: raw.slides.map((s) => resolveSlide(s, theme, dir, raw.data, data)) };
+  return { title: raw.title, lang: raw.lang ?? "ja", dir, theme, data, slides: raw.slides.map((s) => resolveSlide(s, theme, dir, raw.data, data)) };
 }

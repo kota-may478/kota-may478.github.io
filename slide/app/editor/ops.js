@@ -1,0 +1,317 @@
+// デッキのエディタの、スライドと要素の操作（純関数）。ブラウザ（app.ts）と Node（テスト）の両方で動く。
+// core.ts と同じく、値として import するのは ./core.ts、../player/interp.ts、../model/steps.ts だけにする
+// （node: の module と src/model/resolve.ts は値として読まない）。ブラウザへは型を落として配るので、型は import type の行で読む。
+//
+// 操作はどれも (deck, …) → 新しい deck の純関数で、入力を変えない。変わらないスライドと要素は同じ参照のまま返す。
+// できない操作は、画面に出す理由つきの { ok: false, reason } で断る（core.ts の Verdict と同じ形）。
+// L1 / L2 に落ちる結果を作らないことを目指すが、ここで見るのは操作が壊しやすい規則だけで、残りは検証に任せる:
+//   スライドの操作: objectTag の page を位置に合わせ直す（object-tag-page）、appendix の並び（appendix-order）、id の重複（duplicate-id）
+//   要素の操作: id の重複、motion.path の参照（motion-path）、スロット（unknown-slot）、ステップの範囲（step-range）、舞台からのはみ出し（out-of-stage）
+//
+// 中身:
+//   位置直し renumberPages、スライドの追加・複製・削除・移動（addSlide / duplicateSlide / deleteSlide / moveSlide）
+//   要素の削除・複製・コピー・貼り付け（deleteElement / duplicateElement / copyElement / pasteElement）
+//   重ね順 reorderElement、舞台への整列 alignElement、図と画像のファイル setElementSrc、図形の形 setShapeKind、題名 setDeckTitle
+import { assetChoices, canEdit, frameRect, moveElement, round2, updateElement, updateSlide, withKey } from "./core.js";
+import { stepRangeProblem } from "../model/steps.js";
+                                                            
+                                                                                          
+
+/** 断った操作。reason は画面に出す理由。 */
+                                                    
+/** スライドの操作の結果。slide は操作の後に選ぶスライドの位置。 */
+                                                                           
+/** 要素を足す操作の結果。id は足した要素の id。 */
+                                                                          
+                                                           
+/**
+ * コピーした要素（クリップボード）。element は深いコピー。pel と step は、元の要素のプレイヤー用データと、コピーしたときの表示中のステップ
+ * （同じスライドに貼るときのずらしの判定に使う）。slideId はコピー元のスライドの id。
+ */
+                                                                                         
+/** 重ね順の変え方。front: 最前面、back: 最背面、forward: 1 つ手前、backward: 1 つ奥。 */
+                                                              
+/** 舞台への揃え方。left / center / right は横、top / middle / bottom は縦だけを動かす。 */
+                                                                              
+
+/** 複製と同じスライドへの貼り付けで、要素をずらす量（units）。 */
+export const DUPLICATE_OFFSET = 16;
+
+const refuse = (reason        )          => ({ ok: false, reason });
+
+// ---- id と objectTag ----
+
+/** デッキのスライドと要素の id の全部。 */
+function usedIds(deck         )              {
+  return new Set([...deck.slides.map((s) => s.id), ...deck.slides.flatMap((s) => s.elements.map((e) => e.id))]);
+}
+
+/** <base><n> のうち used に無い最小の n（start から）。 */
+function freshId(used                     , base        , start        )         {
+  let n = start;
+  while (used.has(`${base}${n}`)) n++;
+  return `${base}${n}`;
+}
+
+const TAG = /^(.*)-p\d+-(\d+)$/;
+
+/**
+ * 複製・貼り付けた要素の objectTag。元のタグの prefix（-p<page>-<serial> の前）を保ち、
+ * serial はそのスライドで同じ prefix の最大 serial + 1、page はスライドの位置 + 1。元にタグが無ければ undefined。
+ */
+function nextTag(tag                    , slide          , slideIndex        )                     {
+  const prefix = tag === undefined ? undefined : TAG.exec(tag)?.[1];
+  if (prefix === undefined) return undefined;
+  const serial = slide.elements.reduce((m, e) => {
+    const t = TAG.exec(e.objectTag ?? "");
+    return t !== null && t[1] === prefix ? Math.max(m, Number(t[2])) : m;
+  }, 0) + 1;
+  return `${prefix}-p${slideIndex + 1}-${serial}`;
+}
+
+/** 要素が motion.path（基本の層と states）で参照する path の id。 */
+function motionPaths(el            )           {
+  return [el.motion?.path, ...(el.states ?? []).map((st) => st.motion?.path)].filter((p)              => p !== undefined);
+}
+
+/**
+ * どのスライドの要素の objectTag も、-p<n>- をそのスライドの位置 + 1 に書き直す。何度かけても同じ結果になる。
+ * 変わらないスライドと要素は同じ参照のまま返す（何も変わらなければ deck そのもの）。
+ */
+export function renumberPages(deck         )          {
+  let changed = false;
+  const slides = deck.slides.map((s, i) => {
+    let touched = false;
+    const elements = s.elements.map((el) => {
+      const t = el.objectTag === undefined ? null : TAG.exec(el.objectTag);
+      const tag = t === null ? undefined : `${t[1]}-p${i + 1}-${t[2]}`;
+      if (tag === undefined || tag === el.objectTag) return el;
+      touched = true;
+      return { ...el, objectTag: tag };
+    });
+    if (!touched) return s;
+    changed = true;
+    return { ...s, elements };
+  });
+  return changed ? { ...deck, slides } : deck;
+}
+
+function slideOp(deck         , slide        )          {
+  return { ok: true, deck: renumberPages(deck), slide };
+}
+
+/** 規則 appendix-order: 最初の appendix のスライドより後ろに、appendix でないスライドがあれば、その id。 */
+function appendixBreak(slides                     )                     {
+  const first = slides.findIndex((s) => s.section === "appendix");
+  return first < 0 ? undefined : slides.slice(first).find((s) => s.section !== "appendix")?.id;
+}
+
+// ---- スライド ----
+
+/**
+ * afterIndex のスライドの直後に、要素の無いスライドを足す。
+ *   id: slide-<n>（デッキのスライドと要素の id で未使用の最小の n、1 から）
+ *   afterIndex のスライドが appendix なら、新しいスライドも appendix にする（appendix の並びを崩さない）。
+ * テーマのレイアウトに無い layout は断る。
+ */
+export function addSlide(deck         , afterIndex        , layout        , theme       )          {
+  if (!Object.hasOwn(theme.layouts, layout)) return refuse(`レイアウト「${layout}」はテーマに無い`);
+  const slide           = {
+    id: freshId(usedIds(deck), "slide-", 1),
+    layout: layout              ,
+    ...(deck.slides[afterIndex]?.section === "appendix" ? { section: "appendix"          } : {}),
+    elements: [],
+  };
+  const slides = [...deck.slides.slice(0, afterIndex + 1), slide, ...deck.slides.slice(afterIndex + 1)];
+  return slideOp({ ...deck, slides }, afterIndex + 1);
+}
+
+/**
+ * index のスライドを複製して直後に置く（section も同じ）。
+ *   スライドの id: <元の id>-<n>（スライドと要素の id で未使用の最小の n、2 から）
+ *   要素の id: <新しいスライドの id>-<kind>-<n>（addElement と同じ規則。同じ複製で先に付けた id とも重ねない）
+ *   motion.path（基本の層と states）は、複製した path を指していれば、その新しい id に付け替える。
+ *   objectTag は prefix と serial を保ち、page だけを位置に合わせる。
+ */
+export function duplicateSlide(deck         , index        )          {
+  const orig = deck.slides[index];
+  const used = usedIds(deck);
+  const id = freshId(used, `${orig.id}-`, 2);
+  used.add(id);
+  const renamed = new Map                ();
+  for (const el of orig.elements) {
+    const next = freshId(used, `${id}-${el.kind}-`, 1);
+    used.add(next);
+    renamed.set(el.id, next);
+  }
+  const rename =                                          (layer   )    =>
+    layer.motion === undefined ? layer : { ...layer, motion: { ...layer.motion, path: renamed.get(layer.motion.path) ?? layer.motion.path } };
+  const copy = structuredClone(orig);
+  const elements = copy.elements.map((el) => {
+    const out = rename({ ...el, id: renamed.get(el.id)  });
+    return out.states === undefined ? out : { ...out, states: out.states.map(rename) };
+  });
+  const slides = [...deck.slides.slice(0, index + 1), { ...copy, id, elements }, ...deck.slides.slice(index + 1)];
+  return slideOp({ ...deck, slides }, index + 1);
+}
+
+/** index のスライドを消す。残りが 1 枚なら断る。消した後は同じ位置（最後のスライドだったら 1 つ前）を選ぶ。 */
+export function deleteSlide(deck         , index        )          {
+  if (deck.slides.length <= 1) return refuse("最後の 1 枚のスライドは消せない");
+  const slides = deck.slides.filter((_, i) => i !== index);
+  return slideOp({ ...deck, slides }, Math.min(index, slides.length - 1));
+}
+
+/**
+ * from のスライドを、移動の後の位置が to になるように動かす。section は変えない。
+ * 移動の結果、appendix のスライドの後ろに appendix でないスライドが来るなら断る。from === to なら deck そのものを返す。
+ */
+export function moveSlide(deck         , from        , to        )          {
+  if (from === to) return { ok: true, deck, slide: to };
+  const slides = deck.slides.filter((_, i) => i !== from);
+  slides.splice(to, 0, deck.slides[from]);
+  const broken = appendixBreak(slides);
+  if (broken !== undefined) return refuse(`appendix のスライドの後ろに、appendix でないスライド（${broken}）は置けない`);
+  return slideOp({ ...deck, slides }, to);
+}
+
+// ---- 要素 ----
+
+/** 要素を消す。同じスライドのほかの要素が motion.path（基本の層か states）でこの要素を参照していれば断る。 */
+export function deleteElement(deck         , slideIndex        , id        )         {
+  const users = deck.slides[slideIndex].elements.filter((e) => e.id !== id && motionPaths(e).includes(id)).map((e) => e.id);
+  if (users.length > 0) return refuse(`${users.join("、")} の motion.path がこの要素を参照している`);
+  return { ok: true, deck: updateSlide(deck, slideIndex, (s) => ({ ...s, elements: s.elements.filter((e) => e.id !== id) })) };
+}
+
+/**
+ * 複製と同じスライドへの貼り付けのずらし。表示中のステップで動かせる要素（canEdit の move）だけをずらす。
+ * (+16, +16) で、見えるステップのどれかの矩形が舞台からはみ出すなら (−16, −16)、それもはみ出すならずらさない。
+ * el はずらす前の要素（置いた後の id は newId）、pel と step は元の要素のプレイヤー用データと表示中のステップ。
+ */
+function offsetCopy(deck         , slideIndex        , el            , newId        , pel          , step        , theme       )          {
+  if (!canEdit(el, step, "move").ok) return deck;
+  const { width, height } = theme.stage;
+  const rects = pel.frames.filter((_, s) => pel.appearAt <= s && s < pel.disappearAt).map((f) => f.rect);
+  const fits = (d        ) => rects.every((r) => r.x + d >= 0 && r.y + d >= 0 && r.x + d + r.w <= width && r.y + d + r.h <= height);
+  const d = [DUPLICATE_OFFSET, -DUPLICATE_OFFSET].find(fits);
+  return d === undefined ? deck : moveElement(deck, slideIndex, newId, pel, step, [d, d]);
+}
+
+/** 貼り付け・複製する要素の、新しい id と objectTag を付けた深いコピー。 */
+function renamedCopy(deck         , slideIndex        , el            )             {
+  const slide = deck.slides[slideIndex];
+  const id = freshId(usedIds(deck), `${slide.id}-${el.kind}-`, 1);
+  return withKey({ ...structuredClone(el), id }, "objectTag", nextTag(el.objectTag, slide, slideIndex));
+}
+
+/**
+ * 要素を複製して、配列の元の要素の直後に置く。
+ *   id: <スライドの id>-<kind>-<n>（addElement と同じ規則）。objectTag: nextTag の規則（元に無ければ無し）。
+ *   ずらし: offsetCopy の規則（motion・keyframes・state の上書き・見えないなどで動かせない要素は、同じ位置に置く）。
+ * pel は元の要素のプレイヤー用データ（複製にはまだプレイヤー用データが無い）。
+ */
+export function duplicateElement(deck         , slideIndex        , id        , pel          , step        , theme       )            {
+  const orig = deck.slides[slideIndex].elements.find((e) => e.id === id);
+  if (orig === undefined) return refuse(`要素 ${id} が無い`);
+  const copy = renamedCopy(deck, slideIndex, orig);
+  const placed = updateSlide(deck, slideIndex, (s) => ({ ...s, elements: s.elements.flatMap((e) => (e.id === id ? [e, copy] : [e])) }));
+  return { ok: true, deck: offsetCopy(placed, slideIndex, orig, copy.id, pel, step, theme), id: copy.id };
+}
+
+/** 要素をコピーする（深いコピー）。無ければ undefined。 */
+export function copyElement(deck         , slideIndex        , id        , pel          , step        )                   {
+  const slide = deck.slides[slideIndex];
+  const el = slide.elements.find((e) => e.id === id);
+  return el === undefined ? undefined : { element: structuredClone(el), pel: structuredClone(pel), step, slideId: slide.id };
+}
+
+/**
+ * コピーした要素を、slideIndex のスライドの要素の最後に貼る。id と objectTag は複製と同じ規則（貼る先のスライドと位置で決める）。
+ * コピー元と同じスライドなら複製と同じ規則でずらし、別のスライドならずらさない。次の場合は断る:
+ *   motion.path（基本の層か states）の path が、貼る先のスライドに無い
+ *   slot が、貼る先のスライドのレイアウトに無い
+ *   貼る先のスライドが stepCount を明示していて、appearAt / disappearAt / states[].at がその範囲に収まらない
+ */
+export function pasteElement(deck         , slideIndex        , clip      , theme       )            {
+  const slide = deck.slides[slideIndex];
+  const el = clip.element;
+  const missing = motionPaths(el).filter((p) => !slide.elements.some((e) => e.id === p));
+  if (missing.length > 0) return refuse(`motion.path の「${missing.join("、")}」が、このスライドに無い`);
+  if (el.slot !== undefined && !Object.hasOwn(theme.layouts[slide.layout]?.slots ?? {}, el.slot)) {
+    return refuse(`スロット「${el.slot}」が、このスライドのレイアウト（${slide.layout}）に無い`);
+  }
+  const n = slide.stepCount;
+  if (n !== undefined) {
+    const problem = stepRangeProblem(el.appearAt ?? 0, el.disappearAt ?? n, n);
+    if (problem !== undefined) return refuse(`このスライドのステップに収まらない: ${problem}`);
+    const late = (el.states ?? []).find((st) => st.at >= n);
+    if (late !== undefined) return refuse(`このスライドのステップに収まらない: states の at=${late.at} が 0..${n - 1} の外にある（stepCount=${n}）`);
+  }
+  const copy = renamedCopy(deck, slideIndex, el);
+  const placed = updateSlide(deck, slideIndex, (s) => ({ ...s, elements: [...s.elements, copy] }));
+  const out = slide.id === clip.slideId ? offsetCopy(placed, slideIndex, el, copy.id, clip.pel, clip.step, theme) : placed;
+  return { ok: true, deck: out, id: copy.id };
+}
+
+/**
+ * 重ね順を変える。描く順は「z の小さい順、同じ z なら配列の順」（render/html.ts と core.ts の hitTest と同じ）。
+ * その順で、front は最前面、back は最背面、forward は 1 つ上、backward は 1 つ下の要素を目標にし、
+ * 自分の z を目標の z にして（0 ならキーを消す）、配列の中で目標の直後（上へ）か直前（下へ）に移す。
+ * もうその位置にあれば deck そのものを返す。
+ */
+export function reorderElement(deck         , slideIndex        , id        , where       )          {
+  const elements = deck.slides[slideIndex].elements;
+  const order = elements.map((e, i) => ({ e, i })).sort((a, b) => (a.e.z ?? 0) - (b.e.z ?? 0) || a.i - b.i).map((x) => x.e);
+  const p = order.findIndex((e) => e.id === id);
+  if (p < 0) return deck;
+  const last = order.length - 1;
+  const t = { front: last, back: 0, forward: Math.min(p + 1, last), backward: Math.max(p - 1, 0) }[where];
+  if (t === p) return deck;
+  const target = order[t];
+  const self = withKey(order[p], "z", (target.z ?? 0) === 0 ? undefined : target.z);
+  const rest = elements.filter((e) => e.id !== id);
+  const at = rest.indexOf(target) + (t > p ? 1 : 0);
+  return updateSlide(deck, slideIndex, (s) => ({ ...s, elements: [...rest.slice(0, at), self, ...rest.slice(at)] }));
+}
+
+/**
+ * 要素を舞台に揃える。表示中の矩形（frameRect）を、left: x = 0、center: x = (W − w) / 2、right: x = W − w、
+ * top: y = 0、middle: y = (H − h) / 2、bottom: y = H − h へ動かす（1 つの軸だけ）。動かし方は moveElement と同じ。
+ * canEdit の move が断る要素は、その理由で断る。動かす量が 0 なら deck そのものを返す。
+ */
+export function alignElement(deck         , slideIndex        , id        , pel          , step        , theme       , how       )         {
+  const el = deck.slides[slideIndex].elements.find((e) => e.id === id);
+  if (el === undefined) return refuse(`要素 ${id} が無い`);
+  const verdict = canEdit(el, step, "move");
+  if (!verdict.ok) return verdict;
+  const r = frameRect(pel, step);
+  const { width: W, height: H } = theme.stage;
+  const target                        = {
+    left: [0, r.y], center: [(W - r.w) / 2, r.y], right: [W - r.w, r.y],
+    top: [r.x, 0], middle: [r.x, (H - r.h) / 2], bottom: [r.x, H - r.h],
+  };
+  const [dx, dy] = [round2(target[how][0] - r.x), round2(target[how][1] - r.y)];
+  if (dx === 0 && dy === 0) return { ok: true, deck };
+  return { ok: true, deck: moveElement(deck, slideIndex, id, pel, step, [dx, dy]) };
+}
+
+/** 図（ipe）と画像（image）のファイルを変える。assetChoices の値だけを受け、ほかの種類やほかの値、同じ値なら deck そのものを返す。 */
+export function setElementSrc(deck         , slideIndex        , id        , src        , assets                   )          {
+  const el = deck.slides[slideIndex].elements.find((e) => e.id === id);
+  if (el === undefined || (el.kind !== "ipe" && el.kind !== "image") || el.src === src || !assetChoices(el.kind, assets).includes(src)) return deck;
+  return updateElement(deck, slideIndex, id, (e) => ({ ...e, src })              );
+}
+
+/** 図形（shape）の形を変える。shape でない要素と、同じ形なら deck そのものを返す。 */
+export function setShapeKind(deck         , slideIndex        , id        , shape                    )          {
+  const el = deck.slides[slideIndex].elements.find((e) => e.id === id);
+  if (el?.kind !== "shape" || el.shape === shape) return deck;
+  return updateElement(deck, slideIndex, id, (e) => ({ ...e, shape })              );
+}
+
+/** デッキの題名を変える。空白だけの値と、同じ値なら deck そのものを返す。 */
+export function setDeckTitle(deck         , title        )          {
+  if (title.trim() === "" || title === deck.title) return deck;
+  return { ...deck, title };
+}

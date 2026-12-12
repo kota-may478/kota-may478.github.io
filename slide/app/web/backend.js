@@ -6,10 +6,18 @@
 //           GitHub が失敗を返したとき（401・403・5xx など）と通信に失敗したときは、状態コードの分かる文言で断る（文言に鍵は入れない）。
 //   render  置き場を相手に、手元版と同じ共通部分（src/editor/render.ts）で検証と描画をする。Ipe の図は、図の絵の置き場の絵を
 //           共通部分の ipe の引数へ渡す（ready なら実物、pending なら「準備中」の枠、failed なら理由を書いた枠。placeholder.ts）。
+//           実物で描けなかった図と、文字を組めていない図を figures として返す（export.ts の stagePictures）。
+//   exportHtml  画面の deck から発表用の単一 HTML を作る（export.ts）。保存はしない。ファイル名は <ID>.html。
 //   figureSaved  Ipe のパネルで図の保存が通ったときに呼ぶ。保存したバイト列を置き場へ入れ（その後の L2 の検証が新しい図を読む）、
 //           新しい版を図の絵の置き場へ知らせる。
 //   save    検証 → 違反があれば 422（API は呼ばない）→ 固定の整形（src/editor/format.ts）→ 読み込み時の版を付けた PUT。
 //           GitHub の 409 は 409（版が合わない）、ほかの失敗は 502 にする。
+// 共同編集（sync.ts）のために、知っている一覧（deck.json の SHA と、ほかのファイルのパスと SHA）を持つ。読み込みで一覧から作り
+// （deck.json の SHA は実際に読んだ版。読みと一覧の間に外の変更が挟まっても、最初の確認が一覧の違いで見つける）、
+// deck.json の保存と図の保存のたびに進め、外の版の取り込み（adopt）で外の一覧へ進める。一覧は更新のたびに別のオブジェクトにする。
+//   adopt   外の版のファイルを置き場へ入れ、消えたファイルを置き場と図の絵の置き場から外す。変わった .ipe だけ絵を作り直す
+//           （同じ版では作り直さない図の絵の置き場の仕組みのまま）。テーマは取り込まない。
+//   deckProblem  外の deck.json と、合流した deck を当ててよいか（L1 と、theme が今と同じか）。
 // 手元版のサーバーと同じく、theme の変更と、デッキのフォルダの外を指す src は検証の前に断る（書くのは deck.json だけ。テーマは読むだけ）。
 import { isAbsolute, relative, resolve } from "./shim/path.js";
                                                                       
@@ -19,22 +27,29 @@ import { InputError, readJson } from "../model/load.js";
                                                         
 import { validateDeckJson } from "../validate/deck.js";
 import { parseTheme } from "../validate/l1.js";
+import { readFontManifest } from "../render/font-files.js";
+import { fetchSlice, loadDeckFontCss,                 } from "./fonts.js";
 import { DECK_ID } from "./deck-id.js";
+import { exportDeckHtml, stagePictures } from "./export.js";
                                                            
 import { GitHubError,             } from "./github.js";
-import { figurePlaceholder } from "./placeholder.js";
-import { putFile } from "./shim/fs.js";
+import { putFile, removeFile } from "./shim/fs.js";
+import { checkDeckSchema } from "../validate/l1.js";
+import { DECK_FILE, listRemote,                             } from "./sync.js";
 
 // デッキの ID の形は deck-id.ts にある（図の置き場 figure-store.ts と共有する）。従来どおりここからも書き出す。
 export { DECK_ID };
 /** 置き場の中の、リポジトリの根。 */
 const ROOT = "/repo";
 
-/** 図の絵を作る図（デッキからの相対パス）か。 */
-const isPictureFigure = (rel        ) => rel.startsWith("assets/") && rel.toLowerCase().endsWith(".ipe");
+/** 図の絵を作る図（デッキからの相対パス）か。拡張子は大文字小文字を区別する（スキーマが .IPE を断るのと同じ側）。 */
+/** 発表用 HTML の材料（ページの KaTeX の CSS とプレイヤーの script）と、書体の分割片を読む場所（fontBase）と関数。 */
+                                                                                                          
 
-/** Web 版の接続口。エディタの口に、図の保存を知らせる口を足したもの。 */
-                                          
+const isPictureFigure = (rel        ) => rel.startsWith("assets/") && rel.endsWith(".ipe");
+
+/** Web 版の接続口。エディタの口に、図の保存を知らせる口と、共同編集の確認の口（sync.ts の SyncSource）を足したもの。 */
+                                                                                         
                                                                         
                                                                         
   
@@ -49,27 +64,54 @@ const READ_HINTS                                   = {
   404: "見つからない",
 };
 
-/** GitHub の読みを待つ。GitHub の失敗と通信の失敗（fetch の TypeError）は ReadFailure にし、それ以外の例外はそのまま投げる。 */
+/**
+ * GitHub の読みの失敗（GitHub の失敗と、通信の失敗 = fetch の TypeError）の、画面に出す文言。それ以外の例外なら undefined。
+ * デッキの読み込みと、デッキの一覧（deck-list.ts）が使う。文言に鍵は入れない。
+ */
+export function readFailureMessage(e         )                     {
+  if (e instanceof GitHubError) {
+    const hint = READ_HINTS[e.status] ?? (e.status >= 500 ? "GitHub 側の障害" : "予期しない応答");
+    return `GitHub から読めない（${e.status}）: ${hint}`;
+  }
+  if (e instanceof TypeError) return "GitHub から読めない: 通信に失敗した";
+  return undefined;
+}
+
+/** GitHub の読みを待つ。読みの失敗は ReadFailure にし、それ以外の例外はそのまま投げる。 */
 async function read   (call            )             {
   try {
     return await call;
   } catch (e) {
-    if (e instanceof GitHubError) {
-      const hint = READ_HINTS[e.status] ?? (e.status >= 500 ? "GitHub 側の障害" : "予期しない応答");
-      throw new ReadFailure(`GitHub から読めない（${e.status}）: ${hint}`);
-    }
-    if (e instanceof TypeError) throw new ReadFailure("GitHub から読めない: 通信に失敗した");
+    const message = readFailureMessage(e);
+    if (message !== undefined) throw new ReadFailure(message);
     throw e;
   }
 }
 
-/** decks/<id>/ のデッキを GitHub API で読み書きする接続口。id は DECK_ID に合うこと。pictures は図の絵の置き場。 */
-export function webBackend(client        , id        , pictures                )             {
+/**
+ * decks/<id>/ のデッキを GitHub API で読み書きする接続口。id は DECK_ID に合うこと。pictures は図の絵の置き場。
+ * assets は発表用 HTML の材料（ページの KaTeX の CSS とプレイヤーの script）。空なら出力は理由を出して断る。
+ * 書体の分割片は、出力のときに fontBase（ページの URL）の隣の fonts/<basename> から読む（src/web/fonts.ts）。
+ */
+export function webBackend(client        , id        , pictures                , assets             = { katexCss: "", player: "" })             {
   if (!DECK_ID.test(id)) throw new Error(`デッキの ID の形が違う: ${id}`);
   const repoDeckPath = `decks/${id}/deck.json`;
   const dir = `${ROOT}/decks/${id}`;
   const deckPath = `${ROOT}/${repoDeckPath}`;
   let themeRef                    ;
+  /** 知っている一覧（sync.ts の Known）。 */
+  let known        = { deckSha: "", files: {} };
+
+  /**
+   * 発表用 HTML に入れる書体の CSS（deck の文字に要る分割片だけ）。材料の欠けと違反は exportDeckHtml が断るので、
+   * そのときは片を読まずに空の CSS を返す。片を読めなければ { reason }。
+   */
+  async function exportFontCss(json         )                                                {
+    if (assets.katexCss === "" || assets.player === "") return { css: "" };
+    const { violations, deck } = validateDeckJson(json, dir, deckPath);
+    if (deck === undefined || violations.length > 0) return { css: "" };
+    return loadDeckFontCss(readFontManifest(), deck, assets.fontBase ?? "", assets.fetchSlice ?? fetchSlice);
+  }
 
   /** 検証の前に断る理由（theme の変更、デッキの外を指す src）。断らなければ undefined。 */
   function refusal(deck         )                     {
@@ -112,17 +154,17 @@ export function webBackend(client        , id        , pictures                )
       throw e;
     }
     const others           = [];
-    for (const f of await read(client.listFiles(`decks/${id}`))) {
-      if (f.path === repoDeckPath) continue;
-      const bytes = await read(client.readBlob(f.sha));
-      const rel = f.path.slice(`decks/${id}/`.length);
-      putFile(`${ROOT}/${f.path}`, bytes);
+    const listing = await read(listRemote(client, id));
+    for (const [rel, sha] of Object.entries(listing.files)) {
+      const bytes = await read(client.readBlob(sha));
+      putFile(`${dir}/${rel}`, bytes);
       others.push(rel);
-      if (isPictureFigure(rel)) pictures.setVersion(rel, f.sha, bytes);
+      if (isPictureFigure(rel)) pictures.setVersion(rel, sha, bytes);
     }
     putFile(deckPath, file.bytes);
     themeRef = ref;
-    return { ok: true, deck: deck           , version: file.sha, theme, assets: others.filter(isAssetChoice).sort() };
+    known = { deckSha: file.sha, files: listing.files };
+    return { ok: true, deck: deck           , version: file.sha, theme, assets: others.filter(isAssetChoice).sort(), id };
   }
 
   return {
@@ -138,13 +180,17 @@ export function webBackend(client        , id        , pictures                )
     async render(deck) {
       const refused = refusal(deck);
       if (refused !== undefined) return { violations: [], error: refused };
-      return renderForEditor(deck, dir, deckPath, (srcPath) => {
-        const rel = relative(dir, srcPath);
-        const state = pictures.state(rel);
-        if (state === undefined) return figurePlaceholder("failed", rel, "図の絵が無い（絵を作るのは、デッキの assets/ の下の .ipe だけ）");
-        if (state.kind === "ready") return state.picture;
-        return state.kind === "pending" ? figurePlaceholder("pending", rel) : figurePlaceholder("failed", rel, state.reason);
-      });
+      const { ipe, issues } = stagePictures(pictures, dir);
+      const result = renderForEditor(deck, dir, deckPath, ipe);
+      return { ...result, figures: issues() };
+    },
+
+    async exportHtml(deck) {
+      const refused = refusal(deck);
+      if (refused !== undefined) return { ok: false, reason: refused };
+      const fonts = await exportFontCss(deck);
+      if ("reason" in fonts) return { ok: false, reason: fonts.reason };
+      return exportDeckHtml(deck, dir, deckPath, pictures, { katexCss: assets.katexCss, player: assets.player, fontCss: fonts.css }, id);
     },
 
     async save(deck, version) {
@@ -157,6 +203,7 @@ export function webBackend(client        , id        , pictures                )
       switch (result.kind) {
         case "saved":
           putFile(deckPath, text);
+          known = { ...known, deckSha: result.sha };
           return { status: 200, version: result.sha, text: "" };
         case "conflict":
           return { status: 409, text: result.text };
@@ -168,6 +215,35 @@ export function webBackend(client        , id        , pictures                )
     figureSaved(figure, bytes, version) {
       putFile(`${dir}/${figure}`, bytes);
       pictures.setVersion(figure, version, bytes);
+      known = { ...known, files: { ...known.files, [figure]: version } };
+    },
+
+    known: () => known,
+    listRemote: () => listRemote(client, id),
+    failure: readFailureMessage,
+    assets: (listing) => Object.keys(listing.files).filter(isAssetChoice).sort(),
+
+    deckProblem(json) {
+      const violations = checkDeckSchema(json);
+      if (violations.length > 0) return `L1 を通らない: ${violations[0].message}${violations.length > 1 ? ` ほか ${violations.length - 1} 件` : ""}`;
+      const ref = (json           ).theme;
+      return ref === themeRef ? undefined : `theme が変わっている（${ref}。テーマの変更はページを開き直すまで反映されない）`;
+    },
+
+    adopt(listing, blobs, removed) {
+      for (const [rel, bytes] of blobs) {
+        if (rel === DECK_FILE) {
+          putFile(deckPath, bytes);
+          continue;
+        }
+        putFile(`${dir}/${rel}`, bytes);
+        if (isPictureFigure(rel)) pictures.setVersion(rel, listing.files[rel], bytes);
+      }
+      for (const rel of removed) {
+        removeFile(`${dir}/${rel}`);
+        if (isPictureFigure(rel)) pictures.remove(rel);
+      }
+      known = listing;
     },
   };
 }

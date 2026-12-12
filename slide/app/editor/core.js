@@ -12,9 +12,12 @@
 //   項目の設定 setElementField / setSlideField、移動 moveElement、リサイズ resizeElement / resizeRect
 //   スナップ snapPoint / snapTargets（許容差とグリッド間隔はテーマから取る）、要素追加 addElement、当たり判定 hitTest
 //   履歴（Undo / Redo）と、保存の入口の判定 saveGate（保存待ちの決着を含む）
+//   発表と出力の入口の判定 outputGate と、その断りの文言 figureRefusal、自動保存の判定 autosaveGate
 import { anchorPoint } from "../player/interp.js";
                                                                            
                                                                                                                            
+import { BLANK_LAYOUT } from "../render/pageNumber.js";
+                                                
 
 /** 判定の結果。できないときは画面に出す理由を持つ。 */
                                                                    
@@ -172,16 +175,16 @@ export function canEdit(el            , step        , action        )          {
 /** この値ならキーを書かない（既定値と同じ）。 */
 const DROPPED                                                 = { appearAt: 0, display: false };
 
-function updateSlide(deck         , slideIndex        , f                           )          {
+export function updateSlide(deck         , slideIndex        , f                           )          {
   return { ...deck, slides: deck.slides.map((s, i) => (i === slideIndex ? f(s) : s)) };
 }
 
-function updateElement(deck         , slideIndex        , id        , f                                )          {
+export function updateElement(deck         , slideIndex        , id        , f                                )          {
   return updateSlide(deck, slideIndex, (s) => ({ ...s, elements: s.elements.map((el) => (el.id === id ? f(el) : el)) }));
 }
 
 /** オブジェクトのキー key を value にする（undefined ならキーを消す）。入力は変えない。 */
-function withKey                  (obj   , key        , value         )    {
+export function withKey                  (obj   , key        , value         )    {
   const out = { ...obj }                           ;
   if (value === undefined) delete out[key];
   else out[key] = value;
@@ -201,26 +204,48 @@ export function setElementField(deck         , slideIndex        , id        , f
 }
 
 /** スライドの編集できる項目。 */
-                                                    
+                                                                   
 
-/** transition は { preset, durationMs } の形なら不可。stepCount は明示されたスライドでだけ可（明示の無いスライドは自動導出のまま）。 */
+/**
+ * transition は { preset, durationMs } の形なら不可。stepCount は明示されたスライドでだけ可（明示の無いスライドは自動導出のまま）。
+ * pageNumber は白紙のスライドでだけ可（白紙以外は常にページ番号あり）。
+ */
 export function canEditSlide(slide          , field            )          {
   if (field === "transition" && typeof slide.transition === "object") return no("{ preset, durationMs } の形の指定は v1 では編集しない（保持する）");
   if (field === "stepCount" && slide.stepCount === undefined) return no("stepCount は明示されていない（要素から自動で決まる）");
+  if (field === "pageNumber" && slide.layout !== BLANK_LAYOUT) return no("ページ番号を切り替えられるのは白紙のスライドだけ（ほかのレイアウトは常にページ番号あり）");
   return OK;
 }
 
-/** スライドの項目を設定する。transition は名前か undefined（「既定」= キーを消す）。編集できない項目なら deck をそのまま返す。 */
-export function setSlideField(deck         , slideIndex        , field            , value                             )          {
+/**
+ * スライドの項目を設定する。transition は名前か undefined（「既定」= キーを消す）。pageNumber は明示の true か false。
+ * 編集できない項目と、型の合わない値なら deck をそのまま返す。
+ */
+export function setSlideField(deck         , slideIndex        , field            , value                                       )          {
   const slide = deck.slides[slideIndex];
   if (!canEditSlide(slide, field).ok) return deck;
   if (field === "stepCount" && (typeof value !== "number" || !Number.isInteger(value))) return deck;
+  if (field === "pageNumber" && typeof value !== "boolean") return deck;
   return updateSlide(deck, slideIndex, (s) => withKey(s, field, value === "" ? undefined : value));
+}
+
+/** デッキ単位の編集できる項目。 */
+                               
+
+/**
+ * デッキの項目を設定する。lang は ja（既定）を選ぶとキーを消し、en を選ぶと "lang": "en" を書く
+ * （ja → en → ja で元の deck と同じ形に戻り、保存の整形もバイト単位で戻る）。ほかの値と、変わらない値では deck をそのまま返す。
+ */
+export function setDeckField(deck         , field           , value        )          {
+  if (value !== "ja" && value !== "en") return deck;
+  const next = value === "ja" ? undefined : value;
+  if (deck[field] === next) return deck;
+  return withKey(deck, field, next);
 }
 
 // ---- 位置と大きさ ----
 
-const round2 = (v        )         => {
+export const round2 = (v        )         => {
   const r = Math.round(v * 100) / 100;
   return r === 0 ? 0 : r;
 };
@@ -495,12 +520,16 @@ export function redo   (h            )             {
 
 // ---- 保存の可否 ----
 
+/** Web 版で、外の版との合流に未解決のコンフリクトがある間の保存の断り。 */
+export const UNRESOLVED_REFUSAL = "外の変更とのコンフリクトがある。どちらの版を採るか選ぶまで保存できない";
+
 /**
  * 画面の保存に関わる状態。
  *   validating: 検証（POST /api/render）の応答を待っている。violations: 最新の検証の違反の件数。
  *   saving: 保存の要求が進行中。conflict: 409（deck.json が外で書き換わった）を受けた（ページを読み込み直すまで続く）。
+ *   unresolved: Web 版で、外の版との合流に未解決のコンフリクトがある（どちらの版を採るか選ぶまで続く）。
  */
-                                                                                                        
+                                                                                                                              
 
 /**
  * 保存の入口（ボタンと Ctrl+S）での判定。
@@ -513,9 +542,76 @@ export function redo   (h            )             {
 export function saveGate(s           )           {
   const refuse = (reason        )           => ({ do: "refuse", reason });
   if (s.conflict) return refuse("deck.json がエディタの外で書き換わった。読み込み直すまで保存できない");
+  if (s.unresolved === true) return refuse(UNRESOLVED_REFUSAL);
   if (s.saving) return refuse("保存中");
   if (s.validating) return { do: "wait", reason: "検証の結果を待っている（済んだら保存する）" };
   if (s.violations > 0) return refuse(`違反が ${s.violations} 件ある`);
+  return { do: "save" };
+}
+
+// ---- 発表と出力の可否 ----
+
+/** 発表（present）と、発表用 HTML の出力（export）。 */
+                                              
+
+/**
+ * 発表と出力に関わる画面の状態。
+ *   validating: 検証の応答を待っている。stale: 舞台が今の deck と合わない理由（合っていれば undefined）。
+ *   violations: 最新の検証の違反の件数。figures: 今の deck が置いている図のうち、実物で描けなかったもの。
+ */
+                                                                                                                                  
+
+/** run: すぐ実行する。wait: 検証の応答を待ち、届いたらもう一度この判定にかける。refuse: 断る。 */
+                                                                                                           
+
+const OUTPUT_VERB                                       = { present: "発表する", export: "出力する" };
+
+/**
+ * 図の状態による断りの文言。断らなければ undefined。
+ *   pending の図があれば、発表も出力も断る（待たない。図を名指しする）。
+ *   failed と untypeset の図は、出力だけを断る（図ごとに理由を付けて名指しする）。発表は今の絵のまま許す。
+ * 画面の判定（outputGate）と、Web 版の出力の二段目の確かめ（src/web/export.ts）が同じ文言を使う。
+ */
+export function figureRefusal(kind            , figures                        )                     {
+  const pending = figures.filter((f) => f.kind === "pending");
+  if (pending.length > 0) return `図の絵を準備している: ${pending.map((f) => f.path).join("、")}`;
+  if (kind === "present") return undefined;
+  const broken = figures.filter((f) => f.kind !== "pending");
+  if (broken.length === 0) return undefined;
+  const label = (f             ) => `図 ${f.path}（${f.kind === "failed" ? "表示できない" : "文字を組めていない"}${f.reason === undefined ? "" : `: ${f.reason}`}）`;
+  return `出力できない: ${broken.map(label).join("、")}`;
+}
+
+/**
+ * 発表と出力の入口での判定（上から順に見る）。
+ *   検証待ち → 待つ（保存の門と同じ。応答が届いたら 1 回だけ判定し直す）
+ *   舞台が今の deck と合わない（L1 の違反、描画の例外）→ 断る。違反が 1 件以上 → 断る
+ *   図の状態 → figureRefusal のとおり。それ以外 → 実行
+ * 409 の競合中と保存中は止めない（どちらも画面の deck を使い、GitHub に触れない）。
+ */
+export function outputGate(kind            , s             )             {
+  const refuse = (reason        )             => ({ do: "refuse", reason });
+  if (s.validating) return { do: "wait", reason: `検証の結果を待っている（済んだら${OUTPUT_VERB[kind]}）` };
+  if (s.stale !== undefined) return refuse(`舞台を描けない: ${s.stale}`);
+  if (s.violations > 0) return refuse(`違反が ${s.violations} 件ある`);
+  const figures = figureRefusal(kind, s.figures);
+  return figures === undefined ? { do: "run" } : refuse(figures);
+}
+
+// ---- 自動保存 ----
+
+/** 自動保存の 1 回の判定。skip の result は画面の目印（data-autosave-result）にそのまま出す。 */
+                                                                                                         
+
+/**
+ * 自動保存の判定。changed は今の deck が最後に読んだ・保存した deck と違うか、pending は手動の保存待ち中か。
+ *   変更なし → unchanged。409 の後 → conflict。saveGate が保存でない（保存中・検証待ち・違反）か、保存待ち中 → blocked。
+ *   それ以外 → 保存。どの skip も、文言・断った回数・保存待ちを変えない（呼ぶ側は何もしない）。
+ */
+export function autosaveGate(s                                                    )               {
+  if (!s.changed) return { do: "skip", result: "unchanged" };
+  if (s.conflict || s.unresolved === true) return { do: "skip", result: "conflict" };
+  if (s.pending || saveGate(s).do !== "save") return { do: "skip", result: "blocked" };
   return { do: "save" };
 }
 

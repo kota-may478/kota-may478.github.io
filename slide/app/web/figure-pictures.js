@@ -1,6 +1,6 @@
 // 図の絵の置き場。デッキの図（デッキからの相対パス）ごとに、版と、絵の状態（PictureState）を持つ。DOM に依らない。
 // 絵を作る関数（render）は外から受ける（ページは figure-render.ts の隠した Ipe、テストは偽の関数）。
-// 状態の移り変わりは次の 3 つだけ:
+// 状態の移り変わりは次の 3 つと、消えた図を外す remove だけ:
 //   同じ版の setVersion     変化なし（pending に戻さない。render も呼ばない）
 //   新しい版の setVersion   pending にして、render の待ち行列に積む。render は 1 つずつ順に走り、結果で ready か failed になる
 //   古い版の遅い結果        捨てる（新しい版の状態を上書きしない）。走る前に新しい版が来た古い版は、render を呼ばずに飛ばす
@@ -26,6 +26,8 @@
                                                                      
                                         
                                                 
+                                                                              
+                             
                            
                                                                   
                                     
@@ -69,6 +71,9 @@ export function figurePictures(render              )                 {
       set(path, version, { kind: "pending" });
       // 鎖を reject で終わらせない（終わると以後の図がずっと pending のまま残る）。
       queue = queue.then(() => run(path, version, bytes)).catch((e) => console.error("図の絵の待ち行列で例外", path, e));
+    },
+    remove(path) {
+      entries.delete(path);
     },
     state: (path) => entries.get(path)?.state,
     onChange(cb) {

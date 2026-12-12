@@ -1,12 +1,14 @@
-// ブラウザ側のプレイヤー。HTML には、series.ts・interp.ts・このファイルを型除去して、この順に連結したものが入る。
+// ブラウザ側のプレイヤー。HTML には、series.ts・interp.ts・text.ts・このファイルを型除去して、この順に連結したものが入る。
 // エディタ（src/editor/client.ts）は、このファイルを module のまま読み込み、applyStaticStep と expandPlayerSeries を使う。
-// 連結のとき相対 import の行は落とされるので、series.ts と interp.ts からは名前を挙げる形（named import）だけで、
-// 1 文を 1 行に書き、別名（as）も名前空間の import も使わない。series.ts、interp.ts と最上位の名前を重ねない。
-// 状態機械（遷移表 T1〜T7）は純関数 reducePlayer で、DOM と requestAnimationFrame は mount の中だけにある。
+// 連結のとき相対 import の行は落とされるので、series.ts、interp.ts、text.ts からは名前を挙げる形（named import）だけで、
+// 1 文を 1 行に書き、別名（as）も名前空間の import も使わない。series.ts、interp.ts、text.ts と最上位の名前を重ねない。
+// 状態機械（遷移表 T1〜T7）は純関数 reducePlayer で、DOM と requestAnimationFrame は mountPlayer の中だけにある。
+// エディタの発表表示（src/editor/present.ts）も mountPlayer を呼び、終わるときに stop() で聞き手とアニメーションを片付ける。
 // 再生の中身（補間）は interp.ts の純関数が受け持つ。URL の ?animation=off で、すべて即時の切り替えになる。
 import { buildTransition, polylineLength, sceneAt, staticScene, staticVisuals } from "./interp.js";
                                                                                                
 import { expandSeries } from "./series.js";
+import { lineClass, textLines, textShape } from "./text.js";
 
                                                           
 
@@ -77,13 +79,36 @@ export function expandPlayerSeries(data            )             {
   return { ...data, slides: data.slides.map((slide) => ({ ...slide, elements: slide.elements.map(element) })) };
 }
 
-/** text の中身を、改行を <br> にして置く。 */
-function setPlayerText(doc          , node             , text        )       {
+/**
+ * text の中身を置く。HTML の生成（src/render/html.ts の textHtml）と同じ DOM の形にする:
+ * 箇条書きの行が無ければ改行を <br> にし、あれば行ごとの div（箇条書きの行は記号の span と本文の span）にする。
+ */
+function setPlayerText(doc          , node             , text        , bullets                   )       {
+  const lines = textLines(text, bullets);
   const parts         = [];
-  text.split("\n").forEach((line, i) => {
-    if (i > 0) parts.push(doc.createElement("br"));
-    parts.push(doc.createTextNode(line));
-  });
+  if (textShape(lines) === "plain") {
+    lines.forEach((line, i) => {
+      if (i > 0) parts.push(doc.createElement("br"));
+      parts.push(doc.createTextNode(line.text));
+    });
+  } else {
+    for (const line of lines) {
+      const div = doc.createElement("div");
+      div.className = lineClass(line);
+      if (line.marker === undefined) {
+        div.append(line.text === "" ? doc.createElement("br") : doc.createTextNode(line.text));
+      } else {
+        const marker = doc.createElement("span");
+        marker.className = "marker";
+        marker.textContent = line.marker;
+        const item = doc.createElement("span");
+        item.className = "item";
+        item.textContent = line.text;
+        div.append(marker, item);
+      }
+      parts.push(div);
+    }
+  }
   node.replaceChildren(...parts);
 }
 
@@ -102,7 +127,7 @@ function applyVisual(doc          , node             , el          , v        ) 
       const main = node.querySelector             (":scope > .text") ;
       main.style.color = v.colors.color ?? "";
       if (main.dataset.text !== v.text) {
-        setPlayerText(doc, main, v.text ?? "");
+        setPlayerText(doc, main, v.text ?? "", el.bullets ?? []);
         main.dataset.text = v.text ?? "";
       }
       break;
@@ -179,15 +204,40 @@ export function applyStaticStep(doc          , section             , slide      
   applySlide(doc, elementNodes(section), slide, staticVisuals(slide, step));
 }
 
-function mount(doc          )       {
+/** プレイヤーの今の位置と、遷移が走っているか。mountPlayer が状態の変わるたびに onChange へ渡す。 */
+                                                                  
+
+/**
+ * mountPlayer の引数。
+ *   stage: 舞台（.stage）。スライドの section はその直下の .slide で、要素の箱はこの舞台を起点に引く（文書全体から id で引かない）。
+ *   data: プレイヤー用データ。expandPlayerSeries を通した後のものを渡す（ここでは展開しない）。
+ *   animate: false なら遷移を作らない（?animation=off と同じ）。start: 始める位置（既定 INITIAL_STATE）。範囲の外は端に寄せる。
+ *   clickTarget: クリックで次へ進む対象（既定は文書）。onChange: 描くたびに位置と遷移の有無を知らせる口。
+ */
+                            
+                     
+                   
+                   
+                      
+                            
+                                        
+  
+
+/**
+ * プレイヤーを起こす。キー（→・Space で次へ、← で前へ）とクリックで reducePlayer を回し、舞台に描く。
+ * 返す stop() は、keydown・click・resize の聞き手を外し、予約済みの requestAnimationFrame を取り消す。stop() の後は DOM を触らない。
+ */
+export function mountPlayer(doc          , opts              )                   {
   const view = doc.defaultView ;
-  const stage = doc.querySelector             (".stage") ;
-  const sections = [...doc.querySelectorAll             (".slide")];
-  const data = expandPlayerSeries(JSON.parse(doc.getElementById("deck-data") .textContent )              );
-  const animate = new URLSearchParams(view.location.search).get("animation") !== "off";
+  const { stage, data, animate } = opts;
+  const sections = [...stage.querySelectorAll             (":scope > .slide")];
   const nodes = sections.map(elementNodes);
-  let machine = INITIAL_MACHINE;
-  let frameRequested = false;
+  const counts = data.slides.map((s) => s.stepCount);
+  const start = opts.start ?? INITIAL_STATE;
+  const slide = Math.max(0, Math.min(start.slide, counts.length - 1));
+  let machine                = { pos: { slide, step: Math.max(0, Math.min(start.step, (counts[slide] ?? 1) - 1)) }, transition: null };
+  let frame                    ;
+  let stopped = false;
 
   const draw = (scene             ) => {
     const shown = new Set(scene.map((v) => v.slide));
@@ -205,17 +255,17 @@ function mount(doc          )       {
   const render = (now        ) => {
     const tr = machine.transition;
     draw(tr === null ? staticScene(data, machine.pos) : sceneAt(data, tr, now - tr.start));
+    opts.onChange?.({ pos: machine.pos, animating: tr !== null });
   };
   const tick = (now        ) => {
-    frameRequested = false;
+    frame = undefined;
+    if (stopped) return;
     machine = reducePlayer(machine, { type: "tick", now }, data, animate);
     render(now);
     if (machine.transition !== null) request();
   };
   const request = () => {
-    if (frameRequested) return;
-    frameRequested = true;
-    view.requestAnimationFrame(tick);
+    if (frame === undefined) frame = view.requestAnimationFrame(tick);
   };
   const input = (type                 ) => {
     const now = view.performance.now();
@@ -232,19 +282,40 @@ function mount(doc          )       {
     const top = (view.innerHeight - height * scale) / 2;
     stage.style.transform = `translate(${left}px, ${top}px) scale(${scale})`;
   };
-
-  doc.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowRight" || e.key === " ") input("next");
-    else if (e.key === "ArrowLeft") input("prev");
+  const onKey = (e       ) => {
+    const key = (e                 ).key;
+    if (key === "ArrowRight" || key === " ") input("next");
+    else if (key === "ArrowLeft") input("prev");
     else return;
     e.preventDefault();
-  });
-  doc.addEventListener("click", () => input("next"));
+  };
+  const onClick = () => input("next");
+  const clickTarget = opts.clickTarget ?? doc;
+
+  doc.addEventListener("keydown", onKey);
+  clickTarget.addEventListener("click", onClick);
   view.addEventListener("resize", fit);
   fit();
   render(view.performance.now());
+  return {
+    stop() {
+      if (stopped) return;
+      stopped = true;
+      doc.removeEventListener("keydown", onKey);
+      clickTarget.removeEventListener("click", onClick);
+      view.removeEventListener("resize", fit);
+      if (frame !== undefined) view.cancelAnimationFrame(frame);
+      frame = undefined;
+    },
+  };
 }
 
-// 埋め込みデータ（#deck-data）のある文書（ビルドした HTML）でだけ自動で起動する。
+// 埋め込みデータ（#deck-data）のある文書（ビルドした HTML）でだけ、既定の引数で自動に起動する。
 // エディタはこのファイルを module として読み込むが、その画面には #deck-data を置かないので、読み込んだだけでは起動しない。
-if (typeof document !== "undefined" && document.getElementById("deck-data") !== null) mount(document);
+if (typeof document !== "undefined" && document.getElementById("deck-data") !== null) {
+  mountPlayer(document, {
+    stage: document.querySelector             (".stage") ,
+    data: expandPlayerSeries(JSON.parse(document.getElementById("deck-data") .textContent )              ),
+    animate: new URLSearchParams(location.search).get("animation") !== "off",
+  });
+}

@@ -11,9 +11,12 @@ import { formatViolation,                } from "../validate/report.js";
 /** assets/ の下で、要素追加の選択肢にするファイルの拡張子。 */
 const ASSET_EXTENSIONS = [".ipe", ".svg", ".png"];
 
-/** デッキからの相対パス（/ 区切り）が、要素追加の選択肢にするファイル（assets/ の下の図と画像）か。 */
+/**
+ * デッキからの相対パス（/ 区切り）が、要素追加の選択肢にするファイル（assets/ の下の図と画像）か。
+ * 拡張子は大文字小文字を区別する（スキーマが小文字の拡張子だけを受けるので、大文字の .IPE などは選択肢に出さない）。
+ */
 export function isAssetChoice(rel        )          {
-  return rel.startsWith("assets/") && ASSET_EXTENSIONS.some((x) => rel.toLowerCase().endsWith(x));
+  return rel.startsWith("assets/") && ASSET_EXTENSIONS.some((x) => rel.endsWith(x));
 }
 
 export const withText = (vs                      )                 => vs.map((v) => ({ ...v, text: formatViolation(v) }));

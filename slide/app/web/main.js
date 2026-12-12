@@ -1,17 +1,27 @@
 // Web 版のデッキのページの入口（index.html が読み込む）。流れ:
-//   1. 解錠の入口（unlock.ts）を準備する。ページの前提は URL の ?deck=<ID>。だめなら入口に理由を出して止まる（API は呼ばない）。
-//   2. 解錠できたら、GitHub のクライアント、組版の口（config.json に latex があるときだけ。latex-client.ts）、
+//   1. 解錠の入口（unlock.ts）を準備する。ページの前提は URL の ?deck=<ID> で、無くてもよい。形が違うときだけ、入口に理由を出して止まる
+//      （API は呼ばない）。
+//   2. 解錠できたら、GitHub のクライアントを作る。?deck= が無ければ、decks/ の一覧（deck-list.ts）を出して選ばせる（選ぶと URL に
+//      ?deck=<ID> が付く）。?deck=<ID> があれば一覧は読まずに、そのデッキを開く。続けて、組版の口（config.json に latex があるときだけ。latex-client.ts）、
 //      Ipe の枠の口の表（ipe-host.ts）、図の絵の置き場（figure-pictures.ts。絵は figure-render.ts の隠した Ipe で作る）、
 //      GitHub API の接続口（backend.ts）を作り、エディタの画面（src/editor/app.ts）をここで初めて読み込んで起こす。
 //      舞台の CSS（テーマの baseCss）は、テーマを読んだ後に <style data-stage-css> へ入れる。
-//   3. デッキを読めたら、Ipe のパネル（ipe-panel.ts）を足す。図の絵の状態が変わったときと、パネルで図の保存が通ったときは、
+//      接続口には、発表用 HTML の材料として、バンドルがページに入れた KaTeX の CSS（style[data-katex-css]）とプレイヤーの script
+//      （script[data-player-script]。実行されない形）の中身を渡す（写しを別に持たない）。
+//   3. デッキを読めたら、Ipe のパネル（ipe-panel.ts。右の作業パネルの「Ipe の図」のタブ）を足し、5 分ごとの自動保存の時計（autosave.ts）と、
+//      4 秒ごとの共同編集の確認の時計（sync.ts）を起こす。図の絵の状態が変わったときと、パネルで図の保存が通ったときは、
 //      エディタに再検証と再描画を求める（保存した図は接続口がメモリへ入れるので、その後の L2 の検証は新しい図を読む）。
+//      共同編集は、エディタの口（snapshot・adopt・showSync・checked と、onIdle・onSaveConflict・onPick）と、パネルの開閉（開いている間は
+//      外の変更を当てない。閉じたら当てる）をつなぐ。解錠の前と、デッキを読めなかったときは時計を起こさない。
 // 復号した秘密（GitHub の鍵と組版サービスの合言葉）は unlock.ts から受けた変数と、各クライアントの中だけに持つ。
 // 保存領域・URL・DOM・ログには書かない（再読み込みで消える）。Ipe の枠にも値としては渡さない。
 // 解錠の目印は unlock.ts、エディタの目印は app.ts、パネルと図の絵の目印は ipe-panel.ts の冒頭コメントにある。
+                                                     
                                                           
 import { baseCss } from "../render/html.js";
+import { startAutosave } from "./autosave.js";
 import { DECK_ID, webBackend } from "./backend.js";
+import { chooseDeck } from "./deck-list.js";
 import { figurePictures } from "./figure-pictures.js";
 import { ipeRenderer } from "./figure-render.js";
 import { figurePathProblem, gitHubFigureStore } from "./figure-store.js";
@@ -20,23 +30,35 @@ import { HOST_KEY,                } from "./ipe-host.js";
 import { startIpePanel,               } from "./ipe-panel.js";
 import { latexClient } from "./latex-client.js";
 import { startUnlock,                } from "./unlock.js";
+import { createSync, startSync,           } from "./sync.js";
 
 /** 組版サービスが設定されていないときの理由。 */
 const LATEX_UNCONFIGURED = "組版サービスが設定されていない（バンドルを web-build --latex <住所> で作ると組版できる）";
 
-function deckOf(query                 )                    {
+/** URL の ?deck=。無ければ undefined（解錠の後に一覧から選ぶ）、形が違えば止まる。 */
+function deckOf(query                 )                                {
   const id = query.get("deck");
-  if (id === null || !DECK_ID.test(id)) return { ok: false, reason: "開くデッキの指定が無いか、形が違う（index.html?deck=<ID> で開く）" };
+  if (id === null) return { ok: true, value: undefined };
+  if (!DECK_ID.test(id)) return { ok: false, reason: "開くデッキの指定の形が違う（index.html?deck=<ID> で開く）" };
   return { ok: true, value: id };
 }
 
-startUnlock(deckOf, async ({ config, token, latexToken }, id) => {
+/** バンドルがページに入れた、発表用 HTML の材料（無ければ空。出力が理由を出して断る）。 */
+const pageAssets = () => ({
+  katexCss: document.querySelector("style[data-katex-css]")?.textContent ?? "",
+  player: document.querySelector("script[data-player-script]")?.textContent ?? "",
+  fontBase: document.baseURI,
+});
+
+startUnlock(deckOf, async ({ config, token, latexToken }, given) => {
   const client = gitHub(config, token);
+  const id = given ?? await chooseDeck(client);
+  if (id === undefined) return;
   const latex = config.latex === undefined ? undefined : latexClient({ url: config.latex, token: latexToken });
   const host            = new Map();
   (window                                        )[HOST_KEY] = host;
   const pictures = figurePictures(ipeRenderer({ host, latex, unconfigured: LATEX_UNCONFIGURED, container: document.body }));
-  const web = webBackend(client, id, pictures);
+  const web = webBackend(client, id, pictures, pageAssets());
   const stageCss = document.querySelector                  ("style[data-stage-css]");
   let figures           = [];
   const backend                = {
@@ -53,7 +75,7 @@ startUnlock(deckOf, async ({ config, token, latexToken }, id) => {
   };
 
   // エディタとパネルができる前の変化は、できた後でまとめて反映する。
-  let editor                                  ;
+  let editor                          ;
   let panel                      ;
   let missed = false;
   pictures.onChange(() => {
@@ -63,7 +85,15 @@ startUnlock(deckOf, async ({ config, token, latexToken }, id) => {
   });
 
   const { startEditor } = await import("../editor/app.js");
-  editor = await startEditor(backend);
+  // 共同編集の確認（デッキを読めた後に作る）。エディタの口は、それまでは何もしない。
+  let sync                  ;
+  // 選んだ ipe 要素の「Ipe で開く」は、パネル（デッキを読めた後に作る）の open に渡す。
+  editor = await startEditor(backend, {
+    openFigure: (figure) => panel?.open(figure),
+    onIdle: () => sync?.idle(),
+    onSaveConflict: () => void sync?.recheck(),
+    onPick: (key, side) => sync?.pick(key, side),
+  });
   if (document.body.dataset.loaded !== "1") return;
   panel = startIpePanel({
     host,
@@ -72,7 +102,26 @@ startUnlock(deckOf, async ({ config, token, latexToken }, id) => {
     latex,
     unconfigured: LATEX_UNCONFIGURED,
     saved: (figure, bytes, version) => web.figureSaved(figure, bytes, version),
+    closed: () => sync?.idle(),
   });
   panel.showPictures(pictures.states());
   if (missed) editor.rerender();
+  const handle = editor;
+  const shownPanel = panel;
+  startAutosave(() => void handle.autosave());
+  sync = createSync(
+    {
+      ...web,
+      branchState: (etag) => client.branchState(etag),
+      readBlob: (sha) => client.readBlob(sha),
+      adopt(listing, blobs, removed) {
+        web.adopt(listing, blobs, removed);
+        shownPanel.setFigures(Object.keys(listing.files).filter((f) => figurePathProblem(f) === undefined).sort());
+      },
+    },
+    handle,
+    () => shownPanel.isOpen(),
+  );
+  const running = sync;
+  startSync(() => void running.check());
 });
