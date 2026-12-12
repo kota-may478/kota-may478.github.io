@@ -10,6 +10,7 @@
 // 場面のスクリプト（src/web/e2e.ts）が使う目印:
 //   body[data-unlock-ready="1" | "0"]   解錠の入口が使える / 使えない（[data-unlock-message] に理由）
 //   body[data-unlock-failed]            パスワードで開けなかった回数
+//   [data-unlock-message] の data-message-kind="success" | "failure" | "other"   文言の種類（色。成功 my_b・失敗 my_r・その他 my_g）
 //   body[data-unlocked="1"]             解錠が済んだ（この後にページの続きを読み込む）
 import { decryptSecrets, EnvelopeError, parseEnvelope, UnlockError,                             } from "./envelope.js";
                                                 
@@ -54,10 +55,15 @@ export function startUnlock   (check                                          , 
   const password = part                  ("unlock-password");
   const submit = part                   ("unlock-submit");
   const message = part("unlock-message");
+  /** 文言を出す。kind は文言の種類（色。page.ts の .ed-message[data-message-kind]）。 */
+  const say = (text        , kind                                 ) => {
+    message.textContent = text;
+    message.dataset.messageKind = kind;
+  };
 
   /** 解錠できない状態にして、理由を出す。 */
   function unavailable(reason        )       {
-    message.textContent = reason;
+    say(reason, "failure");
     password.disabled = true;
     submit.disabled = true;
     body.dataset.unlockReady = "0";
@@ -65,7 +71,7 @@ export function startUnlock   (check                                          , 
 
   async function unlock(config           , page   , envelope          )                {
     submit.disabled = true;
-    message.textContent = "解錠している…";
+    say("解錠している…", "other");
     let secrets         ;
     try {
       secrets = await decryptSecrets(envelope, password.value);
@@ -76,7 +82,7 @@ export function startUnlock   (check                                          , 
       body.dataset.unlockFailed = String(Number(body.dataset.unlockFailed ?? 0) + 1);
       password.value = "";
       submit.disabled = false;
-      message.textContent = "解錠できない: パスワードが違う";
+      say("解錠できない: パスワードが違う", "failure");
       password.focus();
       return;
     }

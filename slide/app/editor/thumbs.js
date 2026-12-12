@@ -47,6 +47,7 @@ export function startThumbs(list                  , stageWidth        , handlers
   /** 列に出している id の並び（改行で区切る）と、選んでいる枚。 */
   let shownIds                    ;
   let shownCurrent = -1;
+  let shownStep = -1;
   const thumbWidth = () => parseFloat(getComputedStyle(list).getPropertyValue("--ab-thumb-w")) || 168;
   const stepWidth = () => parseFloat(getComputedStyle(list).getPropertyValue("--ab-step-thumb-w")) || 128;
 
@@ -204,8 +205,14 @@ export function startThumbs(list                  , stageWidth        , handlers
         for (const b of ol.querySelectorAll             ("[data-step]")) b.setAttribute("aria-current", String(Number(b.dataset.step) === steps.current));
       }
       // 今の枚が列の見える範囲に入るようにする（選ぶ枚が替わったときと、列を作り直したときだけ）。
-      if (rebuilt || current !== shownCurrent) buttons[current]?.scrollIntoView({ block: "nearest" });
+      // ステップが替わったときは、今のステップの小さいサムネイルも見える範囲に入れる（上下キーで移ったとき）。
+      const moved = rebuilt || current !== shownCurrent;
+      if (moved) buttons[current]?.scrollIntoView({ block: "nearest" });
+      if ((moved || steps.current !== shownStep) && steps.count >= 2) {
+        host?.querySelector             (`[data-step-list] [data-step="${steps.current}"]`)?.scrollIntoView({ block: "nearest" });
+      }
       shownCurrent = current;
+      shownStep = steps.current;
     },
   };
 }

@@ -9,6 +9,9 @@
 // ステップが 2 つ以上あれば、そのサムネイルの下にステップごとの小さいサムネイル（同じ複製にそのステップを当てたもの）を出し、押すとそのステップへ移る。
 // 選択は複数持てる（id の配列。Google スライド型）:
 //   要素の上の 1 回目のクリックは選択、選択済みの要素の上のドラッグは移動、ダブルクリックで直接テキスト編集。Shift のクリックは足し引き。
+//   ただし文章（text）の描かれた字の行の塊の上（舞台の .text の文字の Range の矩形。要素の辺から画面上 4px より内側）を Shift なしで押すと、
+//   その要素だけを選んで、その時点から直接テキスト編集を開き、カーソルを押した字の位置に置く（押したまま動かせば文字の選択。要素は動かない）。
+//   枠の空き部分と縁、編集できない文章、数式、2 つ以上の選択の一員は今までどおりオブジェクトとして扱う。数式はダブルクリックだけで開く。
 //   空き場所からのドラッグは枠（ぶつかった要素を選ぶ。表示中のステップで見えている要素だけ。Shift なら足し引き）。動きが 4px 未満ならクリックで、選択を外す。
 //   複数の移動（ドラッグと矢印。スナップは外接矩形）・削除・複製・コピーと貼り付け・重ね順・位置整理・等間隔・文字の揃えは select.ts の純関数を通す。
 //   動かせない要素が混ざる操作は、一部だけを動かさず、理由を出して全体を断る。リサイズとインスペクタの欄は 1 つだけ選んでいるときだけ。
@@ -25,10 +28,13 @@
 // 発表（present.ts）と発表用 HTML の出力（接続口に exportHtml があるときだけ）は、画面の deck（未保存の編集を含む）と、最後の検証が
 // 返した舞台・プレイヤー用データ・図の状態を使い、保存しない。可否は core の outputGate で決め、検証待ちなら保存と同じく待ちに入る。
 // 発表中・直接テキスト編集中・欄の入力中は、エディタのキー操作を処理しない（Ctrl+S は欄の入力中も保存する）。
+// 文言（[data-message]）は種類（成功・失敗・その他）を data-message-kind に持ち、色は種類で決まる（page.ts。成功 my_b・失敗 my_r・その他 my_g）。
 // 自動保存の口（EditorHandle.autosave）は core の autosaveGate で判定し、保存するときだけ保存の入口と同じ save() を通る。
 // ドラッグ中は DOM の矩形（要素の箱と選択枠）だけを動かし、離したときに core の操作で deck を変える（1 回のドラッグが履歴の 1 件）。
 // 右の作業パネルは、レールのタブを押したときだけ開閉する（要素の選択、スライドの切り替え、違反の発生では開かない）。
-// 倍率は、倍率の入口を操作したときだけ変わる（スライド・ステップの切り替え、編集、Undo では保つ）。
+// 倍率は、倍率の入口を操作したときだけ変わる（スライド・ステップの切り替え、編集、Undo では保つ）。入口はメニュー（合わせると離散の百分率）と、
+// キャンバスの上の Ctrl+ホイール（ピンチも同じ形で届く）。Ctrl+ホイールは Chrome 自体の拡大を止めて、スライドだけを連続的に拡大縮小し
+// （25%〜400%）、スクロールできる範囲でカーソルの下の舞台の点を動かさない。素のホイールとキャンバスの外は今までどおり。
 // 選択した Ipe の図を開く口は、startEditor の引数 openFigure があるとき（Web 版）だけ出す。手元版は figure コマンドの案内だけを出す。
 // 共同編集の口（Web 版の src/web/sync.ts だけが使う。手元版は呼ばず、動きは今と同じ）:
 //   EditorHandle の snapshot（今の deck、最後に読んだ・保存した deck、版、操作中か）、adopt（外の版と合流した deck を履歴の始めにし、
@@ -54,7 +60,8 @@
 //   body[data-panel-open="format" | "elements" | "figures" | "violations" | ""]
 //                                            開いている作業パネルのタブ（空なら閉じている）
 //   body[data-violation-count]               違反の件数（描けない理由も 1 件に数える）。[data-rail-badge] がレールの印
-//   body[data-zoom-mode="fit" | "50" | …]    倍率の選び方。[data-zoom-label] が実倍率の表示、[data-frame] の data-scale が実倍率
+//   body[data-zoom-mode="fit" | "50" | … | "custom"]
+//                                            倍率の選び方（custom は Ctrl+ホイールの自由倍率）。[data-zoom-label] が実倍率の表示、[data-frame] の data-scale が実倍率
 //   body[data-clipboard="1" | "0"]           ページ内のコピーがあるか
 //   body[data-text-editing="1" | "0"]        直接テキスト編集中か
 //   body[data-selected-count]                選んでいる要素の数
@@ -79,7 +86,8 @@
 //   [data-sync-notice]                       共同編集の知らせ（理由の文言。コンフリクトのときは 1 件 1 行の [data-sync-conflict="<単位のキー>"] と、
 //                                            行ごとの [data-sync-pick="mine" | "theirs"] のボタン）
 //   発表表示の目印は present.ts の冒頭コメントにある
-//   [data-save-reason]                       保存できない理由。[data-message] は保存の結果や、断った操作の理由などの文言
+//   [data-save-reason]                       保存できない理由。[data-message] は保存の結果や、断った操作の理由などの文言で、
+//                                            data-message-kind="success" | "failure" | "other" がその種類
 //   [data-deck-title]、[data-deck-name]       題名の欄（確定で履歴に積む）と、デッキの ID の表示
 //   [data-menu="<名前>"]、[data-menu-item="<操作>"]、[data-layout="<レイアウト>"]、[data-zoom-choice="fit|50|75|100|150|200"]
 //                                            メニューのボタンと、その項目（操作、スライドの追加のレイアウト、倍率）
@@ -96,6 +104,7 @@
 //   [data-rail-tab="<タブ>"]、[data-work-panel]、[data-panel-body="<タブ>"]   レールのタブ、作業パネル、その中身
 //   [data-frame]（data-scale に倍率）、[data-stage]、[data-overlay]、[data-handle="<方角>"]、[data-direct-edit="<id>"]
 //                                            キャンバス（舞台の寸法の箱）、舞台、重ねる層、リサイズのハンドル、直接テキスト編集の欄
+//                                            （文章は舞台の .text と同じクラス・形の contenteditable の div で、data-value に今の値。数式は textarea）
 //   [data-direct-box="<id>"]                 直接テキスト編集の枠（要素の矩形とちょうど重なる）
 //   [data-field="<項目>"]、[data-why="<項目>"]  インスペクタの欄（src と shape を含む）と、編集できない理由
 //   [data-open-figure]、[data-figure-guide]   選んだ Ipe の図を開くボタン（Web 版）と、figure コマンドの案内（手元版）
@@ -109,6 +118,9 @@
 //   Ctrl+A で表示中のステップで見えている要素を全部選ぶ、
 //   Esc で開いているメニューを閉じ、無ければ選択を外す、PageUp / PageDown で前後のスライドのステップ 0 へ。
 //   複製・コピーと貼り付け・削除・微移動は、選んでいる要素の全部に効く。
+//   選択が無いときの下キーは次のステップ（最後のステップなら次のスライドのステップ 0）、上キーは前のステップ（ステップ 0 なら前のスライドの
+//   最後のステップ）。デッキの両端では動かない。修飾キー付き、Ipe のパネルを開いている間（body[data-ipe-panel] が open か expanded）は移らない。
+//   キャンバスの上の Ctrl+ホイールでスライドだけを拡大縮小する。
 import { applyStaticStep, expandPlayerSeries } from "../player/runtime.js";
 import { startPresentation } from "./present.js";
                                                                              
@@ -131,7 +143,8 @@ import {
 } from "./select.js";
                                                                          
 import {
-  FIT_MARGIN, PANEL_TABS, ZOOM_CHOICES, hhmm, keepPosition, saveStatus, settlePosition, togglePanel, zoomLabel, zoomScale,
+  FIT_MARGIN, PANEL_TABS, ZOOM_CHOICES, anchoredScroll, hhmm, keepPosition, saveStatus, settlePosition, stepNeighbor, togglePanel, wheelZoom, zoomLabel,
+  zoomModeName, zoomScale,
 } from "./view.js";
                                                     
 import { formatDeck } from "./format.js";
@@ -139,7 +152,7 @@ import { closeMenus, closeOnOutside, createMenu } from "./menus.js";
                                            
 import { startThumbs } from "./thumbs.js";
                                           
-import { openDirectEdit } from "./text-edit.js";
+import { glyphLines, offsetAtPoint, openDirectEdit } from "./text-edit.js";
                                                  
 import { ICONS } from "./icons.js";
 import { hasPageNumber } from "../render/pageNumber.js";
@@ -212,13 +225,20 @@ function mark(key        , value        )       {
  *   group:   複数選択の移動（外接矩形でスナップ）。動かずに離したら、押した要素 1 つだけを選ぶ。blocked は動かせない理由
  *   resize:  1 つの要素のハンドルのリサイズ
  *   marquee: 空き場所からの枠ドラッグ。base は始める前の選択（Shift のときだけ）、hits は今ぶつかっている要素
+ *   text:    文章の字の上から始めた文字の選択（直接テキスト編集の中。要素は動かさず、deck も変えない）
  * client は押した点の画面座標（DRAG_MIN の判定）、moved はその下限を超えたか。
  */
            
                                                                                                  
                                                                                                                                                                                                      
                                                                                                     
-                                                                                                                                             
+                                                                                                                                            
+                     
+
+/** 文言の種類（成功・失敗・その他）。[data-message] の data-message-kind に出し、色を決める。 */
+                                                   
+                                                   
+const NO_MESSAGE          = { text: "", kind: "other" };
 
 /** 読み書きの相手。startEditor で決まる。 */
 let backend               ;
@@ -256,8 +276,10 @@ const S = {
   failure: undefined                      ,
   /** 舞台が今の deck と合わない理由。合っていれば undefined。 */
   stale: "最初の検証を待っている"                      ,
-  message: "",
+  message: NO_MESSAGE,
   scale: 1,
+  /** 舞台の寸法の箱の、スクロールする中身の中での置き位置（px。layout が決める）。 */
+  offset: [0, 0]          ,
   zoom: "fit"            ,
   panel: undefined                        ,
   /** ページ内のコピー（複数選択では複数）。 */
@@ -344,7 +366,7 @@ function commit(next         )       {
   if (next === deck()) return;
   S.history = record(S.history, next);
   S.revision++;
-  S.message = "";
+  S.message = NO_MESSAGE;
   afterDeckChange();
 }
 
@@ -363,13 +385,18 @@ function travel(to                  )       {
   if (to === S.history) return;
   S.history = to;
   S.revision++;
-  S.message = "";
+  S.message = NO_MESSAGE;
   afterDeckChange();
 }
 
+/** 文言（種類ごと）。 */
+const success = (text        )          => ({ text, kind: "success" });
+const failure = (text        )          => ({ text, kind: "failure" });
+const other = (text        )          => ({ text, kind: "other" });
+
 /** 操作を断る（理由を出し、断った回数を数える。deck は変えない）。 */
 function refuse(reason        )       {
-  S.message = reason;
+  S.message = failure(reason);
   S.opRefused++;
   body.dataset.opRefused = String(S.opRefused);
   refreshSave();
@@ -394,11 +421,12 @@ function layout()       {
     sizer.style.height = `${sh}px`;
     frame.style.width = `${width}px`;
     frame.style.height = `${height}px`;
-    frame.style.transform = `translate(${(sw - w) / 2}px, ${(sh - h) / 2}px) scale(${S.scale})`;
+    S.offset = [(sw - w) / 2, (sh - h) / 2];
+    frame.style.transform = `translate(${S.offset[0]}px, ${S.offset[1]}px) scale(${S.scale})`;
   }
   frame.style.setProperty("--ed-scale", String(S.scale));
   frame.dataset.scale = String(S.scale);
-  mark("zoomMode", String(S.zoom));
+  mark("zoomMode", zoomModeName(S.zoom));
   for (const label of document.querySelectorAll("[data-zoom-label]")) label.textContent = zoomLabel(S.scale);
   for (const item of document.querySelectorAll             ("[data-zoom-choice]")) item.setAttribute("aria-checked", String(item.dataset.zoomChoice === String(S.zoom)));
 }
@@ -411,6 +439,29 @@ function setZoom(mode          )       {
   canvas.scrollTop = (canvas.scrollHeight - canvas.clientHeight) / 2;
   drawOverlay();
 }
+
+/**
+ * キャンバスの上の Ctrl+ホイール（ピンチも Chrome では同じ形で届く）。Chrome 自体の拡大を止めて、スライドだけを自由倍率で拡大縮小し、
+ * スクロールできる範囲でカーソルの下の舞台の点を動かさない。素のホイールは何もせずスクロールに任せる。
+ */
+canvas.addEventListener("wheel", (e) => {
+  if (!e.ctrlKey) return;
+  e.preventDefault();
+  if (S.theme === undefined) return;
+  const px = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : e.deltaMode === WheelEvent.DOM_DELTA_PAGE ? canvas.clientHeight : 1;
+  const before = S.scale;
+  const after = wheelZoom(before, e.deltaY * px);
+  if (after === before) return;
+  const box = canvas.getBoundingClientRect();
+  const cursor         = [e.clientX - box.left - canvas.clientLeft, e.clientY - box.top - canvas.clientTop];
+  const scroll         = [canvas.scrollLeft, canvas.scrollTop];
+  const offset = S.offset;
+  S.zoom = { scale: after };
+  layout();
+  canvas.scrollLeft = anchoredScroll(scroll[0], cursor[0], offset[0], S.offset[0], before, after);
+  canvas.scrollTop = anchoredScroll(scroll[1], cursor[1], offset[1], S.offset[1], before, after);
+  drawOverlay();
+}, { passive: false });
 
 function showCanvas()       {
   body.dataset.stale = S.stale === undefined ? "0" : "1";
@@ -513,6 +564,8 @@ frame.addEventListener("pointerdown", (e) => {
     S.drag = { type: "resize", id: one, handle, rect, targets: snapTargets(S.theme, rawSlide(), slide, S.step, one), result: rect };
   } else {
     const id = hitTest(rawSlide(), slide, S.step, p, 4 / S.scale);
+    const member = id !== undefined && S.selected.length >= 2 && S.selected.includes(id);
+    const caret = id === undefined || e.shiftKey || member ? undefined : glyphCaret(id, e, p);
     if (id === undefined) {
       // 空き場所: 枠ドラッグを始める（動きが小さければ、離したときにクリックとして扱う）。
       const base = e.shiftKey ? S.selected : [];
@@ -521,7 +574,13 @@ frame.addEventListener("pointerdown", (e) => {
       // Shift のクリックは選択の足し引きだけ（ドラッグは始めない）。
       select(toggleIds(S.selected, [id]));
       return;
-    } else if (S.selected.length >= 2 && S.selected.includes(id)) {
+    } else if (caret !== undefined) {
+      // 文章の字の上: その要素だけを選び、押した字の位置から直接テキスト編集を開く。押したまま動かせば文字の選択。
+      select([id]);
+      openDirect(id, caret);
+      if (S.textEdit === undefined) return;
+      S.drag = { type: "text" };
+    } else if (member) {
       // 複数選択の中の要素: 全体の移動を始める（動かずに離したら、その 1 つだけを選ぶ）。
       const items = selectedItems(false);
       if (items === undefined) return;
@@ -543,9 +602,18 @@ frame.addEventListener("pointerdown", (e) => {
   e.preventDefault();
 });
 
+// 字の上から開いた直接テキスト編集のフォーカスを、押下の既定の動き（フォーカスの移動）で外させない。
+frame.addEventListener("mousedown", (e) => {
+  if (S.drag?.type === "text") e.preventDefault();
+});
+
 frame.addEventListener("pointermove", (e) => {
   const drag = S.drag;
   if (drag === undefined) return;
+  if (drag.type === "text") {
+    S.textEdit?.selectTo?.(e.clientX, e.clientY);
+    return;
+  }
   const p = toStage(e);
   if (drag.type === "marquee") {
     if (!drag.moved && !beyond(e, drag.client)) return;
@@ -591,7 +659,7 @@ frame.addEventListener("pointermove", (e) => {
 function endDrag()       {
   const drag = S.drag;
   S.drag = undefined;
-  if (drag === undefined) return;
+  if (drag === undefined || drag.type === "text") return;
   if (drag.type === "marquee") {
     // 動きが小さければクリック: 選択を外す（Shift なら保つ）。
     if (!drag.moved) select(drag.shift ? S.selected : []);
@@ -625,8 +693,28 @@ frame.addEventListener("pointercancel", endDrag);
 
 // ---- 直接テキスト編集 ----
 
-/** text 要素（文章）と math 要素（TeX）を、矩形に重ねた textarea で編集する。編集できない要素は理由を出して開かない。 */
-function openDirect(id        )       {
+/**
+ * 押した点 p（舞台の座標。e は画面の座標）が、文章の要素 id の描かれた字の行の塊の上なら、その字の文字列の位置。
+ * 文章でない、直接は編集できない、要素の辺から画面上 4px 以内（縁）、字の上でないときは undefined（オブジェクトとして扱う）。
+ */
+function glyphCaret(id        , e              , p        )                     {
+  const el = rawElement(id);
+  const pel = playerElement(id);
+  if (el?.kind !== "text" || pel === undefined || !canEdit(el, S.step, "text").ok) return undefined;
+  const r = frameRect(pel, S.step);
+  const edge = 4 / S.scale;
+  if (p[0] < r.x + edge || p[0] > r.x + r.w - edge || p[1] < r.y + edge || p[1] > r.y + r.h - edge) return undefined;
+  const source = stageNode(id)?.querySelector             (".text");
+  if (source === null || source === undefined) return undefined;
+  const on = glyphLines(source).some((l) => l.left <= e.clientX && e.clientX <= l.right && l.top <= e.clientY && e.clientY <= l.bottom);
+  return on ? offsetAtPoint(source, e.clientX, e.clientY) : undefined;
+}
+
+/**
+ * text 要素（文章）と math 要素（TeX）を、矩形に重ねた編集要素で編集する（文章は舞台と同じ形の contenteditable、数式は textarea）。
+ * caret は文章を開くときのカーソルの位置（字の上を押したとき）。無ければ全体を選ぶ。編集できない要素は理由を出して開かない。
+ */
+function openDirect(id        , caret         )       {
   const el = rawElement(id);
   const pel = playerElement(id);
   if (el === undefined || pel === undefined || S.stale !== undefined || (el.kind !== "text" && el.kind !== "math")) return;
@@ -636,7 +724,7 @@ function openDirect(id        )       {
   const slideIndex = S.slide;
   const original = el.kind === "text" ? el.text ?? "" : el.tex;
   S.textEdit = openDirectEdit({
-    host: frame, id, rect: frameRect(pel, S.step), value: original, stage: stageEl, tex: el.kind === "math",
+    host: frame, id, rect: frameRect(pel, S.step), value: original, stage: stageEl, tex: el.kind === "math", markers: S.theme.bullet.markers, caret,
     source: stageNode(id)?.querySelector             (el.kind === "text" ? ".text" : ".math") ?? null,
     done: (value) => {
       S.textEdit = undefined;
@@ -680,6 +768,17 @@ function selectAll()       {
 /** ステップ s を表示する（ステップのサムネイル）。 */
 function goStep(s        )       {
   S.step = s;
+  showCanvas();
+  refreshPanels();
+}
+
+/** 選択が無いときの上下キー: 次（dir 1）か前（-1）のステップへ。スライドの境目をまたぎ、デッキの両端では何もしない。 */
+function stepBy(dir        )       {
+  const to = stepNeighbor(deck(), { slide: S.slide, step: S.step }, dir);
+  if (to.slide === S.slide && to.step === S.step) return;
+  S.slide = to.slide;
+  S.step = to.step;
+  setSelected([]);
   showCanvas();
   refreshPanels();
 }
@@ -1018,7 +1117,7 @@ function copySelected()       {
     : copyElements(deck(), S.slide, items, S.step);
   S.clip = clips.length === 0 ? undefined : clips;
   mark("clipboard", S.clip === undefined ? "0" : "1");
-  S.message = S.clip === undefined ? "" : `コピーした: ${clips.map((c) => c.element.id).join("、")}`;
+  S.message = S.clip === undefined ? NO_MESSAGE : success(`コピーした: ${clips.map((c) => c.element.id).join("、")}`);
   refreshSave();
 }
 
@@ -1246,7 +1345,9 @@ function refreshSave()       {
   const gate = saveGate(saveState());
   saveButton.disabled = gate.do === "refuse";
   part("save-reason").textContent = gate.do === "refuse" ? gate.reason : S.pending ? "検証が済んだら保存する" : "";
-  part("message").textContent = S.message;
+  const messageEl = part("message");
+  messageEl.textContent = S.message.text;
+  messageEl.dataset.messageKind = S.message.kind;
   const unsaved = deck() !== S.saved;
   body.dataset.unsaved = unsaved ? "1" : "0";
   unsavedNote.hidden = !unsaved;
@@ -1276,7 +1377,7 @@ function requestSave()       {
 /** 保存待ちを、届いた検証の応答で決着させる（合格なら保存、違反なら取り消し、まだ待つならそのまま）。 */
 function settlePending()       {
   const gate = saveGate(saveState());
-  if (gate.do === "refuse") S.message = `保存しなかった: ${gate.reason}`;
+  if (gate.do === "refuse") S.message = failure(`保存しなかった: ${gate.reason}`);
   act(gate);
 }
 
@@ -1296,7 +1397,7 @@ async function save(auto = false)                  {
   /** 失敗の文言と理由。自動保存の失敗が続く間は、最初の文言のまま書き直さない。 */
   const failed = (message        , reason        ) => {
     if (auto && S.autoFailing) return;
-    S.message = auto ? `自動${message}` : message;
+    S.message = failure(auto ? `自動${message}` : message);
     S.failure = reason;
     S.autoFailing = auto;
   };
@@ -1310,16 +1411,16 @@ async function save(auto = false)                  {
       S.autoFailing = false;
       S.failure = undefined;
       S.lastSaved = { time: hhmm(new Date()), auto };
-      // 保存の間に deck が変わったら「保存した」は出さない（未保存の表示が残る）。
-      S.message = deck() === sent ? (auto ? "自動保存した" : "保存した") : "";
+      // 保存の間に deck が変わったら「保存完了」は出さない（未保存の表示が残る）。
+      S.message = deck() === sent ? success(auto ? "自動保存完了" : "保存完了") : NO_MESSAGE;
     } else if (status === 409 && editorOptions.onSaveConflict !== undefined) {
-      S.message = SYNC_CONFLICT_MESSAGE;
+      S.message = failure(SYNC_CONFLICT_MESSAGE);
     } else if (status === 409) {
       S.conflict = true;
-      S.message = CONFLICT_MESSAGE;
+      S.message = failure(CONFLICT_MESSAGE);
     } else if (status === 422) {
       S.violations = out.violations ?? [];
-      S.message = "保存しなかった: 違反がある";
+      S.message = failure("保存しなかった: 違反がある");
       S.failure = "違反がある（422）";
     } else {
       failed(`保存できなかった（${status}）: ${text.trim()}`, `（${status}）${text.trim()}`);
@@ -1360,7 +1461,7 @@ function exportDeck()       {
   download("deck.json", formatDeck(deck()), "application/json;charset=utf-8");
   S.deckExports++;
   body.dataset.deckExportCount = String(S.deckExports);
-  S.message = "deck.json を書き出した（GitHub には保存していない）";
+  S.message = success("deck.json を書き出した（GitHub には保存していない）");
   refreshSave();
 }
 
@@ -1395,7 +1496,7 @@ function judgeOutput(kind            )       {
   if (gate.do === "refuse") {
     S.outputRefused++;
     body.dataset.outputRefused = String(S.outputRefused);
-    S.message = `${OUTPUT_NAMES[kind]}しなかった: ${gate.reason}`;
+    S.message = failure(`${OUTPUT_NAMES[kind]}しなかった: ${gate.reason}`);
   }
   refreshSave();
   if (gate.do !== "run") return;
@@ -1435,9 +1536,9 @@ async function runExport()                {
   }
   if (result.ok) {
     download(result.name, result.html, "text/html;charset=utf-8");
-    S.message = `HTML を出力しました: ${result.name}`;
+    S.message = success(`HTML を出力しました: ${result.name}`);
   } else {
-    S.message = `出力しなかった: ${result.reason}`;
+    S.message = failure(`出力しなかった: ${result.reason}`);
   }
   refreshSave();
   S.exports++;
@@ -1489,6 +1590,9 @@ function textSelected()          {
   return sel !== null && !sel.isCollapsed;
 }
 
+/** Web 版の Ipe のパネルを開いているか（src/web/ipe-panel.ts の body[data-ipe-panel]。手元版にはこの目印が無い）。 */
+const ipePanelOpen = () => body.dataset.ipePanel === "open" || body.dataset.ipePanel === "expanded";
+
 const ARROWS                                   = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 document.addEventListener("keydown", (e) => {
@@ -1534,6 +1638,10 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     const n = e.shiftKey ? NUDGE.large : NUDGE.small;
     nudge(arrow[0] * n, arrow[1] * n);
+  } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !e.shiftKey && !ipePanelOpen()) {
+    // 選択が無いとき: ステップとスライドを移る（Ipe のパネルを開いている間は移らない）。
+    e.preventDefault();
+    stepBy(e.key === "ArrowDown" ? 1 : -1);
   } else if ((e.key === "Delete" || e.key === "Backspace") && hasSelection()) {
     e.preventDefault();
     deleteSelected();
@@ -1583,7 +1691,7 @@ function adopt(a              )       {
     S.slide = pos.slide;
     S.step = pos.step;
     setSelected(pos.selected);
-    S.message = deck() === S.saved ? "外部からの変更を取り込みました。" : "外部からの変更を取り込みました。ここでの変更は未保存のままです。";
+    S.message = deck() === S.saved ? success("外部からの変更を取り込みました。") : other("外部からの変更を取り込みました。ここでの変更は未保存のままです。");
   }
   showCanvas();
   refreshPanels(true);
@@ -1653,6 +1761,7 @@ export async function startEditor(to               , opts                = {})  
   const init = await backend.load();
   if (!init.ok) {
     part("message").textContent = `デッキを読めない: ${init.message}`;
+    part("message").dataset.messageKind = "failure";
     return { rerender: () => {}, autosave: async () => {}, snapshot, adopt: () => {}, showSync: () => {}, checked: () => {} };
   }
   S.history = startHistory(init.deck);

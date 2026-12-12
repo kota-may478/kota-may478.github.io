@@ -423,7 +423,7 @@ export function assetChoices(kind             , assets                   )      
 /** 種類を追加できるか。ipe / image は assets/ にその種類のファイルが無ければ不可。 */
 export function canAdd(kind             , assets                   )          {
   if ((kind === "ipe" || kind === "image") && assetChoices(kind, assets).length === 0) {
-    return no(`assets/ に ${kind === "ipe" ? ".ipe" : ".svg / .png"} のファイルが無い`);
+    return no(`assets/ に ${kind === "ipe" ? ".ipe" : ".svg / .png"} のファイルがありません`);
   }
   return OK;
 }
