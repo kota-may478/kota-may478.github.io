@@ -21,7 +21,7 @@ export const DECK_KEYS = ["$schema", "title", "lang", "theme", "data", "slides"]
 export const SLIDE_KEYS = ["id", "layout", "section", "pageNumber", "stepCount", "transition", "durationMs", "steps", "elements"]         ;
 export const ELEMENT_KEYS = [
   "id", "objectTag", "kind", "shape", "src", "tex", "display", "text", "points", "series", "slot", "anchor",
-  "x", "y", "w", "h", "originOffset", "role", "size", "align", "color", "fill", "stroke", "strokeWidth", "fillOpacity",
+  "x", "y", "w", "h", "originOffset", "role", "size", "align", "valign", "color", "fill", "stroke", "strokeWidth", "fillOpacity",
   "status", "opacity", "z", "drawOn", "xMax", "appearAt", "disappearAt", "appear", "disappear", "morph", "motion",
   "keyframes", "states",
 ]         ;

@@ -3,9 +3,11 @@
 // textarea は、要素の矩形に置いた枠（.ed-direct-box）の中に置く。枠は舞台の箱（.el）の内側余白（padding）と上下寄せ
 // （縦の flex の justify-content）を computed style から写し、textarea の高さを中身に合わせるので、文字は舞台と同じ内容領域の
 // 同じ位置から始まる（中央寄せの title・lead・main でも、開いた直後に文字が上下へ飛ばない）。
-// 枠は舞台の寸法の箱（.ed-frame）の中に舞台の座標で置くので、倍率は箱ごと追随する。
+// 枠は舞台の寸法の箱（.ed-frame）の中に舞台の座標で置くので、倍率は箱ごと追随する。枠の位置と大きさは要素の矩形とちょうど同じで、
+// 枠線（outline）は内側へ引く（外側の縁が矩形に重なる）。編集中は選択の枠とハンドルを出さない（app.ts）ので、見える枠はこの 1 つだけ。
+// textarea の中の押下とドラッグは舞台へ届かせない（文字のドラッグ選択・コピー・切り取り・貼り付けはブラウザの素の動きのまま。要素は動かない）。
 // 確定は blur か Ctrl/Cmd+Enter、取消は Esc。どちらも done を 1 回だけ呼ぶ（確定は値、取消は undefined）。
-// 目印: [data-direct-edit="<要素の id>"]
+// 目印: [data-direct-edit="<要素の id>"]（textarea）、[data-direct-box="<要素の id>"]（編集用の枠）
                                                  
 
                           
@@ -39,8 +41,9 @@ export function openDirectEdit(opts                   )             {
   const box = Object.assign(doc.createElement("div"), { className: "ed-direct-box" });
   const area = Object.assign(doc.createElement("textarea"), { className: "ed-direct", value: opts.value, spellcheck: false });
   area.dataset.directEdit = opts.id;
+  box.dataset.directBox = opts.id;
   const { x, y, w, h } = opts.rect;
-  Object.assign(box.style, { left: `${x}px`, top: `${y}px`, width: `${Math.max(w, 40)}px`, height: `${Math.max(h, 40)}px` });
+  Object.assign(box.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
   const el = opts.source?.parentElement ?? null;
   if (el !== null) {
     const c = getComputedStyle(el);

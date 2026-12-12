@@ -11,7 +11,8 @@
 // 中身:
 //   位置直し renumberPages、スライドの追加・複製・削除・移動（addSlide / duplicateSlide / deleteSlide / moveSlide）
 //   要素の削除・複製・コピー・貼り付け（deleteElement / duplicateElement / copyElement / pasteElement）
-//   重ね順 reorderElement、舞台への整列 alignElement、図と画像のファイル setElementSrc、図形の形 setShapeKind、題名 setDeckTitle
+//   重ね順 reorderElement、1 つの要素の舞台への整列 alignElement（位置整理で 1 つだけを「スライド」に揃えるとき。複数は select.ts）、
+//   図と画像のファイル setElementSrc、図形の形 setShapeKind、題名 setDeckTitle
 import { assetChoices, canEdit, frameRect, moveElement, round2, updateElement, updateSlide, withKey } from "./core.js";
 import { stepRangeProblem } from "../model/steps.js";
                                                             

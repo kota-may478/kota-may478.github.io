@@ -4,8 +4,15 @@
 // Web 版は src/web/main.ts が GitHub API の接続口を渡す。この module は読み込んだ時点で画面の部品を引き、キーとボタンを受け付けるので、
 // 殻（page.ts）を置いたページで、エディタを起こす直前に読み込む。
 // 描画はプレイヤーと同じもの: 接続口が renderStage で描いた舞台の HTML を置き、プレイヤー用データに expandPlayerSeries をかけ、
-// runtime.ts の applyStaticStep で表示中のステップの静的な状態を当てはめる。選択枠・ハンドル・ガイドは舞台の外側の層（.ed-overlay）に描く。
-// サムネイル（thumbs.ts）も同じ舞台の HTML の section を複製して最終ステップを当てる（新しい描画経路は作らない）。
+// runtime.ts の applyStaticStep で表示中のステップの静的な状態を当てはめる。選択枠・ハンドル・ガイド・枠ドラッグの枠は舞台の外側の層（.ed-overlay）に描く。
+// サムネイル（thumbs.ts）も同じ舞台の HTML の section を複製して最終ステップを当てる（新しい描画経路は作らない）。選んでいるスライドに
+// ステップが 2 つ以上あれば、そのサムネイルの下にステップごとの小さいサムネイル（同じ複製にそのステップを当てたもの）を出し、押すとそのステップへ移る。
+// 選択は複数持てる（id の配列。Google スライド型）:
+//   要素の上の 1 回目のクリックは選択、選択済みの要素の上のドラッグは移動、ダブルクリックで直接テキスト編集。Shift のクリックは足し引き。
+//   空き場所からのドラッグは枠（ぶつかった要素を選ぶ。表示中のステップで見えている要素だけ。Shift なら足し引き）。動きが 4px 未満ならクリックで、選択を外す。
+//   複数の移動（ドラッグと矢印。スナップは外接矩形）・削除・複製・コピーと貼り付け・重ね順・位置整理・等間隔・文字の揃えは select.ts の純関数を通す。
+//   動かせない要素が混ざる操作は、一部だけを動かさず、理由を出して全体を断る。リサイズとインスペクタの欄は 1 つだけ選んでいるときだけ。
+// 位置整理の揃える相手は、複数選択なら「選択範囲」（既定）か「スライド」、1 つならいつも「スライド」（今までの舞台への整列）。
 // deck を確定して変えるたびに（commit。どの編集もここを通り、履歴の 1 件になる）接続口の render で検証と描画を求め、古い応答は通し番号で捨てる。
 // commit・Undo・Redo の後は、view.ts の settlePosition でスライド・ステップ・選択を範囲へ寄せる。
 // 応答が舞台を返さなかったとき（L1 の違反、描画の例外）は、舞台が今の deck と合わないので、キャンバスの選択・移動・リサイズを止めて
@@ -50,6 +57,11 @@
 //   body[data-zoom-mode="fit" | "50" | …]    倍率の選び方。[data-zoom-label] が実倍率の表示、[data-frame] の data-scale が実倍率
 //   body[data-clipboard="1" | "0"]           ページ内のコピーがあるか
 //   body[data-text-editing="1" | "0"]        直接テキスト編集中か
+//   body[data-selected-count]                選んでいる要素の数
+//   body[data-current-step] と body[data-step-count]
+//                                            表示中のステップと、表示中のスライドのステップの数（ステップが 1 つのスライドでも 0 と 1）
+//   body[data-arrange-to="selection" | "slide"]
+//                                            位置整理の、今効いている揃える相手
 //   body[data-op-refused]                    操作が断られた回数（理由は [data-message]）
 //   body[data-deck-export-count]             409 の後に deck.json を書き出した回数
 //   [data-action="save" | "undo" | "redo"]   保存・元に戻す・やり直すのボタン（保存を断るときは disabled）
@@ -73,27 +85,37 @@
 //                                            メニューのボタンと、その項目（操作、スライドの追加のレイアウト、倍率）
 //   [data-tool="<操作>"]                      ツールバーの要素の操作のボタン（操作の名前はメニューの項目と同じ）
 //   [data-slide-index="<i>"]（data-thumb-rev に作り直した回数）、[data-thumb-picture]   サムネイルの枚と絵
-//   [data-step-list] の [data-step="<s>"]、[data-element-id="<id>"]   ステップと要素の一覧のボタン
+//   [data-step-list] の [data-step="<s>"]     選んでいるスライドのサムネイルの下のステップの一覧（ステップが 2 つ以上のときだけ）のボタン
+//   [data-element-id="<id>"]                 要素の一覧のボタン（選んでいる全部に aria-current="true"）
+//   .ed-sel[data-sel-id="<id>"]、[data-selection-bounds]
+//                                            選んでいる要素ごとの選択の枠と、2 つ以上のときの全体の外接矩形（直接テキスト編集中は出さない）
+//   [data-marquee]、[data-marquee-hit="<id>"]  枠ドラッグの途中の枠と、今ぶつかっている要素の印
+//   [data-arrange-to="selection" | "slide"]  メニュー「配置」の位置整理の揃える相手（効いている側に aria-checked="true"）
+//   [data-text-align="left|center|right|justify"]、[data-text-valign="top|center|bottom"]
+//                                            書式パネルの文字の揃えのボタン（効いている値に aria-pressed="true"）
 //   [data-rail-tab="<タブ>"]、[data-work-panel]、[data-panel-body="<タブ>"]   レールのタブ、作業パネル、その中身
 //   [data-frame]（data-scale に倍率）、[data-stage]、[data-overlay]、[data-handle="<方角>"]、[data-direct-edit="<id>"]
 //                                            キャンバス（舞台の寸法の箱）、舞台、重ねる層、リサイズのハンドル、直接テキスト編集の欄
+//   [data-direct-box="<id>"]                 直接テキスト編集の枠（要素の矩形とちょうど重なる）
 //   [data-field="<項目>"]、[data-why="<項目>"]  インスペクタの欄（src と shape を含む）と、編集できない理由
 //   [data-open-figure]、[data-figure-guide]   選んだ Ipe の図を開くボタン（Web 版）と、figure コマンドの案内（手元版）
 //   [data-slide-field="transition" | "stepCount" | "pageNumber"]
-//                                            スライドの設定の欄（ステップの帯）。pageNumber は白紙のスライドでだけ出るチェックボックス
+//                                            スライドの設定の欄（下の帯）。pageNumber は白紙のスライドでだけ出るチェックボックス
 //   [data-deck-field="lang"]                 デッキの設定の欄（言語。ja / en。ja を選ぶと deck.json の lang を消す）
-//   [data-add-kind="<種類>"]、[data-add-src="ipe" | "image"]  要素追加のボタンと、図・画像のファイルの選択（ツールバー）
+//   [data-add-kind="<種類>"]、[data-add-src="ipe" | "image"]  要素追加のボタン（text・math・ipe・image）と、図・画像のファイルの選択（ツールバー）
 //   [data-violations] の li                   違反の 1 件 1 行（検証の CLI と同じ形）
 // キー操作: Ctrl+S（Mac では Cmd+S）で保存、Ctrl+Z で元に戻す、Ctrl+Shift+Z と Ctrl+Y でやり直す、Ctrl+D で複製、
 //   Ctrl+C / Ctrl+V でページ内のコピーと貼り付け、Delete / Backspace で要素の削除、矢印で 1、Shift+矢印で 10 の微移動、
+//   Ctrl+A で表示中のステップで見えている要素を全部選ぶ、
 //   Esc で開いているメニューを閉じ、無ければ選択を外す、PageUp / PageDown で前後のスライドのステップ 0 へ。
+//   複製・コピーと貼り付け・削除・微移動は、選んでいる要素の全部に効く。
 import { applyStaticStep, expandPlayerSeries } from "../player/runtime.js";
 import { startPresentation } from "./present.js";
                                                                              
-                                                                                             
+                                                                                                                             
                                                                                                            
 import {
-  ADD_KINDS, FIELD_SPECS, HANDLES, KIND_FIELDS, addElement, assetChoices, autosaveGate, canAdd, canEdit, canEditSlide, frameRect, handlePoint,
+  FIELD_SPECS, HANDLES, KIND_FIELDS, TOOLBAR_ADD_KINDS, addElement, assetChoices, autosaveGate, canAdd, canEdit, canEditSlide, frameRect, handlePoint,
   hitTest, moveElement, outputGate, presetName, record, redo, resizeElement, resizeRect, saveGate, setDeckField, setElementField, setSlideField,
   snapMove, snapPoint, snapTargets, startHistory, undo,
 } from "./core.js";
@@ -103,6 +125,11 @@ import {
   setDeckTitle, setElementSrc, setShapeKind,
 } from "./ops.js";
                                                    
+import {
+  arrangeElements, boundsOf, copyElements, deleteElements, distributeElements, duplicateElements, effectiveTextAlign, marqueeHits, moveElements,
+  pasteElements, reorderElements, setTextAlign, snapMoveGroup, toggleIds,
+} from "./select.js";
+                                                                         
 import {
   FIT_MARGIN, PANEL_TABS, ZOOM_CHOICES, hhmm, keepPosition, saveStatus, settlePosition, togglePanel, zoomLabel, zoomScale,
 } from "./view.js";
@@ -123,11 +150,20 @@ const SYNC_CONFLICT_MESSAGE = "deck.json が外で書き換わっていた。上
 const ROLES = ["title", "main", "body", "figure"];
 /** 矢印キーの微移動の量（Shift なしと Shift あり、units）。 */
 const NUDGE = { small: 1, large: 10 };
+/** 画面でドラッグとみなす動きの下限（px）。これ未満はクリック。 */
+const DRAG_MIN = 4;
 const PANEL_TITLES                                     = { format: "書式", elements: "要素の一覧", figures: "Ipe の図", violations: "違反（L1・L2）" };
 const ADD_LABELS                                        = { text: "テキスト", math: "数式", shape: "図形", path: "線", region: "領域", ipe: "Ipe の図", image: "画像" };
 const ADD_ICONS                                        = {
   text: ICONS.text, math: ICONS.math, shape: ICONS.shape, path: ICONS.path, region: ICONS.region, ipe: ICONS.ipe, image: ICONS.image,
 };
+/** 書式パネルの文字の揃えのボタン（値、ツールチップ、アイコン）。 */
+const TEXT_ALIGNS                                         = [
+  ["left", "左揃え", ICONS.textLeft], ["center", "中央揃え", ICONS.textCenter], ["right", "右揃え", ICONS.textRight], ["justify", "両端揃え", ICONS.textJustify],
+];
+const TEXT_VALIGNS                                          = [
+  ["top", "上揃え", ICONS.valignTop], ["center", "上下中央揃え", ICONS.valignCenter], ["bottom", "下揃え", ICONS.valignBottom],
+];
 
 // ---- 画面の部品 ----
 
@@ -170,9 +206,19 @@ function mark(key        , value        )       {
 
 // ---- 状態 ----
 
+/**
+ * キャンバスのドラッグ。
+ *   move:    1 つの要素の移動（今までどおり。anchor の点でスナップ）
+ *   group:   複数選択の移動（外接矩形でスナップ）。動かずに離したら、押した要素 1 つだけを選ぶ。blocked は動かせない理由
+ *   resize:  1 つの要素のハンドルのリサイズ
+ *   marquee: 空き場所からの枠ドラッグ。base は始める前の選択（Shift のときだけ）、hits は今ぶつかっている要素
+ * client は押した点の画面座標（DRAG_MIN の判定）、moved はその下限を超えたか。
+ */
            
                                                                                                  
-                                                                                                     
+                                                                                                                                                                                                     
+                                                                                                    
+                                                                                                                                             
 
 /** 読み書きの相手。startEditor で決まる。 */
 let backend               ;
@@ -187,7 +233,10 @@ const S = {
   assets: []            ,
   slide: 0,
   step: 0,
-  selected: undefined                      ,
+  /** 選んでいる要素の id（選んだ順。複数選択）。 */
+  selected: []                     ,
+  /** 位置整理の揃える相手（複数選択のときだけ効く。1 つのときはいつもスライド）。 */
+  arrangeTo: "selection"             ,
   player: undefined                          ,
   violations: []                  ,
   renderError: undefined                      ,
@@ -211,7 +260,8 @@ const S = {
   scale: 1,
   zoom: "fit"            ,
   panel: undefined                        ,
-  clip: undefined                    ,
+  /** ページ内のコピー（複数選択では複数）。 */
+  clip: undefined                      ,
   textEdit: undefined                          ,
   opRefused: 0,
   deckExports: 0,
@@ -243,6 +293,12 @@ const rawSlide = () => deck().slides[S.slide];
 const pslide = ()                     => S.player?.slides[S.slide];
 const rawElement = (id                    )                         => rawSlide()?.elements.find((e) => e.id === id);
 const playerElement = (id                    ) => pslide()?.elements.find((e) => e.id === id);
+/** 1 つだけ選んでいるならその id（複数か無しなら undefined）。 */
+const single = ()                     => (S.selected.length === 1 ? S.selected[0] : undefined);
+/** 選んでいる要素の基本の層（要素の並びの順）。 */
+const selectedElements = ()               => (rawSlide()?.elements ?? []).filter((e) => S.selected.includes(e.id));
+/** 位置整理の、今効いている揃える相手。 */
+const arrangeTarget = ()            => (S.selected.length >= 2 ? S.arrangeTo : "slide");
 const saveState = () => ({ validating: S.requested !== S.done, violations: S.violations.length, saving: S.saving, conflict: S.conflict, unresolved: S.unresolved });
 /** 操作が終わったことを共同編集へ知らせる（Web 版だけ）。 */
 const idle = () => editorOptions.onIdle?.();
@@ -297,7 +353,7 @@ function afterDeckChange()       {
   const pos = settlePosition(deck(), { slide: S.slide, step: S.step, selected: S.selected });
   S.slide = pos.slide;
   S.step = pos.step;
-  S.selected = pos.selected;
+  setSelected(pos.selected);
   showCanvas();
   refreshPanels();
   void requestRender();
@@ -374,25 +430,46 @@ function stageNode(id        )                     {
   return section?.querySelector             (`:scope > .el[id="${CSS.escape(id)}"]`) ?? null;
 }
 
-/** 重ねる層を描き直す。rect と guides はドラッグ中の仮の矩形とガイド。 */
-function drawOverlay(rect        , guides          = [])       {
+/**
+ * 重ねる層を描き直す。preview はドラッグ中の仮の矩形（要素の id ごと）、guides はガイド、marquee は枠ドラッグの枠と当たり。
+ * 選んでいる要素ごとに選択の枠（.ed-sel）を、2 つ以上なら全体の外接矩形も描く。ハンドルは 1 つだけ選んでいるときだけ。
+ * 直接テキスト編集の間は、選択の枠とハンドルを描かない（見える枠は編集用の枠 1 つ）。
+ */
+function drawOverlay(preview                             , guides          = [], marquee                                           )       {
   const nodes                = [];
-  const el = rawElement(S.selected);
-  const pel = playerElement(S.selected);
-  if (el !== undefined && pel !== undefined && S.stale === undefined) {
-    const r = rect ?? frameRect(pel, S.step);
-    const visible = pel.appearAt <= S.step && S.step < pel.disappearAt;
-    const box = make("div", { className: visible ? "ed-sel" : "ed-sel ed-hidden" });
-    Object.assign(box.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
-    nodes.push(box);
-    if (canEdit(el, S.step, "resize").ok) {
-      for (const h of HANDLES) {
-        const [x, y] = handlePoint(r, h);
-        const handle = make("div", { className: "ed-handle" }, { handle: h });
-        Object.assign(handle.style, { left: `${x}px`, top: `${y}px`, cursor: `${h}-resize` });
-        nodes.push(handle);
+  const box = (className        , r       , data                         = {}) => {
+    const node = make("div", { className }, data);
+    Object.assign(node.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
+    nodes.push(node);
+  };
+  if (S.stale === undefined && S.textEdit === undefined) {
+    const rects          = [];
+    for (const id of S.selected) {
+      const el = rawElement(id);
+      const pel = playerElement(id);
+      if (el === undefined || pel === undefined) continue;
+      const r = preview?.get(id) ?? frameRect(pel, S.step);
+      rects.push(r);
+      const visible = pel.appearAt <= S.step && S.step < pel.disappearAt;
+      box(visible ? "ed-sel" : "ed-sel ed-hidden", r, { selId: id });
+      if (S.selected.length === 1 && canEdit(el, S.step, "resize").ok) {
+        for (const h of HANDLES) {
+          const [x, y] = handlePoint(r, h);
+          const handle = make("div", { className: "ed-handle" }, { handle: h });
+          Object.assign(handle.style, { left: `${x}px`, top: `${y}px`, cursor: `${h}-resize` });
+          nodes.push(handle);
+        }
       }
     }
+    if (rects.length >= 2) box("ed-sel-bounds", boundsOf(rects), { selectionBounds: "" });
+  }
+  if (marquee !== undefined) {
+    const slide = pslide();
+    for (const id of marquee.hits) {
+      const pel = slide?.elements.find((e) => e.id === id);
+      if (pel !== undefined) box("ed-marquee-hit", frameRect(pel, S.step), { marqueeHit: id });
+    }
+    box("ed-marquee", marquee.rect, { marquee: "" });
   }
   for (const g of guides) {
     const line = make("div", { className: `ed-guide ed-${g.axis}`, title: g.label });
@@ -413,25 +490,54 @@ function previewRect(id        , r       )       {
   if (node !== null) Object.assign(node.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
 }
 
+/** 画面で DRAG_MIN 以上動いたか。 */
+const beyond = (e              , client        ) => Math.hypot(e.clientX - client[0], e.clientY - client[1]) >= DRAG_MIN;
+
+/** 2 点を対角にする矩形。 */
+function spanRect(a        , b        )        {
+  return { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(a[0] - b[0]), h: Math.abs(a[1] - b[1]) };
+}
+
 frame.addEventListener("pointerdown", (e) => {
   S.textEdit?.close(true);
   const slide = pslide();
   if (slide === undefined || e.button !== 0 || S.stale !== undefined) return;
   const p = toStage(e);
+  const client         = [e.clientX, e.clientY];
   const handle = (e.target               ).closest             ("[data-handle]")?.dataset.handle                      ;
-  const targets = (id        ) => snapTargets(S.theme, rawSlide(), slide, S.step, id);
-  if (handle !== undefined && S.selected !== undefined) {
-    const pel = playerElement(S.selected);
+  const one = single();
+  if (handle !== undefined && one !== undefined) {
+    const pel = playerElement(one);
     if (pel === undefined) return;
     const rect = frameRect(pel, S.step);
-    S.drag = { type: "resize", id: S.selected, handle, rect, targets: targets(S.selected), result: rect };
+    S.drag = { type: "resize", id: one, handle, rect, targets: snapTargets(S.theme, rawSlide(), slide, S.step, one), result: rect };
   } else {
     const id = hitTest(rawSlide(), slide, S.step, p, 4 / S.scale);
-    select(id);
-    const el = rawElement(id);
-    const pel = playerElement(id);
-    if (id === undefined || el === undefined || pel === undefined || !canEdit(el, S.step, "move").ok) return;
-    S.drag = { type: "move", id, start: p, rect: frameRect(pel, S.step), targets: targets(id), delta: [0, 0] };
+    if (id === undefined) {
+      // 空き場所: 枠ドラッグを始める（動きが小さければ、離したときにクリックとして扱う）。
+      const base = e.shiftKey ? S.selected : [];
+      S.drag = { type: "marquee", start: p, client, shift: e.shiftKey, base, rect: spanRect(p, p), hits: [], moved: false };
+    } else if (e.shiftKey) {
+      // Shift のクリックは選択の足し引きだけ（ドラッグは始めない）。
+      select(toggleIds(S.selected, [id]));
+      return;
+    } else if (S.selected.length >= 2 && S.selected.includes(id)) {
+      // 複数選択の中の要素: 全体の移動を始める（動かずに離したら、その 1 つだけを選ぶ）。
+      const items = selectedItems(false);
+      if (items === undefined) return;
+      const check = moveElements(deck(), S.slide, items, S.step, [0, 0]);
+      const rects = items.map((it) => frameRect(it.pel, S.step));
+      S.drag = {
+        type: "group", items, clicked: id, start: p, client, rects, bounds: boundsOf(rects), delta: [0, 0], moved: false,
+        targets: snapTargets(S.theme, rawSlide(), slide, S.step, S.selected), blocked: check.ok ? undefined : check.reason,
+      };
+    } else {
+      select([id]);
+      const el = rawElement(id);
+      const pel = playerElement(id);
+      if (el === undefined || pel === undefined || !canEdit(el, S.step, "move").ok) return;
+      S.drag = { type: "move", id, start: p, rect: frameRect(pel, S.step), targets: snapTargets(S.theme, rawSlide(), slide, S.step, id), delta: [0, 0] };
+    }
   }
   frame.setPointerCapture(e.pointerId);
   e.preventDefault();
@@ -439,35 +545,78 @@ frame.addEventListener("pointerdown", (e) => {
 
 frame.addEventListener("pointermove", (e) => {
   const drag = S.drag;
-  const pel = playerElement(drag?.id);
-  if (drag === undefined || pel === undefined) return;
+  if (drag === undefined) return;
   const p = toStage(e);
+  if (drag.type === "marquee") {
+    if (!drag.moved && !beyond(e, drag.client)) return;
+    drag.moved = true;
+    drag.rect = spanRect(drag.start, p);
+    const slide = pslide();
+    drag.hits = slide === undefined ? [] : marqueeHits(slide, S.step, drag.rect);
+    drawOverlay(undefined, [], drag);
+    return;
+  }
+  if (drag.type === "group") {
+    if (!drag.moved && !beyond(e, drag.client)) return;
+    if (!drag.moved && drag.blocked !== undefined) refuse(drag.blocked);
+    drag.moved = true;
+    if (drag.blocked !== undefined) return;
+    const snapped = snapMoveGroup(drag.bounds, [p[0] - drag.start[0], p[1] - drag.start[1]], drag.targets, S.theme);
+    drag.delta = snapped.delta;
+    const preview = new Map               ();
+    drag.items.forEach((it, i) => {
+      const r = { ...drag.rects[i], x: drag.rects[i].x + drag.delta[0], y: drag.rects[i].y + drag.delta[1] };
+      preview.set(it.el.id, r);
+      previewRect(it.el.id, r);
+    });
+    drawOverlay(preview, snapped.guides);
+    return;
+  }
+  const pel = playerElement(drag.id);
+  if (pel === undefined) return;
   if (drag.type === "move") {
     const snapped = snapMove(pel, S.step, [p[0] - drag.start[0], p[1] - drag.start[1]], drag.targets, S.theme);
     drag.delta = snapped.delta;
     const r = { ...drag.rect, x: drag.rect.x + drag.delta[0], y: drag.rect.y + drag.delta[1] };
     previewRect(drag.id, r);
-    drawOverlay(r, snapped.guides);
+    drawOverlay(new Map([[drag.id, r]]), snapped.guides);
   } else {
     const snapped = snapPoint(p, drag.targets, S.theme);
     drag.result = resizeRect(drag.rect, drag.handle, snapped.point, S.theme.grid.pitch);
     previewRect(drag.id, drag.result);
-    drawOverlay(drag.result, snapped.guides);
+    drawOverlay(new Map([[drag.id, drag.result]]), snapped.guides);
   }
 });
 
 function endDrag()       {
   const drag = S.drag;
   S.drag = undefined;
-  const pel = playerElement(drag?.id);
-  if (drag === undefined || pel === undefined) return;
-  if (S.stale !== undefined) showCanvas();
-  else if (drag.type === "move" && (drag.delta[0] !== 0 || drag.delta[1] !== 0)) {
-    commit(moveElement(deck(), S.slide, drag.id, pel, S.step, drag.delta));
-  } else if (drag.type === "resize" && JSON.stringify(drag.result) !== JSON.stringify(drag.rect)) {
-    commit(resizeElement(deck(), S.slide, drag.id, pel, S.step, drag.result, S.theme));
+  if (drag === undefined) return;
+  if (drag.type === "marquee") {
+    // 動きが小さければクリック: 選択を外す（Shift なら保つ）。
+    if (!drag.moved) select(drag.shift ? S.selected : []);
+    else select(drag.shift ? toggleIds(drag.base, drag.hits) : drag.hits);
+  } else if (drag.type === "group") {
+    if (S.stale !== undefined) showCanvas();
+    else if (!drag.moved) select([drag.clicked]);
+    else if (drag.blocked === undefined && (drag.delta[0] !== 0 || drag.delta[1] !== 0)) {
+      const op = moveElements(deck(), S.slide, drag.items, S.step, drag.delta);
+      if (op.ok) commit(op.deck);
+      else refuse(op.reason);
+    } else {
+      showCanvas();
+    }
   } else {
-    showCanvas();
+    const pel = playerElement(drag.id);
+    if (pel === undefined) return;
+    if (S.stale !== undefined) showCanvas();
+    else if (drag.type === "move" && (drag.delta[0] !== 0 || drag.delta[1] !== 0)) {
+      commit(moveElement(deck(), S.slide, drag.id, pel, S.step, drag.delta));
+    } else if (drag.type === "resize" && JSON.stringify(drag.result) !== JSON.stringify(drag.rect)) {
+      commit(resizeElement(deck(), S.slide, drag.id, pel, S.step, drag.result, S.theme));
+    } else {
+      showCanvas();
+    }
   }
   idle();
 }
@@ -493,25 +642,46 @@ function openDirect(id        )       {
       S.textEdit = undefined;
       mark("textEditing", "0");
       if (value !== undefined && value !== original) commit(setElementField(deck(), slideIndex, id, field, value));
+      else drawOverlay();
       idle();
     },
   });
   mark("textEditing", "1");
+  // 編集中は選択の枠とハンドルを出さない（編集用の枠 1 つだけ）。
+  drawOverlay();
 }
 
 frame.addEventListener("dblclick", (e) => {
   const slide = pslide();
   if (slide === undefined || S.stale !== undefined || S.textEdit !== undefined) return;
   const id = hitTest(rawSlide(), slide, S.step, toStage(e), 4 / S.scale);
-  if (id !== undefined) openDirect(id);
+  if (id === undefined) return;
+  // 複数選択の中の要素なら、その 1 つを選んでから開く。
+  if (single() !== id) select([id]);
+  openDirect(id);
 });
 
 // ---- 一覧 ----
 
-function select(id                    )       {
-  S.selected = id;
+/** 選択を ids にする（空なら選択を外す）。 */
+function select(ids                   )       {
+  setSelected(ids);
   refreshPanels();
   drawOverlay();
+}
+
+/** 表示中のステップで見えている要素を全部選ぶ（Ctrl+A）。 */
+function selectAll()       {
+  const slide = pslide();
+  if (slide === undefined) return;
+  select(slide.elements.filter((pe) => pe.appearAt <= S.step && S.step < pe.disappearAt).map((pe) => pe.id));
+}
+
+/** ステップ s を表示する（ステップのサムネイル）。 */
+function goStep(s        )       {
+  S.step = s;
+  showCanvas();
+  refreshPanels();
 }
 
 /** スライド index のステップ 0 へ移り、要素の選択を外す（サムネイル、PageUp / PageDown）。 */
@@ -519,12 +689,12 @@ function goSlide(index        )       {
   if (index < 0 || index >= deck().slides.length) return;
   S.slide = index;
   S.step = 0;
-  S.selected = undefined;
+  setSelected([]);
   showCanvas();
   refreshPanels();
 }
 
-function listButton(text        , current         , data                        , onClick            , dim = false)                {
+function listButton(text        , current         , data                        , onClick                         , dim = false)                {
   const button = make("button", { type: "button", textContent: text, className: dim ? "ed-dim" : "" }, data);
   button.setAttribute("aria-current", String(current));
   button.addEventListener("click", onClick);
@@ -534,17 +704,15 @@ function listButton(text        , current         , data                        
 }
 
 function refreshLists()       {
-  thumbs?.show(deck().slides, S.slide, S.stale !== undefined);
   const count = pslide()?.stepCount ?? 1;
-  part("step-list").replaceChildren(...Array.from({ length: count }, (_, s) =>
-    listButton(String(s), s === S.step, { step: String(s) }, () => {
-      S.step = s;
-      showCanvas();
-      refreshPanels();
-    })));
+  thumbs?.show(deck().slides, S.slide, S.stale !== undefined, { count, current: S.step });
+  mark("currentStep", String(S.step));
+  mark("stepCount", String(count));
+  mark("selectedCount", String(S.selected.length));
   part("elements").replaceChildren(...(rawSlide()?.elements ?? []).map((el) => {
     const visible = (el.appearAt ?? 0) <= S.step && (el.disappearAt === undefined || S.step < el.disappearAt);
-    return listButton(`${el.id}（${el.kind}）`, el.id === S.selected, { elementId: el.id }, () => select(el.id), !visible);
+    const pick = (e            ) => select(e.shiftKey ? toggleIds(S.selected, [el.id]) : [el.id]);
+    return listButton(`${el.id}（${el.kind}）`, S.selected.includes(el.id), { elementId: el.id }, pick, !visible);
   }));
   part("violations").replaceChildren(
     ...(S.renderError === undefined ? [] : [make("li", { textContent: S.renderError })]),
@@ -695,7 +863,7 @@ function kindRows(el            )                {
 }
 
 function refreshInspector(force         )       {
-  const key = `${S.slide}/${S.step}/${S.selected ?? ""}/${S.revision}`;
+  const key = `${S.slide}/${S.step}/${S.selected.join(",")}/${S.revision}`;
   const slide = rawSlide();
   if (!force && key === S.inspectorKey && body.dataset.loaded === "1") return;
   S.inspectorKey = key;
@@ -724,8 +892,14 @@ function refreshInspector(force         )       {
   }
   part("slide-inspector").replaceChildren(...slideRows);
 
-  const el = rawElement(S.selected);
   const inspector = part("inspector");
+  const chosen = selectedElements();
+  if (chosen.length >= 2) {
+    // 複数選択: 選んだ数と、文字の揃えの口だけを出す。
+    inspector.replaceChildren(make("div", { className: "ed-head", textContent: `${chosen.length} 個の要素を選択中` }), ...alignRows(chosen));
+    return;
+  }
+  const el = chosen[0];
   if (el === undefined) {
     inspector.replaceChildren(make("div", { className: "ed-reason", textContent: "キャンバスか要素の一覧で要素を選ぶ" }));
     return;
@@ -740,14 +914,46 @@ function refreshInspector(force         )       {
   if (el.states !== undefined || el.keyframes !== undefined || el.motion !== undefined) {
     notes.push(make("div", { className: "ed-reason", textContent: "states / keyframes / motion は読み取り専用（v1 では編集しない）" }));
   }
-  inspector.replaceChildren(head, ...notes, ...kindRows(el), ...rows);
+  inspector.replaceChildren(head, ...notes, ...kindRows(el), ...alignRows([el]), ...rows);
+}
+
+/**
+ * 文字の揃えの口（書式パネル）。選択に text があれば左右の 4 つ、text か math があれば上下の 3 つを出す。
+ * 今効いている値に aria-pressed="true" を付ける（複数で値が割れていれば、どれも押されていない）。
+ * 押すと選んだ要素の全部（持てない種類は除く）に setTextAlign を 1 回かける（履歴の 1 件）。
+ */
+function alignRows(els                       )                {
+  const slide = rawSlide();
+  if (slide === undefined) return [];
+  const effective = els.map((el) => effectiveTextAlign(el, slide, S.theme));
+  const row = (field                , label        , choices                                     ) => {
+    const values = new Set(effective.map((v) => v[field]).filter((v) => v !== undefined));
+    const buttons = choices.map(([value, title, icon]) => {
+      const b = make("button", { type: "button", className: "ed-tool", title }, field === "align" ? { textAlign: value } : { textValign: value });
+      b.innerHTML = icon;
+      b.setAttribute("aria-label", title);
+      b.setAttribute("aria-pressed", String(values.size === 1 && values.has(value         )));
+      b.addEventListener("click", () => commit(setTextAlign(deck(), S.slide, S.selected, field, value                          , S.theme)));
+      return b;
+    });
+    const box = make("div", { className: "ed-field" });
+    const caption = make("label", { textContent: label });
+    const line = make("div", { className: "ed-align-row" });
+    line.append(...buttons);
+    box.append(caption, line);
+    return box;
+  };
+  const rows                = [];
+  if (els.some((el) => el.kind === "text")) rows.push(row("align", "文字の左右の揃え", TEXT_ALIGNS));
+  if (els.some((el) => el.kind === "text" || el.kind === "math")) rows.push(row("valign", "文字の上下の揃え", TEXT_VALIGNS));
+  return rows;
 }
 
 // ---- 要素とスライドの操作 ----
 
-/** 選んでいる要素と、そのプレイヤー用データ。無ければ理由を出して undefined。 */
+/** 選んでいる要素と、そのプレイヤー用データ（1 つだけ選んでいるとき）。無ければ理由を出して undefined。 */
 function selectedPair()                                                                                     {
-  const el = rawElement(S.selected);
+  const el = rawElement(single());
   if (el === undefined) return undefined;
   const pel = playerElement(el.id);
   if (pel === undefined || S.stale !== undefined) {
@@ -757,64 +963,135 @@ function selectedPair()                                                         
   return { el, pel };
 }
 
+/** 選んでいる要素の全部と、そのプレイヤー用データ（要素の並びの順）。舞台が古いときは理由を出して（loud なら）undefined。 */
+function selectedItems(loud = true)                     {
+  const els = selectedElements();
+  const items = els.flatMap((el) => {
+    const pel = playerElement(el.id);
+    return pel === undefined ? [] : [{ el, pel }];
+  });
+  if (items.length !== els.length || S.stale !== undefined) {
+    if (loud) refuse("舞台がまだ今の deck を描いていない（検証の結果を待つ）");
+    return undefined;
+  }
+  return items;
+}
+
 function slideOp(op                             )       {
   if (!op.ok) return refuse(op.reason);
   S.slide = op.slide;
   S.step = 0;
-  S.selected = undefined;
+  setSelected([]);
   commit(op.deck);
 }
 
 function deleteSelected()       {
-  const el = rawElement(S.selected);
-  if (el === undefined) return;
-  const op = deleteElement(deck(), S.slide, el.id);
+  const ids = selectedElements().map((e) => e.id);
+  if (ids.length === 0) return;
+  const op = ids.length === 1 ? deleteElement(deck(), S.slide, ids[0]) : deleteElements(deck(), S.slide, ids);
   if (!op.ok) return refuse(op.reason);
-  S.selected = undefined;
+  setSelected([]);
   commit(op.deck);
 }
 
 function duplicateSelected()       {
+  if (S.selected.length >= 2) {
+    const items = selectedItems();
+    if (items === undefined) return;
+    const op = duplicateElements(deck(), S.slide, items, S.step, S.theme);
+    if (!op.ok) return refuse(op.reason);
+    setSelected(op.ids);
+    return commit(op.deck);
+  }
   const pair = selectedPair();
   if (pair === undefined) return;
   const op = duplicateElement(deck(), S.slide, pair.el.id, pair.pel, S.step, S.theme);
   if (!op.ok) return refuse(op.reason);
-  S.selected = op.id;
+  setSelected([op.id]);
   commit(op.deck);
 }
 
 function copySelected()       {
-  const pair = selectedPair();
-  if (pair === undefined) return;
-  S.clip = copyElement(deck(), S.slide, pair.el.id, pair.pel, S.step);
+  const items = selectedItems();
+  if (items === undefined || items.length === 0) return;
+  const clips = items.length === 1 ? [copyElement(deck(), S.slide, items[0].el.id, items[0].pel, S.step)].filter((c)            => c !== undefined)
+    : copyElements(deck(), S.slide, items, S.step);
+  S.clip = clips.length === 0 ? undefined : clips;
   mark("clipboard", S.clip === undefined ? "0" : "1");
-  S.message = S.clip === undefined ? "" : `コピーした: ${pair.el.id}`;
+  S.message = S.clip === undefined ? "" : `コピーした: ${clips.map((c) => c.element.id).join("、")}`;
   refreshSave();
 }
 
 function paste()       {
   if (S.clip === undefined || rawSlide() === undefined) return;
-  const op = pasteElement(deck(), S.slide, S.clip, S.theme);
+  if (S.clip.length === 1) {
+    const op = pasteElement(deck(), S.slide, S.clip[0], S.theme);
+    if (!op.ok) return refuse(`貼り付けなかった: ${op.reason}`);
+    setSelected([op.id]);
+    return commit(op.deck);
+  }
+  const op = pasteElements(deck(), S.slide, S.clip, S.theme);
   if (!op.ok) return refuse(`貼り付けなかった: ${op.reason}`);
-  S.selected = op.id;
+  setSelected(op.ids);
   commit(op.deck);
 }
 
 function reorder(where       )       {
-  const el = rawElement(S.selected);
-  if (el !== undefined) commit(reorderElement(deck(), S.slide, el.id, where));
+  const one = rawElement(single());
+  if (one !== undefined) return commit(reorderElement(deck(), S.slide, one.id, where));
+  if (S.selected.length >= 2) commit(reorderElements(deck(), S.slide, S.selected, where));
 }
 
+/** 位置整理の揃え（揃える相手は arrangeTarget）。1 つだけのときは今までの舞台への整列。 */
 function align(how       )       {
-  const pair = selectedPair();
-  if (pair === undefined) return;
-  const op = alignElement(deck(), S.slide, pair.el.id, pair.pel, S.step, S.theme, how);
+  if (S.selected.length === 1) {
+    const pair = selectedPair();
+    if (pair === undefined) return;
+    const op = alignElement(deck(), S.slide, pair.el.id, pair.pel, S.step, S.theme, how);
+    if (!op.ok) return refuse(`揃えられない: ${op.reason}`);
+    return commit(op.deck);
+  }
+  const items = selectedItems();
+  if (items === undefined) return;
+  const op = arrangeElements(deck(), S.slide, items, S.step, S.theme, how, arrangeTarget());
   if (!op.ok) return refuse(`揃えられない: ${op.reason}`);
   commit(op.deck);
 }
 
-/** 矢印キーの微移動（1 回が履歴の 1 件）。キャンバスで動かせない要素は理由を出して動かさない。 */
+/** 等間隔（3 つ以上）。 */
+function distribute(axis      )       {
+  const items = selectedItems();
+  if (items === undefined) return;
+  const op = distributeElements(deck(), S.slide, items, S.step, axis);
+  if (!op.ok) return refuse(`等間隔にできない: ${op.reason}`);
+  commit(op.deck);
+}
+
+/**
+ * 選択を ids にする（選択を書き換えるのはここだけ）。選択が 1 つ以下から 2 つ以上へ変わったら、揃える相手を
+ * 既定の選択範囲へ戻す（1 つのときはいつもスライド。arrangeTarget を見る）。
+ */
+function setSelected(ids                   )       {
+  if (S.selected.length < 2 && ids.length >= 2) S.arrangeTo = "selection";
+  S.selected = ids;
+}
+
+/** 揃える相手を選ぶ（複数選択のときだけ選択範囲を選べる）。 */
+function setArrangeTo(to           )       {
+  if (to === "selection" && S.selected.length < 2) return;
+  S.arrangeTo = to;
+  refreshCommands();
+}
+
+/** 矢印キーの微移動（1 回が履歴の 1 件）。キャンバスで動かせない要素は理由を出して動かさない（複数なら全体を断る）。 */
 function nudge(dx        , dy        )       {
+  if (S.selected.length >= 2) {
+    const items = selectedItems();
+    if (items === undefined) return;
+    const op = moveElements(deck(), S.slide, items, S.step, [dx, dy]);
+    if (!op.ok) return refuse(op.reason);
+    return commit(op.deck);
+  }
   const pair = selectedPair();
   if (pair === undefined) return;
   const verdict = canEdit(pair.el, S.step, "move");
@@ -822,7 +1099,7 @@ function nudge(dx        , dy        )       {
   commit(moveElement(deck(), S.slide, pair.el.id, pair.pel, S.step, [dx, dy]));
 }
 
-const hasSelection = () => rawElement(S.selected) !== undefined;
+const hasSelection = () => selectedElements().length > 0;
 const ready = () => rawSlide() !== undefined;
 
 /** 画面の操作の表。メニューの項目（data-menu-item）とツールバーのボタン（data-tool）は、同じ名前でここを引く。 */
@@ -832,11 +1109,12 @@ const COMMANDS                                                                = 
   redo: { run: () => travel(redo(S.history)), enabled: () => S.history.future.length > 0 },
   present: { run: () => requestOutput("present"), enabled: () => !presentButton.disabled },
   export: { run: () => requestOutput("export"), enabled: () => !exportButton.hidden && !exportButton.disabled },
+  "select-all": { run: selectAll, enabled: ready },
   copy: { run: copySelected, enabled: hasSelection },
   paste: { run: paste, enabled: () => S.clip !== undefined && ready() },
   duplicate: { run: duplicateSelected, enabled: hasSelection },
   delete: { run: deleteSelected, enabled: hasSelection },
-  deselect: { run: () => select(undefined), enabled: hasSelection },
+  deselect: { run: () => select([]), enabled: hasSelection },
   front: { run: () => reorder("front"), enabled: hasSelection },
   forward: { run: () => reorder("forward"), enabled: hasSelection },
   backward: { run: () => reorder("backward"), enabled: hasSelection },
@@ -847,12 +1125,14 @@ const COMMANDS                                                                = 
   "align-top": { run: () => align("top"), enabled: hasSelection },
   "align-middle": { run: () => align("middle"), enabled: hasSelection },
   "align-bottom": { run: () => align("bottom"), enabled: hasSelection },
+  "distribute-h": { run: () => distribute("horizontal"), enabled: () => selectedElements().length >= 3 },
+  "distribute-v": { run: () => distribute("vertical"), enabled: () => selectedElements().length >= 3 },
   "slide-duplicate": { run: () => slideOp(duplicateSlide(deck(), S.slide)), enabled: ready },
   "slide-delete": { run: () => slideOp(deleteSlide(deck(), S.slide)), enabled: () => deck().slides.length > 1 },
   "slide-up": { run: () => slideOp(moveSlide(deck(), S.slide, S.slide - 1)), enabled: () => S.slide > 0 },
   "slide-down": { run: () => slideOp(moveSlide(deck(), S.slide, S.slide + 1)), enabled: () => S.slide < deck().slides.length - 1 },
   ...Object.fromEntries(PANEL_TABS.map((t) => [`panel-${t}`, { run: () => setPanel(togglePanel(S.panel, t)), enabled: () => t !== "figures" || editorOptions.openFigure !== undefined }])),
-  ...Object.fromEntries(ADD_KINDS.map((k) => [`add-${k}`, { run: () => addKind(k, addSource(k)), enabled: () => canAdd(k, S.assets).ok && ready() }])),
+  ...Object.fromEntries(TOOLBAR_ADD_KINDS.map((k) => [`add-${k}`, { run: () => addKind(k, addSource(k)), enabled: () => canAdd(k, S.assets).ok && ready() }])),
 };
 
 function runCommand(name                    )       {
@@ -860,11 +1140,17 @@ function runCommand(name                    )       {
   if (command !== undefined && command.enabled()) command.run();
 }
 
-/** メニューの項目とツールバーのボタンの、使える・使えないを今の状態に合わせる。 */
+/** メニューの項目とツールバーのボタンの、使える・使えないを今の状態に合わせる。位置整理の揃える相手の印もここで合わせる。 */
 function refreshCommands()       {
   for (const node of document.querySelectorAll                   ("[data-menu-item], [data-tool]")) {
     const command = COMMANDS[node.dataset.menuItem ?? node.dataset.tool ?? ""];
     node.disabled = command === undefined || !command.enabled();
+  }
+  const to = arrangeTarget();
+  mark("arrangeTo", to);
+  for (const node of document.querySelectorAll                   ("[data-arrange-to]")) {
+    node.setAttribute("aria-checked", String(node.dataset.arrangeTo === to));
+    node.disabled = node.dataset.arrangeTo === "selection" && S.selected.length < 2;
   }
 }
 
@@ -881,19 +1167,21 @@ function buildMenus()       {
     { name: "edit", label: "編集", items: [
       cmd("undo", "元に戻す", "Ctrl+Z"), cmd("redo", "やり直す", "Ctrl+Shift+Z"), "sep",
       cmd("copy", "コピー", "Ctrl+C"), cmd("paste", "貼り付け", "Ctrl+V"), cmd("duplicate", "複製", "Ctrl+D"), cmd("delete", "削除", "Delete"), "sep",
-      cmd("deselect", "選択を解除", "Esc"),
+      cmd("select-all", "すべて選択", "Ctrl+A"), cmd("deselect", "選択を解除", "Esc"),
     ] },
     { name: "view", label: "表示", items: PANEL_TABS.filter((t) => t !== "figures" || editorOptions.openFigure !== undefined).map((t) => cmd(`panel-${t}`, `${PANEL_TITLES[t]}のパネル`)) },
-    { name: "insert", label: "挿入", items: ADD_KINDS.map((k) => cmd(`add-${k}`, ADD_LABELS[k])) },
+    { name: "insert", label: "挿入", items: TOOLBAR_ADD_KINDS.map((k) => cmd(`add-${k}`, ADD_LABELS[k])) },
     { name: "slide", label: "スライド", items: [
-      { heading: "新しいスライド（レイアウトを選ぶ）" },
+      { heading: "新しいスライド" },
       ...Object.keys(S.theme.layouts).map((name)           => ({ label: name, data: { layout: name } })),
       "sep", cmd("slide-duplicate", "スライドを複製"), cmd("slide-delete", "スライドを削除"), cmd("slide-up", "スライドを上へ"), cmd("slide-down", "スライドを下へ"),
     ] },
     { name: "arrange", label: "配置", items: [
       cmd("front", "最前面へ"), cmd("forward", "前へ"), cmd("backward", "後ろへ"), cmd("back", "最背面へ"), "sep",
-      { heading: "舞台に揃える" },
-      cmd("align-left", "左"), cmd("align-center", "左右中央"), cmd("align-right", "右"), cmd("align-top", "上"), cmd("align-middle", "上下中央"), cmd("align-bottom", "下"),
+      { heading: "位置整理" },
+      { label: "選択範囲", data: { arrangeTo: "selection" }, checked: false }, { label: "スライド", data: { arrangeTo: "slide" }, checked: true }, "sep",
+      cmd("align-left", "左"), cmd("align-center", "左右中央"), cmd("align-right", "右"), cmd("align-top", "上"), cmd("align-middle", "上下中央"), cmd("align-bottom", "下"), "sep",
+      cmd("distribute-h", "左右に等間隔"), cmd("distribute-v", "上下に等間隔"),
     ] },
   ];
   for (const m of menus) {
@@ -911,6 +1199,7 @@ function buildMenus()       {
 
 function onMenuPick(data              )       {
   if (data.layout !== undefined) slideOp(addSlide(deck(), S.slide, data.layout, S.theme));
+  else if (data.arrangeTo === "selection" || data.arrangeTo === "slide") setArrangeTo(data.arrangeTo);
   else if (data.zoomChoice !== undefined) setZoom(data.zoomChoice === "fit" ? "fit" : (Number(data.zoomChoice)            ));
   else runCommand(data.menuItem);
 }
@@ -926,7 +1215,7 @@ function addSource(kind             )                     {
 
 function buildAddMenu()       {
   const items                = [];
-  for (const kind of ADD_KINDS) {
+  for (const kind of TOOLBAR_ADD_KINDS) {
     const verdict = canAdd(kind, S.assets);
     const button = make("button", { type: "button", className: "ed-tool", disabled: !verdict.ok, title: verdict.ok ? `${ADD_LABELS[kind]}（${kind}）を足す` : verdict.reason }, { addKind: kind });
     button.innerHTML = ADD_ICONS[kind];
@@ -947,7 +1236,7 @@ function addKind(kind             , src                    )       {
   if (!canAdd(kind, S.assets).ok || rawSlide() === undefined) return;
   if ((kind === "ipe" || kind === "image") && (src === undefined || src === "")) return;
   const added = addElement(deck(), S.slide, kind, S.step, S.theme, src);
-  S.selected = added.id;
+  setSelected([added.id]);
   commit(added.deck);
 }
 
@@ -1146,7 +1435,7 @@ async function runExport()                {
   }
   if (result.ok) {
     download(result.name, result.html, "text/html;charset=utf-8");
-    S.message = `発表用 HTML を出力した: ${result.name}`;
+    S.message = `HTML を出力しました: ${result.name}`;
   } else {
     S.message = `出力しなかった: ${result.reason}`;
   }
@@ -1215,7 +1504,7 @@ document.addEventListener("keydown", (e) => {
   if (editable(e.target)) return;
   if (e.key === "Escape") {
     if (closeMenus()) e.preventDefault();
-    else if (S.selected !== undefined) select(undefined);
+    else if (S.selected.length > 0) select([]);
     return;
   }
   if (mod) {
@@ -1233,6 +1522,9 @@ document.addEventListener("keydown", (e) => {
     } else if (key === "v" && S.clip !== undefined) {
       e.preventDefault();
       paste();
+    } else if (key === "a" && !e.shiftKey && ready()) {
+      e.preventDefault();
+      selectAll();
     }
     return;
   }
@@ -1290,8 +1582,8 @@ function adopt(a              )       {
     const pos = keepPosition(deck(), { slide: S.slide, step: S.step, selected: S.selected }, slideId);
     S.slide = pos.slide;
     S.step = pos.step;
-    S.selected = pos.selected;
-    S.message = deck() === S.saved ? "外の変更を反映した" : "外の変更を合流した（ここでの変更は未保存のまま）";
+    setSelected(pos.selected);
+    S.message = deck() === S.saved ? "外部からの変更を取り込みました。" : "外部からの変更を取り込みました。ここでの変更は未保存のままです。";
   }
   showCanvas();
   refreshPanels(true);
@@ -1371,7 +1663,7 @@ export async function startEditor(to               , opts                = {})  
   part("deck-name").textContent = init.id;
   exportButton.hidden = backend.exportHtml === undefined;
   part('rail-tab="figures"').hidden = opts.openFigure === undefined;
-  thumbs = startThumbs(part                  ("slides"), S.theme.stage.width, { pick: goSlide, move: (from, to) => slideOp(moveSlide(deck(), from, to)) });
+  thumbs = startThumbs(part                  ("slides"), S.theme.stage.width, { pick: goSlide, move: (from, to) => slideOp(moveSlide(deck(), from, to)), step: goStep });
   buildMenus();
   buildAddMenu();
   setPanel(undefined);

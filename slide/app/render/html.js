@@ -35,12 +35,14 @@ function boxStyle(r      , extra = "")         {
 
 /**
  * 文字の箱の置き方の style。内側余白は padding（箱の外形は変えない。.el は border-box）、中央寄せは縦の flex の中央
- * （中身が高さを超えたら上下へ同じだけあふれる）。内側余白 0・上寄せは空文字列（今までの出力のまま）。
+ * （中身が高さを超えたら上下へ同じだけあふれる）、下寄せは縦の flex の終わり（中身が高さを超えたら上へあふれる）。
+ * 内側余白 0・上寄せは空文字列（今までの出力のまま）。
  */
 export function placementStyle(inset           , valign            )         {
   const pad = inset.x === 0 && inset.y === 0 ? "" : `padding:${inset.y}px ${inset.x}px;`;
-  const center = valign === "center" ? "display:flex;flex-direction:column;justify-content:center;" : "";
-  return pad + center;
+  const flex = valign === "center" ? "display:flex;flex-direction:column;justify-content:center;"
+    : valign === "bottom" ? "display:flex;flex-direction:column;justify-content:flex-end;" : "";
+  return pad + flex;
 }
 
 function dataUri(p         )         {
