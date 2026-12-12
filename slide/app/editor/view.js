@@ -4,7 +4,9 @@
 // 中身:
 //   保存状態 saveStatus（kind と文言。優先は conflict → saving → failed → unsaved → saved）と、時刻の文言 hhmm
 //   右の作業パネルの開閉 togglePanel（同じタブで閉じ、別のタブで替える）
-//   倍率 ZOOM_CHOICES と zoomScale（合わせるときはキャンバスに収まる倍率）
+//   倍率 ZOOM_CHOICES と zoomScale（合わせるときはキャンバスに収まる倍率）。Ctrl+ホイールの自由倍率（上下限 ZOOM_MIN〜ZOOM_MAX）の
+//   次の倍率 wheelZoom と、カーソルの下の舞台の点を保つスクロール量 anchoredScroll
+//   選択が無いときの上下キーの移り先 stepNeighbor（次・前のステップ。スライドの境目をまたぐ。デッキの両端では動かない）
 //   選択とステップの寄せ settlePosition（deck が変わった後に、スライド・ステップ・選択〔id の配列〕を範囲へ寄せる）と、
 //   外の版との合流の後にスライドを id で探して保つ keepPosition
 //   サムネイルの作り直しの鍵 thumbKey（接続口が返した舞台の section の HTML ＋ そのスライドのプレイヤー用データ）
@@ -62,16 +64,43 @@ export function togglePanel(open                      , tab          )          
 
 // ---- 倍率 ----
 
-                                                         
-export const ZOOM_CHOICES                      = ["fit", 50, 75, 100, 150, 200];
+/** メニューの倍率の選び方（合わせると、離散の百分率）。 */
+                                                           
+/** 倍率の選び方。メニューの選び方か、Ctrl+ホイールで決めた自由倍率（scale は実倍率）。 */
+                                                      
+export const ZOOM_CHOICES                        = ["fit", 50, 75, 100, 150, 200];
 /** 合わせるときに、キャンバスの縁に残す余白（px、片側）。 */
 export const FIT_MARGIN = 24;
+/** 自由倍率の下限と上限（25%〜400%）。 */
+export const ZOOM_MIN = 0.25;
+export const ZOOM_MAX = 4;
+/** ホイールの量（px）1 あたりの、倍率の対数の変わり方。ホイールの 1 刻み（100px）で約 1.22 倍（e^0.2）。 */
+export const WHEEL_RATE = 0.002;
 
-/** 倍率。fit はキャンバス（余白を除く）に舞台が収まる倍率、ほかは百分率。0 以下になるときは 1。 */
+/** 倍率。fit はキャンバス（余白を除く）に舞台が収まる倍率、百分率はその値、自由倍率はその実倍率。0 以下になるときは 1。 */
 export function zoomScale(mode          , canvas                          , stage                          )         {
+  if (typeof mode === "object") return mode.scale;
   if (mode !== "fit") return mode / 100;
   const s = Math.min((canvas.w - 2 * FIT_MARGIN) / stage.w, (canvas.h - 2 * FIT_MARGIN) / stage.h);
   return s > 0 ? s : 1;
+}
+
+/** 倍率の選び方の目印（body[data-zoom-mode]）。自由倍率は custom。 */
+export const zoomModeName = (mode          )         => (typeof mode === "object" ? "custom" : String(mode));
+
+/** Ctrl+ホイールの次の倍率。deltaY（px。正は縮小）に応じて掛け算で滑らかに変え、ZOOM_MIN〜ZOOM_MAX に収める。 */
+export function wheelZoom(scale        , deltaY        )         {
+  return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, scale * Math.exp(-deltaY * WHEEL_RATE)));
+}
+
+/**
+ * 倍率を before から after に変えたとき、カーソルの下の舞台の点を動かさないスクロール量（1 つの軸）。
+ * scroll は今のスクロール量、cursor はキャンバスの左上からのカーソルの位置、offsetBefore / offsetAfter は変える前と後の
+ * 舞台の箱の置き位置（スクロールする中身の左上から）。範囲の外への寄せはブラウザに任せる。
+ */
+export function anchoredScroll(scroll        , cursor        , offsetBefore        , offsetAfter        , before        , after        )         {
+  const point = (scroll + cursor - offsetBefore) / before;
+  return offsetAfter + point * after - cursor;
 }
 
 /** 倍率の表示（百分率、整数）。 */
@@ -95,6 +124,23 @@ export function settlePosition(deck         , pos          )           {
   const kept = pos.selected.filter((id) => raw?.elements.some((e) => e.id === id) === true);
   const selected = kept.length === pos.selected.length ? pos.selected : kept;
   return slide === pos.slide && step === pos.step && selected === pos.selected ? pos : { slide, step, selected };
+}
+
+/**
+ * 選択が無いときの上下キーの移り先（Google スライドと同じ流儀）。dir が 1 なら次のステップ、最後のステップなら次のスライドのステップ 0。
+ * -1 なら前のステップ、ステップ 0 なら前のスライドの最後のステップ。デッキの最初と最後では同じ位置を返す（動かない）。
+ * ステップの数は settlePosition と同じ実効の stepCount。
+ */
+export function stepNeighbor(deck         , at                                 , dir        )                                  {
+  const count = (i        ) => {
+    const raw = deck.slides[i];
+    return raw === undefined ? 1 : effectiveStepCount(raw.stepCount, raw.elements);
+  };
+  const step = at.step + dir;
+  if (step >= 0 && step < count(at.slide)) return { slide: at.slide, step };
+  const slide = at.slide + dir;
+  if (slide < 0 || slide >= deck.slides.length) return at;
+  return { slide, step: dir === 1 ? 0 : count(slide) - 1 };
 }
 
 /**

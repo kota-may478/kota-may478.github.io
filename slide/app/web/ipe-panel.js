@@ -61,6 +61,8 @@ const CSS = `
 .ab-ipe-side ul{margin:2px 0;padding-left:14px;font-size:var(--ab-small-size)}
 .ab-ipe-side .ab-failed{color:var(--ab-error)}
 .ab-ipe-side .ab-untypeset{color:var(--ab-warn)}
+.ab-ipe-bar [data-message-kind="success"]{color:var(--ab-ok)}
+.ab-ipe-bar [data-message-kind="failure"]{color:var(--ab-error)}
 .ed-body .ab-ipe-side>button,.ed-body .ab-ipe-bar button{height:32px;padding:0 14px;border:1px solid var(--ab-border);border-radius:16px;background:var(--ab-surface);color:var(--ab-accent);font-weight:500}
 .ed-body .ab-ipe-side>button:hover:not(:disabled),.ed-body .ab-ipe-bar button:hover:not(:disabled){background:var(--ab-hover)}
 .ed-body .ab-ipe-side>button:disabled,.ed-body .ab-ipe-bar button:disabled{color:var(--ab-disabled)}
@@ -164,12 +166,14 @@ export function startIpePanel(opts              )           {
         let status = 200;
         try {
           const version = await store.save(path, data);
-          saveMessage.textContent = `保存した: ${figure}`;
+          saveMessage.textContent = `保存完了: ${figure}`;
+          saveMessage.dataset.messageKind = "success";
           opts.saved(figure, data, version);
           return version;
         } catch (e) {
           status = e instanceof FigureStoreError ? e.status : 500;
           saveMessage.textContent = `保存できない（${status}）: ${(e         ).message}`;
+          saveMessage.dataset.messageKind = "failure";
           throw e;
         } finally {
           body.dataset.figureSaveResult = String(status);
