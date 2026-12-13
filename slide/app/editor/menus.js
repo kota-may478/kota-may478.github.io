@@ -3,6 +3,9 @@
 // ボタンで開閉し、項目を押すと閉じてから onPick に項目の dataset を渡す。外を押すと閉じる。Esc は app.ts が closeMenus で閉じる。
 // 項目の目印（data-menu-item、data-layout、data-zoom-choice）と動作は呼ぶ側が決める（ここは開閉と DOM だけを持つ）。
 // 中身は定数の文言と、呼ぶ側が渡す名前（テーマのレイアウト名など）だけで、textContent で入れる（アイコンは icons.ts の定数）。
+// 開いた一覧が画面の右か下へ出るときだけ、narrow.ts の fitDropdown の量で左へ寄せ（style.left）、高さを抑える（style.maxHeight）。
+// 収まっているメニューには style を付けない。閉じるときに寄せを消す。
+import { fitDropdown } from "./narrow.js";
 
 /** 項目。data は項目のボタンの dataset、checked は選ばれている印（aria-checked）。heading は見出し、"sep" は区切り線。 */
                                                                                                                                            
@@ -23,13 +26,24 @@ let open                                                              ;
 function setOpen(next             )       {
   if (open !== undefined) {
     open.list.hidden = true;
+    open.list.style.left = "";
+    open.list.style.maxHeight = "";
     open.button.setAttribute("aria-expanded", "false");
   }
   open = next;
   if (open !== undefined) {
     open.list.hidden = false;
     open.button.setAttribute("aria-expanded", "true");
+    fit(open.list);
   }
+}
+
+/** 開いた一覧を画面の中へ寄せる（収まっていれば何も付けない）。 */
+function fit(list             )       {
+  const view = list.ownerDocument.documentElement;
+  const { shift, maxHeight } = fitDropdown(list.getBoundingClientRect(), { w: view.clientWidth, h: view.clientHeight });
+  if (shift !== 0) list.style.left = `${list.offsetLeft - shift}px`;
+  if (maxHeight !== undefined) list.style.maxHeight = `${maxHeight}px`;
 }
 
 /** 開いているメニューを閉じる。閉じたら true（Esc を先にメニューへ使ったか）。 */

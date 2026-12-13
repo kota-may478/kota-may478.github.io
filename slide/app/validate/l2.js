@@ -8,12 +8,13 @@
 // 点列を使う規則（point-count、data-limit-*、data-x-order）を飛ばす（点列は空なので out-of-stage も出ない）。
 import { existsSync, readFileSync } from "../web/shim/fs.js";
 import katex from "../../vendor/katex.mjs";
-import { isPointKind, seriesStatus, STATUS_FIELD } from "../model/resolve.js";
+import { isPointKind, seriesStatus, STATUS_FIELD, tableColumns } from "../model/resolve.js";
 import { isVisible, stepRangeProblem } from "../model/steps.js";
              
                                                                                                                    
-                                                             
+                                                                      
                            
+import { ipeExtent } from "./ipe-extent.js";
                                              
 
                                                                      
@@ -105,9 +106,26 @@ function presetName(ref               )         {
   return typeof ref === "string" ? ref : ref.preset;
 }
 
-/** 要素が使う色トークン（解決後の値）。全ステップの frames の和集合。 */
+/** 要素が使う色トークン（解決後の値）。全ステップの frames の和集合。文字の一部の色（runs）も含める。 */
 function elementColors(el                 )          {
-  return el.frames.flatMap((f) => Object.values(f.colors).filter((t)             => t !== undefined));
+  return el.frames.flatMap((f) => [
+    ...Object.values(f.colors).filter((t)             => t !== undefined),
+    ...(f.runs ?? []).flatMap((r) => (r.color === undefined ? [] : [r.color])),
+  ]);
+}
+
+/** 1 つの層の runs の食い違い。length はその層の text の UTF-16 の長さ。 */
+function runProblems(runs                    , length        )           {
+  const out           = [];
+  runs.forEach((r, i) => {
+    const at = `runs[${i}]`;
+    if (r.start < 0) out.push(`${at} の start=${r.start} が 0 未満`);
+    if (r.end > length) out.push(`${at} の end=${r.end} が text の長さ ${length} を超える`);
+    if (r.start >= r.end) out.push(`${at} の start=${r.start} が end=${r.end} 以上`);
+    if (i > 0 && r.start < runs[i - 1].end) out.push(`${at} が前の run（${runs[i - 1].start}..${runs[i - 1].end}）と重なるか昇順でない`);
+    if (r.bold !== true && r.italic !== true && r.color === undefined) out.push(`${at} が書式（bold・italic・color）を 1 つも持たない`);
+  });
+  return out;
 }
 
 /** WCAG 2 の相対輝度。 */
@@ -237,20 +255,82 @@ export const L2_RULES                    = [
     check: (deck) =>
       perVisibleFrame(deck, (el, frame) => {
         const { colors, background, validation } = deck.theme;
-        const color = frame.colors.color;
-        if (el.kind !== "text" || color === undefined || !Object.hasOwn(colors, color)) return undefined;
-        const ratio = contrastRatio(colors[color].hex, colors[background].hex);
-        return ratio >= validation.minTextContrast
-          ? undefined
-          : `文字色 ${color} と背景 ${background} のコントラスト比 ${ratio.toFixed(2)} が下限 ${validation.minTextContrast} 未満`;
+        if (el.kind !== "text") return undefined;
+        // 要素の色と、文字の一部の色（runs）に同じ下限を課す。未知のトークンは飛ばす（L1 の unknown-token が見る）。
+        const tokens = [
+          { what: "文字色", token: frame.colors.color },
+          ...(frame.runs ?? []).map((r, i) => ({ what: `runs[${i}] の文字色`, token: r.color })),
+        ];
+        for (const { what, token } of tokens) {
+          if (token === undefined || !Object.hasOwn(colors, token)) continue;
+          const ratio = contrastRatio(colors[token].hex, colors[background].hex);
+          if (ratio < validation.minTextContrast) {
+            return `${what} ${token} と背景 ${background} のコントラスト比 ${ratio.toFixed(2)} が下限 ${validation.minTextContrast} 未満`;
+          }
+        }
+        return undefined;
       }),
   },
   {
     name: "asset-missing",
     check: (deck) =>
       perElement(deck, (el) =>
-        (el.kind === "ipe" || el.kind === "image") && !existsSync(el.srcPath) ? `ファイルが無い: ${el.src}` : undefined,
+        (el.kind === "ipe" || el.kind === "image" || el.kind === "video") && !existsSync(el.srcPath) ? `ファイルが無い: ${el.src}` : undefined,
       ),
+  },
+  {
+    // 表の形: 行の列数がそろうこと、colWidths と align の長さが列数と同じこと（スキーマで決まらない分）。1 要素につき 1 件にまとめる。
+    name: "table-shape",
+    check: (deck, raw) =>
+      perRawElement(deck, raw, (el) => {
+        if (el.kind !== "table") return [];
+        const columns = tableColumns(el.rows);
+        const problems           = [];
+        const counts = el.rows.map((r) => r.length);
+        if (counts.some((n) => n !== columns)) problems.push(`行の列数がそろわない（${counts.map((n, i) => `${i + 1} 行目 ${n} 列`).join("、")}）`);
+        if (el.colWidths !== undefined && el.colWidths.length !== columns) problems.push(`colWidths の長さ ${el.colWidths.length} が列数 ${columns} と違う`);
+        if (el.align !== undefined && el.align.length !== columns) problems.push(`align の長さ ${el.align.length} が列数 ${columns} と違う`);
+        return problems.length === 0 ? [] : [problems.join("。")];
+      }),
+  },
+  {
+    // 文字の一部の書式（runs）の食い違い。L1 は型だけを見るので、範囲・順序・書式の有無はここで見る。1 要素につき 1 件にまとめる。
+    name: "text-runs",
+    check: (deck, raw) =>
+      perRawElement(deck, raw, (el) => {
+        if (el.kind !== "text") return [];
+        const problems = rawLayers(el).flatMap(({ where, layer }) => {
+          if (layer.runs === undefined) return [];
+          if (layer.text === undefined) return [`${where} が text を持たないのに runs を持つ（runs は同じ層の text の書式）`];
+          return runProblems(layer.runs, layer.text.length).map((p) => `${where} の ${p}`);
+        });
+        return problems.length === 0 ? [] : [problems.join("、")];
+      }),
+  },
+  {
+    // ipe 図の実寸（.ipe の最初のページのオブジェクトの外接、pt）と要素の w と h の照合。許容差は figure-size と同じ figureTolerance。
+    // ファイルが無い図は asset-missing だけ、<page> を読めない図は描画の失敗（図の絵の failed）で分かるので、ここでは何も出さない。
+    name: "ipe-real-size",
+    check: (deck) => {
+      const { unitsPerPt } = deck.theme.stage;
+      const tol = deck.theme.validation.figureTolerance;
+      const fmt = (n        ) => String(Math.round(n * 1000) / 1000);
+      return perElement(deck, (el, slide) => {
+        if (el.kind !== "ipe" || !existsSync(el.srcPath)) return undefined;
+        const extent = ipeExtent(readFileSync(el.srcPath, "utf8"));
+        if (extent.kind === "unreadable") return undefined;
+        if (extent.kind === "unmeasurable") return `${el.src}: 実寸を測れない（${extent.reason}）`;
+        const [tw, th] = [extent.w * unitsPerPt, extent.h * unitsPerPt];
+        for (let s = 0; s < el.frames.length; s++) {
+          if (!isVisible(el, s)) continue;
+          const { w, h } = el.frames[s].rect;
+          if (Math.abs(w - tw) <= tol && Math.abs(h - th) <= tol) continue;
+          const message = `${el.src}: 要素の大きさ ${fmt(w)}×${fmt(h)} が図の実寸 ${fmt(extent.w)}×${fmt(extent.h)} pt（${fmt(tw)}×${fmt(th)} units、±${tol}）に合わない`;
+          return slide.stepCount > 1 ? `ステップ ${s} で${message}` : message;
+        }
+        return undefined;
+      });
+    },
   },
   {
     name: "ipe-text-size",

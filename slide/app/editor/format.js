@@ -20,7 +20,7 @@
 export const DECK_KEYS = ["$schema", "title", "lang", "theme", "data", "slides"]         ;
 export const SLIDE_KEYS = ["id", "layout", "section", "pageNumber", "stepCount", "transition", "durationMs", "steps", "elements"]         ;
 export const ELEMENT_KEYS = [
-  "id", "objectTag", "kind", "shape", "src", "tex", "display", "text", "points", "series", "slot", "anchor",
+  "id", "objectTag", "kind", "shape", "src", "loop", "muted", "tex", "display", "text", "runs", "rows", "header", "colWidths", "points", "series", "slot", "anchor",
   "x", "y", "w", "h", "originOffset", "role", "size", "align", "valign", "color", "fill", "stroke", "strokeWidth", "fillOpacity",
   "status", "opacity", "z", "drawOn", "xMax", "appearAt", "disappearAt", "appear", "disappear", "morph", "motion",
   "keyframes", "states",
@@ -35,16 +35,18 @@ export const MOTION_KEYS = ["path", "from", "to"]         ;
 export const TRANSITION_KEYS = ["preset", "durationMs"]         ;
 export const STEP_KEYS = ["at", "durationMs"]         ;
 export const DATA_ITEM_KEYS = ["src"]         ;
+export const RUN_KEYS = ["start", "end", "bold", "italic", "color"]         ;
 
 const TRANSITION        = { keys: TRANSITION_KEYS };
 const MOTION        = { keys: MOTION_KEYS };
 const KEYFRAMES        = { items: { keys: KEYFRAME_KEYS } };
+const RUNS        = { items: { keys: RUN_KEYS } };
 const SERIES        = { keys: SERIES_KEYS, fields: { frame: { keys: FRAME_KEYS }, domain: { keys: DOMAIN_KEYS } } };
-const STATE        = { keys: STATE_KEYS, fields: { motion: MOTION, keyframes: KEYFRAMES } };
+const STATE        = { keys: STATE_KEYS, fields: { runs: RUNS, motion: MOTION, keyframes: KEYFRAMES } };
 const ELEMENT        = {
   keys: ELEMENT_KEYS,
   fields: {
-    series: SERIES, motion: MOTION, keyframes: KEYFRAMES, states: { items: STATE },
+    runs: RUNS, series: SERIES, motion: MOTION, keyframes: KEYFRAMES, states: { items: STATE },
     appear: TRANSITION, disappear: TRANSITION, morph: TRANSITION,
   },
 };

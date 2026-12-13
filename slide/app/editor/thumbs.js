@@ -3,6 +3,7 @@
 // 作り直しの判定は view.ts の thumbKey（文書につながない template に読んだ section の HTML ＋ そのスライドのプレイヤー用データ）で、
 // 鍵が変わった枚だけを作り直し、そのたびにその枚の data-thumb-rev を 1 増やす。絵はスライドの id ごとに持つ。
 // 当てた後の複製からは section と .el の id 属性と data-steps を外す（文書全体から id で引く箇所と、.slide[data-steps] を数える箇所に当たらない）。
+// 動画は操作部品（controls）を外し、再生しない。この複製の関数（staticClone）は PDF の印刷層（print.ts）も使う。
 // 列の骨格（枚数と番号）はいつも deck から作り、絵は id で引けるものだけを置く（舞台の枚数が deck と合わない間も）。
 // 並べ替えは pointer イベントのドラッグ（4px 未満の動きはクリック）で、HTML5 のドラッグ＆ドロップは使わない。
 // ステップ: 選んでいる枚のステップが 2 つ以上なら、その枚の li の中、枚のボタンの下に、ステップごとの小さいサムネイルを字下げして出す
@@ -40,6 +41,21 @@ const DRAG_MIN = 4;
                                                                                                                             
   
 
+/**
+ * 舞台の section の、ステップ step の静的な状態を当てた複製（見える状態）。section と .el の id 属性と data-steps を外し、
+ * 動画は操作部品を外す（再生しない）。サムネイルと PDF の印刷層（print.ts）が使う。
+ */
+export function staticClone(doc          , section         , slide        , step        )              {
+  const clone = doc.importNode(section, true)               ;
+  applyStaticStep(doc, clone, slide, step);
+  clone.removeAttribute("id");
+  clone.removeAttribute("data-steps");
+  clone.hidden = false;
+  for (const el of clone.querySelectorAll(":scope > .el[id]")) el.removeAttribute("id");
+  for (const video of clone.querySelectorAll("video")) video.removeAttribute("controls");
+  return clone;
+}
+
 /** サムネイルの列を list（ol）に作る。width は舞台の幅（縮める倍率の元）。 */
 export function startThumbs(list                  , stageWidth        , handlers               )         {
   const doc = list.ownerDocument;
@@ -60,12 +76,7 @@ export function startThumbs(list                  , stageWidth        , handlers
 
   /** section の複製に step を当てて、幅 width に縮めた絵（クラス className の入れ物）。 */
   function drawn(section         , slide        , step        , width        , className        )              {
-    const clone = doc.importNode(section, true)               ;
-    applyStaticStep(doc, clone, slide, step);
-    clone.removeAttribute("id");
-    clone.removeAttribute("data-steps");
-    clone.hidden = false;
-    for (const el of clone.querySelectorAll(":scope > .el[id]")) el.removeAttribute("id");
+    const clone = staticClone(doc, section, slide, step);
     const stage = Object.assign(doc.createElement("div"), { className: "stage" });
     stage.style.transform = `scale(${width / stageWidth})`;
     stage.append(clone);

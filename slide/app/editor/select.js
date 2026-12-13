@@ -47,7 +47,7 @@ export function marqueeHits(pslide        , step        , rect       )          
   }).map((pe) => pe.id);
 }
 
-/** 選択の足し引き（Shift のクリックと枠）。ids のうち current に入っているものは外し、無いものは後ろに足す。 */
+/** 選択の足し引き（Ctrl・Cmd のクリックと枠）。ids のうち current に入っているものは外し、無いものは後ろに足す。 */
 export function toggleIds(current                   , ids                   )           {
   const out = current.filter((id) => !ids.includes(id));
   for (const id of ids) if (!current.includes(id) && !out.includes(id)) out.push(id);

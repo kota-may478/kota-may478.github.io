@@ -20,7 +20,9 @@
  * あるステップの静的な状態。colors は欄（color / fill / stroke）から hex への対応。
  * draw は path の描き進みの割合（見える先頭の折れ線の長さ ÷ 全長。省略は 1）。
  */
-                                                                                                                                  
+                                                                                                                                                 
+/** text の文字の一部の書式（start..end は UTF-16 の位置、color は hex）。src/player/text.ts の FormatRun と同じ形。 */
+                                                                                                    
 /** 系列に結びついた path の展開の指定（src/player/series.ts の SeriesSpec と同じ形 ＋ 系列の在りか）。 */
                        
                  
@@ -77,6 +79,8 @@
               
                   
                                  
+                
+                           
                 
                
   
@@ -197,6 +201,7 @@ function frameVisual(el          , step        )         {
     opacity: f.opacity,
     colors: { ...f.colors },
     text: f.text,
+    ...(f.runs === undefined ? {} : { runs: f.runs }),
     draw: f.draw ?? 1,
   };
 }
@@ -268,7 +273,7 @@ function shifted(v        , dx        , dy        )         {
 function differs(a        , b        )          {
   const keys = new Set([...Object.keys(a.colors), ...Object.keys(b.colors)]);
   return a.rect.x !== b.rect.x || a.rect.y !== b.rect.y || a.rect.w !== b.rect.w || a.rect.h !== b.rect.h ||
-    a.opacity !== b.opacity || a.text !== b.text || a.draw !== b.draw || [...keys].some((k) => a.colors[k] !== b.colors[k]);
+    a.opacity !== b.opacity || a.text !== b.text || JSON.stringify(a.runs) !== JSON.stringify(b.runs) || a.draw !== b.draw || [...keys].some((k) => a.colors[k] !== b.colors[k]);
 }
 
 function morphVisual(a        , b        , p        )         {
@@ -287,6 +292,7 @@ function morphVisual(a        , b        , p        )         {
     opacity: lerp(a.opacity, b.opacity, p),
     colors,
     text: b.text,
+    ...(b.runs === undefined ? {} : { runs: b.runs }),
     draw: lerp(a.draw, b.draw, p),
   };
 }

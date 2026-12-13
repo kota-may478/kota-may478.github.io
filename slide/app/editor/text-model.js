@@ -3,6 +3,7 @@
 // 編集要素の DOM は舞台と同じ形（src/player/text.ts の textLines・textShape）に組むので、行ごとに
 // 「行の範囲」と「箇条書きの記号（直後の半角空白を含む）の範囲」を、元の文字列の位置で出す（textSegments）。
 // 範囲の置き換え（replaceRange）と、編集の中だけの元に戻す・やり直す（EditHistory）もここに置く。
+                                                 
 import { textLines, textShape } from "../player/text.js";
 
 /** 1 行の範囲（end は行末の位置で、改行は含まない）。marker は箇条書きの記号と直後の半角空白の範囲。 */
@@ -41,8 +42,8 @@ const clamp = (n        , max        ) => Math.max(0, Math.min(max, Math.round(n
 
 // ---- 編集の中の履歴 ----
 
-/** 編集の 1 つの状態（値と選択範囲。start は選択の起点、end は終点）。 */
-                                                                      
+/** 編集の 1 つの状態（値と選択範囲。start は選択の起点、end は終点）。runs は値の文字の一部の書式（無ければ書式なし）。 */
+                                                                                                 
 
 /**
  * 編集の中だけの元に戻す・やり直す。typing は続けて打っている文字の塊の終わりの位置で、次の打鍵がそこから続けば
@@ -52,9 +53,9 @@ const clamp = (n        , max        ) => Math.max(0, Math.min(max, Math.round(n
 
 export const startEditHistory = (s           )              => ({ past: [], present: s, future: [], typing: undefined });
 
-/** 編集を 1 件積む。typedAt は文字を打った編集の始めの位置（打鍵でなければ undefined）。値が変わらなければ積まない。 */
+/** 編集を 1 件積む。typedAt は文字を打った編集の始めの位置（打鍵でなければ undefined）。値と書式が変わらなければ積まない。 */
 export function pushEdit(h             , next           , typedAt         )              {
-  if (next.value === h.present.value) return { ...h, present: next };
+  if (next.value === h.present.value && JSON.stringify(next.runs ?? []) === JSON.stringify(h.present.runs ?? [])) return { ...h, present: next };
   const merge = typedAt !== undefined && h.typing === typedAt && h.past.length > 0;
   const typing = typedAt === undefined ? undefined : next.end;
   return { past: merge ? h.past : [...h.past, h.present], present: next, future: [], typing };

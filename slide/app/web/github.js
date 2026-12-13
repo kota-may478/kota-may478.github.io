@@ -23,8 +23,8 @@ import { fromBase64, toBase64 } from "./base64.js";
                                                                     
                                             
                                              
-                                                         
-                                                                                                     
+                                                                                                   
+                                                                                                                 
                                                                                           
                                                    
   
@@ -102,7 +102,7 @@ export function gitHub(config              , token        , fetchFn             
       const res = await fetchFn(`${repoUrl}/contents/${encodePath(path)}`, {
         method: "PUT",
         headers: { ...headers, "content-type": "application/json" },
-        body: JSON.stringify({ message, content: toBase64(bytes), sha, branch: config.branch }),
+        body: JSON.stringify({ message, content: toBase64(bytes), ...(sha === undefined ? {} : { sha }), branch: config.branch }),
       });
       const body = await res.text();
       if (res.status === 200 || res.status === 201) return { kind: "saved", sha: (JSON.parse(body)                                ).content.sha };

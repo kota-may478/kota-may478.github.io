@@ -7,23 +7,46 @@
 // 各要素の inline の style はステップ appearAt の静的な状態で、ステップごとの状態（frames）と遷移のプリセットは
 // プレイヤー用データ（<script type="application/json" id="deck-data">）に埋め込み、プレイヤーがそれを当てはめる。
 // 系列に結びついた path は、点列ではなく参照された系列の行を埋め込み、プレイヤーが同じ expandSeries で点列にする。
+// 動画（video）は操作部品つきの <video>（自動再生しない）で、ファイルは data URI で埋め込む。同じ箱に印刷用の枠（.video-print。動画であることと
+// ファイル名）を置き、画面では隠し、印刷（@media print）では動画を隠して枠を出す。編集画面・発表・発表用 HTML・PDF が同じ DOM になる。
+// 表（table）は本物の <table>（列の比は <colgroup>、見出しの行は <th>）で、文字は textStyles.table、見た目はテーマの table（省けば TABLE_DEFAULTS）。
 import { readFileSync } from "../web/shim/fs.js";
 import { stripTypeScriptTypes } from "../web/shim/node.js";
 import { extname } from "../web/shim/path.js";
-                                                                                                                                                 
-import { anchoredRect } from "../model/resolve.js";
+                                                                                                                                                                         
+import { anchoredRect, TABLE_DEFAULTS } from "../model/resolve.js";
 import { polylineLength } from "../player/interp.js";
                                                                         
 import { renderIpe,              } from "./ipe.js";
 import { inlineKatexCss, renderMath } from "./math.js";
 import { pageNumberLabel } from "./pageNumber.js";
-import { lineClass, textLines, textShape } from "../player/text.js";
-import { deckSlices, embeddedFontCss, fontNote } from "./fonts.js";
+import { lineClass, pieceStyle, textPieceLines, textShape,                                } from "../player/text.js";
+import { deckSlices, embeddedFontCss, fontNote, videoLabel } from "./fonts.js";
 import { readFontManifest, readSlice } from "./font-files.js";
 
                                                              
 
-const IMAGE_MIME                                  = { ".svg": "image/svg+xml", ".png": "image/png" };
+/** 写真と図の画像の拡張子 → MIME。スキーマが小文字の .svg・.png・.jpg・.webp だけを受ける。 */
+export const IMAGE_MIME                                            = { ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp" };
+/** 動画の拡張子 → MIME。スキーマが小文字の .mp4 と .webm だけを受ける。 */
+export const VIDEO_MIME                                   = { ".mp4": "video/mp4", ".webm": "video/webm" };
+
+
+/**
+ * 表の中身の HTML（<table>）。src/player/runtime.ts の applyVisual は、この table の style の color と --table-fill・--table-stroke だけを替える。
+ * 列の比は <colgroup> の百分率、見出しの行（header）は <th>、セルの改行は <br>。行頭の記号は箇条書きにしない。
+ */
+export function tableHtml(el               , colors                                                 , px                        )         {
+  const total = el.colWidths.reduce((a, b) => a + b, 0);
+  const cols = el.colWidths.map((w) => `<col style="width:${Math.round((w / total) * 1e6) / 1e4}%">`).join("");
+  const rows = el.rows.map((row, r) => {
+    const tag = el.header && r === 0 ? "th" : "td";
+    const cells = row.map((cell, c) => `<${tag} style="text-align:${el.align[c] ?? "left"}">${cell.split("\n").map(esc).join("<br>")}</${tag}>`).join("");
+    return `<tr>${cells}</tr>`;
+  }).join("");
+  const style = `font-size:${px(el.sizePt)}px;font-weight:${el.weight};line-height:${el.lineHeight};color:${colors.color};--table-fill:${colors.fill};--table-stroke:${colors.stroke}`;
+  return `<table style="${style}"><colgroup>${cols}</colgroup><tbody>${rows}</tbody></table>`;
+}
 
 function esc(s        )         {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -87,6 +110,15 @@ function pathGeometry(el                 )                                      
   return { series: { source, name, x, y, frame, ...(domain === undefined ? {} : { domain }) } };
 }
 
+/** 文字の一部の書式の色を hex に解決する（無いトークンは色を外す。L1 の unknown-token が報告する）。runs が無ければ undefined。 */
+export function hexRuns(theme       , runs                                )                          {
+  if (runs === undefined) return undefined;
+  return runs.map(({ color, ...rest }) => {
+    const hex = color !== undefined && Object.hasOwn(theme.colors, color) ? theme.colors[color].hex : undefined;
+    return hex === undefined ? rest : { ...rest, color: hex };
+  });
+}
+
 /** プレイヤー用データ（HTML に JSON で埋め込む）。色は hex に解決し、path は点列と全長、または展開の指定を持つ。 */
 export function playerData(deck              )             {
   const { theme } = deck;
@@ -97,6 +129,7 @@ export function playerData(deck              )             {
     return {
       rect: f.rect, opacity: f.opacity, colors,
       ...(f.text === undefined ? {} : { text: f.text }),
+      ...(f.runs === undefined ? {} : { runs: hexRuns(theme, f.runs) }),
       ...(f.play === undefined ? {} : { play: f.play }),
       ...(f.draw === undefined ? {} : { draw: f.draw }),
     };
@@ -151,13 +184,22 @@ function renderSlide(slide               , index        , deck              , pi
         const align = deck.lang === "en" && el.align === "justify" ? "left" : el.align;
         const lastLine = align === "justify" ? "text-align-last:left;" : "";
         const style = `font-size:${px(el.sizePt)}px;font-weight:${el.weight};line-height:${el.lineHeight};color:${hex(f.colors.color )};text-align:${align};${lastLine}`;
-        return `<div class="text role-${el.role}" style="${style}">${textHtml(f.text ?? "", theme.bullet.markers)}</div>`;
+        return `<div class="text role-${el.role}" style="${style}">${textHtml(f.text ?? "", theme.bullet.markers, hexRuns(theme, f.runs))}</div>`;
       }
       case "math":
         return `<div class="math" style="font-size:${px(el.sizePt)}px;color:${hex(f.colors.color )}">${renderMath(el.tex, el.display)}</div>`;
       case "ipe":
       case "image":
         return `<img alt="" src="${dataUri(picture(el))}">`;
+      case "video": {
+        // 自動再生しない（発表で押して再生する）。loop と muted は属性。印刷用の枠は画面では隠す（baseCss）。
+        const src = `data:${VIDEO_MIME[extname(el.srcPath)]};base64,${readFileSync(el.srcPath).toString("base64")}`;
+        return `<video controls preload="metadata" playsinline${el.loop ? " loop" : ""}${el.muted ? " muted" : ""} src="${src}"></video><div class="video-print">${esc(videoLabel(el.src))}</div>`;
+      }
+      case "table": {
+        const { color, fill, stroke } = f.colors;
+        return tableHtml(el, { color: hex(color ), fill: hex(fill ), stroke: hex(stroke ) }, px);
+      }
       case "shape": {
         const { fill, stroke } = f.colors;
         const sw = stroke === undefined ? 0 : el.strokeWidth;
@@ -203,14 +245,18 @@ function renderSlide(slide               , index        , deck              , pi
 /**
  * 文章の中身の HTML。src/player/runtime.ts の setPlayerText と同じ DOM の形にする:
  * 箇条書きの行が無ければ改行を <br> にし、あれば行ごとの div（箇条書きの行は記号の span と本文の span）にする。
+ * runs（色は hex に解決済み）があれば、書式の付く断片だけを <span class="run" style="…"> で包む（記号には色だけ）。
+ * runs が無ければ今までと同じ出力になる。
  */
-export function textHtml(text        , markers                   )         {
-  const lines = textLines(text, markers);
-  if (textShape(lines) === "plain") return lines.map((l) => esc(l.text)).join("<br>");
-  return lines.map((l) => {
+export function textHtml(text        , markers                   , runs                       )         {
+  const lines = textPieceLines(text, markers, runs);
+  const html = (pieces                      ) =>
+    pieces.map((p) => (p.format === undefined ? esc(p.text) : `<span class="run" style="${pieceStyle(p.format)}">${esc(p.text)}</span>`)).join("");
+  if (textShape(lines.map((l) => l.line)) === "plain") return lines.map((l) => html(l.body)).join("<br>");
+  return lines.map(({ line: l, marker, body }) => {
     const inner = l.marker === undefined
-      ? (l.text === "" ? "<br>" : esc(l.text))
-      : `<span class="marker">${esc(l.marker)}</span><span class="item">${esc(l.text)}</span>`;
+      ? (l.text === "" ? "<br>" : html(body))
+      : `<span class="marker">${html(marker)}</span><span class="item">${html(body)}</span>`;
     return `<div class="${lineClass(l)}">${inner}</div>`;
   }).join("");
 }
@@ -222,10 +268,17 @@ export function textHtml(text        , markers                   )         {
  */
 const TEXT_RULES = "line-break:strict;text-spacing-trim:trim-start;text-autospace:normal;font-kerning:normal;font-variant-numeric:tabular-nums;text-wrap:pretty;overflow-wrap:break-word;hyphens:manual";
 
-/** 舞台の CSS（舞台の寸法、背景、書体、文字の決まり、要素の箱）。ビルドした HTML とエディタの画面が使う。 */
+/**
+ * 舞台の CSS（舞台の寸法、背景、書体、文字の決まり、要素の箱）。ビルドした HTML とエディタの画面が使う。
+ * 表のセルは文章と同じ文字の決まり（.text,.page-number の規則にセルを足す）。動画の印刷用の枠は図中の文字（figure）の大きさと色で、
+ * 枠線は同じ色の 2 units。
+ */
 export function baseCss(theme       )         {
   const { width, height } = theme.stage;
   const gap = theme.bullet.gapPt * theme.stage.unitsPerPt;
+  const table = theme.table ?? TABLE_DEFAULTS;
+  const fig = theme.textStyles.figure;
+  const figColor = theme.colors[fig.color].hex;
   return `
 html,body{margin:0;height:100%;overflow:hidden;background:#000}
 .stage{position:absolute;left:0;top:0;width:${width}px;height:${height}px;transform-origin:0 0;background:${theme.colors[theme.background].hex};overflow:hidden;font-family:"${theme.fonts.latin}","${theme.fonts.japanese}",sans-serif}
@@ -234,7 +287,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000}
 .el{position:absolute;box-sizing:border-box}
 .el>img,.el>svg{display:block;width:100%;height:100%;object-fit:contain}
 .path-box>svg,.region-box>svg{min-width:1px;min-height:1px}
-.text,.page-number{${TEXT_RULES}}
+.video-box>video{display:block;width:100%;height:100%;object-fit:contain}
+.video-print{display:none;box-sizing:border-box;width:100%;height:100%;align-items:center;justify-content:center;text-align:center;border:2px solid ${figColor};color:${figColor};font-size:${fig.sizePt * theme.stage.unitsPerPt}px;font-weight:${fig.weight};line-height:${fig.lineHeight};overflow-wrap:break-word}
+@media print{.video-box>video{display:none}.video-print{display:flex}}
+.table-box>table{width:100%;table-layout:fixed;border-collapse:collapse}
+.table-box th,.table-box td{border:${table.ruleWidth}px solid var(--table-stroke);padding:${table.cellPadding.y}px ${table.cellPadding.x}px;vertical-align:top;font-weight:inherit;white-space:normal;word-break:normal}
+.table-box th{font-weight:${table.headerWeight};background:var(--table-fill)}
+.text,.page-number,.table-box th,.table-box td{${TEXT_RULES}}
 .text{white-space:normal;word-break:normal}
 .text.role-title,.text.role-main{word-break:auto-phrase}
 .text>.bullet{display:flex;text-align:left;text-align-last:left;word-break:auto-phrase}

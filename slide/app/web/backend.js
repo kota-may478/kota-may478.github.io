@@ -8,6 +8,8 @@
 //           共通部分の ipe の引数へ渡す（ready なら実物、pending なら「準備中」の枠、failed なら理由を書いた枠。placeholder.ts）。
 //           実物で描けなかった図と、文字を組めていない図を figures として返す（export.ts の stagePictures）。
 //   exportHtml  画面の deck から発表用の単一 HTML を作る（export.ts）。保存はしない。ファイル名は <ID>.html。
+//   uploadAsset  写真か動画を decks/<ID>/assets/ の直下に新しく作る（asset-upload.ts の決まり。同名は上書きせず断る）。
+//           deck.json の保存とは別のコミットで、deck を保存しなければ使われないファイルが残る。通ったら置き場と知っている一覧を進める。
 //   figureSaved  Ipe のパネルで図の保存が通ったときに呼ぶ。保存したバイト列を置き場へ入れ（その後の L2 の検証が新しい図を読む）、
 //           新しい版を図の絵の置き場へ知らせる。
 //   save    検証 → 違反があれば 422（API は呼ばない）→ 固定の整形（src/editor/format.ts）→ 読み込み時の版を付けた PUT。
@@ -33,7 +35,8 @@ import { DECK_ID } from "./deck-id.js";
 import { exportDeckHtml, stagePictures } from "./export.js";
                                                            
 import { GitHubError,             } from "./github.js";
-import { putFile, removeFile } from "./shim/fs.js";
+import { existsSync, readFileSync, putFile, removeFile } from "./shim/fs.js";
+import { duplicateReason, uploadFailure, uploadPlan } from "./asset-upload.js";
 import { checkDeckSchema } from "../validate/l1.js";
 import { DECK_FILE, listRemote,                             } from "./sync.js";
 
@@ -181,7 +184,7 @@ export function webBackend(client        , id        , pictures                ,
       const refused = refusal(deck);
       if (refused !== undefined) return { violations: [], error: refused };
       const { ipe, issues } = stagePictures(pictures, dir);
-      const result = renderForEditor(deck, dir, deckPath, ipe);
+      const result = renderForEditor(deck, dir, deckPath, ipe, Object.keys(known.files));
       return { ...result, figures: issues() };
     },
 
@@ -210,6 +213,33 @@ export function webBackend(client        , id        , pictures                ,
         case "failed":
           return { status: 502, text: `GitHub が保存を断った（${result.status}）: ${result.text}` };
       }
+    },
+
+    async uploadAsset(file) {
+      // 名前と大きさの番人 → 手元の記録の同名 → 上げる直前の assets/ の一覧の同名 → sha なしの PUT（新しく作る。同名は GitHub が 422）。
+      const plan = uploadPlan(file.name, file.bytes.length);
+      if (!plan.ok) return plan;
+      if (Object.hasOwn(known.files, plan.path)) return { ok: false, reason: duplicateReason(plan.path) };
+      try {
+        const remote = await client.listDir(`decks/${id}/assets`);
+        if (remote.some((e) => e.name.normalize("NFC") === plan.name)) return { ok: false, reason: duplicateReason(plan.path) };
+        const result = await client.putFile(`decks/${id}/${plan.path}`, file.bytes, undefined, `Add ${plan.path} (web editor)`);
+        if (result.kind !== "saved") return { ok: false, reason: uploadFailure(result.kind === "conflict" ? 409 : result.status) };
+        // 通ってから置き場と知っている一覧を進める（失敗では何も変えない）。共同編集の確認が自分のコミットを外の変更として読み直さない。
+        putFile(`${dir}/${plan.path}`, file.bytes);
+        known = { ...known, files: { ...known.files, [plan.path]: result.sha } };
+        return { ok: true, path: plan.path, assets: Object.keys(known.files).filter(isAssetChoice).sort() };
+      } catch (e) {
+        if (e instanceof GitHubError) return { ok: false, reason: uploadFailure(e.status) };
+        if (e instanceof TypeError) return { ok: false, reason: uploadFailure("network") };
+        throw e;
+      }
+    },
+
+    videoBytes() {
+      return Object.keys(known.files)
+        .filter((rel) => rel.startsWith("assets/") && (rel.endsWith(".mp4") || rel.endsWith(".webm")) && existsSync(`${dir}/${rel}`))
+        .reduce((sum, rel) => sum + readFileSync(`${dir}/${rel}`).length, 0);
     },
 
     figureSaved(figure, bytes, version) {
