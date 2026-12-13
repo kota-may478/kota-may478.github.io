@@ -5,7 +5,9 @@
 // 当てた後の複製からは section と .el の id 属性と data-steps を外す（文書全体から id で引く箇所と、.slide[data-steps] を数える箇所に当たらない）。
 // 動画は操作部品（controls）を外し、再生しない。この複製の関数（staticClone）は PDF の印刷層（print.ts）も使う。
 // 列の骨格（枚数と番号）はいつも deck から作り、絵は id で引けるものだけを置く（舞台の枚数が deck と合わない間も）。
-// 並べ替えは pointer イベントのドラッグ（4px 未満の動きはクリック）で、HTML5 のドラッグ＆ドロップは使わない。
+// 並べ替えはマウスとペンの pointer イベントのドラッグ（4px 未満の動きはクリック）で、HTML5 のドラッグ＆ドロップは使わない。
+// 指（pointerType が touch）ではドラッグを始めず、上下のスワイプは列の送りにする（枚とステップのボタンは touch-action:pan-y。page.ts）。
+// 指の並べ替えはスライドのメニューの「上へ／下へ」で行う。pointercancel（ブラウザが送りに替えたときなど）は並べ替えを確定しない。
 // ステップ: 選んでいる枚のステップが 2 つ以上なら、その枚の li の中、枚のボタンの下に、ステップごとの小さいサムネイルを字下げして出す
 // （1 つなら出さない）。絵は枚の絵と同じ作り方（舞台の section の複製にそのステップを当てる）で、枚の鍵（thumbKey）ごとに持ち、
 // 鍵が変わった枚だけを作り直す（ステップとスライドの切り替えでは作り直さず、data-thumb-rev も増やさない）。ステップの一覧だけを
@@ -133,13 +135,18 @@ export function startThumbs(list                  , stageWidth        , handlers
     if (drag.to < others.length) lis[others[drag.to]].classList.add("ed-drop-before");
     else lis[others[others.length - 1]].classList.add("ed-drop-after");
   }
-  function onUp()       {
+  /** ドラッグを終える（受け手を外し、印を消す）。終えたドラッグを返す。 */
+  function stop()              {
     doc.removeEventListener("pointermove", onMove);
     doc.removeEventListener("pointerup", onUp);
-    doc.removeEventListener("pointercancel", onUp);
+    doc.removeEventListener("pointercancel", stop);
     const done = drag;
     drag = undefined;
     clearMarks();
+    return done;
+  }
+  function onUp()       {
+    const done = stop();
     if (done === undefined || !done.active) return;
     suppressClick = true;
     setTimeout(() => (suppressClick = false), 0);
@@ -147,12 +154,12 @@ export function startThumbs(list                  , stageWidth        , handlers
   }
   list.addEventListener("pointerdown", (e) => {
     const button = (e.target               ).closest             ("[data-slide-index]");
-    if (button === null || e.button !== 0) return;
+    if (button === null || e.button !== 0 || e.pointerType === "touch") return;
     const from = Number(button.dataset.slideIndex);
     drag = { from, y: e.clientY, to: from, active: false };
     doc.addEventListener("pointermove", onMove);
     doc.addEventListener("pointerup", onUp);
-    doc.addEventListener("pointercancel", onUp);
+    doc.addEventListener("pointercancel", stop);
   });
 
   return {

@@ -151,6 +151,7 @@ html,body{overflow:hidden;background:var(--ab-surface);color:var(--ab-text);font
 .ed-body .ed-outline:disabled{color:var(--ab-disabled)}
 .ed-body .ed-outline[hidden]{display:none}
 .ed-body .ed-export-deck{border-color:var(--ab-error);color:var(--ab-error)}
+.ed-outputs{display:contents}
 
 .ed-menubar{height:var(--ab-menubar-h);display:flex;align-items:center;gap:2px;padding:0 0 0 56px;font-size:var(--ab-menu-size)}
 .ed-menu{position:relative}
@@ -183,14 +184,14 @@ html,body{overflow:hidden;background:var(--ab-surface);color:var(--ab-text);font
 .ed-thumbs.ed-stale .ed-thumb-pic{opacity:.4}
 .ed-thumbs>li{position:relative;display:flex;flex-direction:column;align-items:flex-start}
 .ed-thumb-num{position:absolute;left:calc(-1 * var(--ab-thumb-num-w));width:var(--ab-thumb-num-w);top:2px;text-align:center;font-size:var(--ab-thumb-num-size);color:var(--ab-text-2)}
-.ed-body .ed-thumb{position:relative;display:block;box-sizing:content-box;width:var(--ab-thumb-w);height:var(--ab-thumb-h);padding:1px;border:1px solid var(--ab-border);border-radius:var(--ab-thumb-radius);background:var(--ab-surface);touch-action:none}
+.ed-body .ed-thumb{position:relative;display:block;box-sizing:content-box;width:var(--ab-thumb-w);height:var(--ab-thumb-h);padding:1px;border:1px solid var(--ab-border);border-radius:var(--ab-thumb-radius);background:var(--ab-surface);touch-action:pan-y}
 .ed-body .ed-thumb[aria-current="true"]{border:2px solid var(--ab-accent);padding:0;background:var(--ab-selected)}
 .ed-body .ed-thumb[aria-current="true"] .ed-thumb-pic{margin:1px}
 .ed-thumb-pic{position:relative;display:block;width:var(--ab-thumb-w);height:var(--ab-thumb-h);overflow:hidden;border-radius:calc(var(--ab-thumb-radius) - 2px);pointer-events:none}
 .ed-thumb-pic>.stage{position:absolute;left:0;top:0}
 .ed-thumb-pic>.stage>.slide{display:block}
 .ed-steps{list-style:none;margin:var(--ab-step-gap) 0 0;padding:0 0 0 var(--ab-step-indent);display:flex;flex-direction:column;gap:var(--ab-step-gap)}
-.ed-body .ed-step{display:flex;align-items:flex-start;gap:4px;color:var(--ab-text-2);touch-action:none}
+.ed-body .ed-step{display:flex;align-items:flex-start;gap:4px;color:var(--ab-text-2);touch-action:pan-y}
 .ed-step-num{width:var(--ab-step-num-w);text-align:right;font-size:var(--ab-thumb-num-size)}
 .ed-step-frame{display:block;box-sizing:content-box;width:var(--ab-step-thumb-w);height:var(--ab-step-thumb-h);padding:1px;border:1px solid var(--ab-border);border-radius:var(--ab-thumb-radius);background:var(--ab-surface)}
 .ed-body .ed-step:hover .ed-step-frame{border-color:var(--ab-text-2)}
@@ -319,20 +320,31 @@ html,body{overflow:hidden;background:var(--ab-surface);color:var(--ab-text);font
 .ed-body .ed-thumbs-toggle{display:inline-flex;align-items:center;height:32px;padding:0 14px;margin-right:auto;border-radius:16px;color:var(--ab-text-2);font-weight:500}
 .ed-body .ed-thumbs-toggle:hover{background:var(--ab-hover)}
 .ed-body .ed-thumbs-toggle[aria-pressed="true"]{background:var(--ab-on);color:var(--ab-text)}
-.ed-titlebar{height:auto;min-height:var(--ab-titlebar-h);box-sizing:border-box;flex-wrap:wrap;row-gap:6px;padding:4px 8px}
-.ed-docname{flex:1 1 auto;min-width:0;flex-direction:column;align-items:stretch;gap:0}
-.ed-body .ed-title{flex:none;width:100%;box-sizing:border-box;min-width:120px}
-.ed-deck-id{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ed-save-status{white-space:normal;overflow-wrap:anywhere;min-width:0}
-.ed-notes{flex:1 0 100%;flex-wrap:wrap;row-gap:2px;white-space:normal;overflow:visible}
+.ed-titlebar{height:auto;min-height:0;box-sizing:border-box;flex-wrap:wrap;column-gap:6px;row-gap:0;padding:4px 8px}
+.ed-titlebar::before{content:"";order:5;flex:1 0 100%;height:0}
+.ed-titlebar>.ed-logo{order:1;width:32px;height:32px}
+.ed-docname{order:2;flex:1 1 0;min-width:100px}
+.ed-body .ed-title{width:100%;min-width:0;box-sizing:border-box;font-size:16px}
+.ed-deck-id{display:none}
+.ed-unsaved{order:3}
+.ed-save-status{order:3;flex:none}
+.ed-body[data-save-kind="failed"] .ed-save-status,.ed-body[data-save-kind="conflict"] .ed-save-status{order:6;flex:1 0 100%;box-sizing:border-box;min-width:0;margin-top:4px;
+  white-space:normal;overflow-wrap:anywhere}
+.ed-notes{order:7;flex:1 0 100%;flex-wrap:wrap;row-gap:2px;margin-top:4px;white-space:normal;overflow:visible}
 .ed-notes:not(:has(>span:not(:empty))){display:none}
 .ed-notes>span{min-width:0;max-width:100%;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 .ed-notes>span:empty{display:none}
-.ed-body .ed-outline{padding:0 12px 0 10px}
-.ed-menubar{height:auto;min-height:var(--ab-menubar-h);flex-wrap:wrap;padding-left:8px}
+.ed-outputs{display:none}
+.ed-titlebar>.ed-outline{order:4}
+.ed-titlebar>.ed-outline:not(.ed-export-deck){justify-content:center;width:34px;height:34px;padding:0;gap:0}
+.ed-outline-label{display:none}
+.ed-body .ed-export-deck{order:8;margin:4px 0 2px;padding:0 12px 0 10px}
+.ed-menubar{height:30px;flex-wrap:nowrap;gap:0;padding-left:4px}
+.ed-body .ed-menu-button{padding:0 5px}
 .ed-dropdown{max-width:calc(100vw - 16px)}
-.ed-toolbar{height:auto;min-height:var(--ab-toolbar-h);flex-wrap:wrap;row-gap:4px;padding-top:5px;padding-bottom:5px;white-space:normal}
-.ed-add{flex-wrap:wrap;row-gap:4px}
+.ed-toolbar{flex:none;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain}
+.ed-add{flex:none}
+.ed-toolbar .ed-dropdown{position:fixed}
 .ed-stepbar{height:auto;min-height:var(--ab-stepbar-h);box-sizing:border-box;flex-wrap:wrap;row-gap:4px;padding:4px 12px;white-space:normal;overflow:visible}
 .ed-slide-inspector{flex-wrap:wrap;row-gap:4px;max-width:100%}
 }
@@ -353,6 +365,7 @@ body[data-print-active]>:not(.ed-print){display:none !important}
 .ed-print-page:last-child{break-after:auto}
 }
 </style>
+<style data-print-paper media="not all">@page{size:960pt 540pt;margin:0}</style>
 <style>
 .ed-unlock,.ed-decks{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:var(--ab-canvas);font:var(--ab-ui-size)/1.5 var(--ab-font);color:var(--ab-text)}
 .ed-unlock-card,.ed-decks-card{display:flex;flex-direction:column;align-items:center;gap:14px;padding:32px 40px;background:var(--ab-surface);border:1px solid var(--ab-border);border-radius:var(--ab-card-radius)}
@@ -392,9 +405,9 @@ body[data-print-active]>:not(.ed-print){display:none !important}
 <span class="ed-save-status" data-save-status></span>
 <div class="ed-notes"><span class="ed-message" data-message></span><span class="ed-reason" data-save-reason></span><span class="ed-reason" data-output-reason></span></div>
 <button type="button" class="ed-outline ed-export-deck" data-action="export-deck" hidden><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>deck.json を書き出す</button>
-<button type="button" class="ed-outline" data-action="export" disabled hidden><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>発表用 HTML</button>
-<button type="button" class="ed-outline" data-action="pdf" disabled><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8.5L18 7v13.5H6z"/><path d="M14.5 3.5V7H18M9 12.5h6M9 15.5h6M9 9.5h3"/></svg>PDF 出力</button>
-<button type="button" class="ed-outline" data-action="present" disabled><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>スライドショー</button>
+<span class="ed-outputs"><button type="button" class="ed-outline" data-action="export" disabled hidden><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>発表用 HTML</button>
+<button type="button" class="ed-outline" data-action="pdf" disabled><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8.5L18 7v13.5H6z"/><path d="M14.5 3.5V7H18M9 12.5h6M9 15.5h6M9 9.5h3"/></svg>PDF 出力</button></span>
+<button type="button" class="ed-outline" data-action="present" title="スライドショー" aria-label="スライドショー" disabled><svg class="ed-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg><span class="ed-outline-label">スライドショー</span></button>
 </div>
 <nav class="ed-menubar" aria-label="メニュー"></nav>
 <div class="ed-toolbar" role="toolbar">

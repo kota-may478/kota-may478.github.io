@@ -4,7 +4,7 @@
 // 開閉の状態は deck.json に書かない（画面だけの状態）。
 // 守ること（禁じる状態）: 従来の幅でサムネイルが開いている（F1）。狭い画面でサムネイルと作業パネルが同時に開いている（F2）。
 // 遷移（T1〜T15）は shellStep のコメントにある。変わらない遷移は、受け取ったのと同じオブジェクトを返す（呼ぶ側は何もしない）。
-// ドロップダウンを画面の中へ寄せる計算 fitDropdown もここに置く（menus.ts が使う）。
+// ドロップダウンを画面の中へ寄せる計算 fitDropdown と、画面基準で置く計算 placeDropdown もここに置く（menus.ts が使う）。
                                           
 
 /** 狭い画面とみなす境界の幅（px）。幅がこれ未満なら狭い画面。 */
@@ -83,4 +83,16 @@ export function fitDropdown(rect      , view                          , margin =
   const shift = over > 0 ? Math.max(0, Math.min(over, rect.left - margin)) : 0;
   const maxHeight = rect.bottom > view.h - margin ? Math.max(0, view.h - margin - rect.top) : undefined;
   return { shift, maxHeight };
+}
+
+/**
+ * 画面基準（position:fixed）で出すドロップダウン（大きさ size）の置き場所。button はボタンの矩形、view は画面の幅と高さ（px）。
+ * ボタンの左下に置き、右へ出る分は左へ寄せ、左端は margin より左へ出さない。下へ出るときは maxHeight で高さを抑える
+ * （収まっていれば undefined）。狭い画面のツールバーの倍率の一覧が使う（menus.ts）。
+ */
+export function placeDropdown(button      , size                          , view                          , margin = 8)                                                               {
+  const left = Math.max(margin, Math.min(button.left, view.w - margin - size.w));
+  const top = button.bottom;
+  const maxHeight = top + size.h > view.h - margin ? Math.max(0, view.h - margin - top) : undefined;
+  return { left, top, maxHeight };
 }

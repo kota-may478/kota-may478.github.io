@@ -5,6 +5,7 @@
 // 印刷が終わったら（afterprint）層を片付ける。保存はせず、エディタの状態（選択・スライド・ステップ・倍率・未保存）は触らない。
 // 目印: body の直下の [data-print-layer]（層）、その中の [data-print-page="<i>"]（スライド i のページ。0 始まり）。
 // 層がある間は body に [data-print-active] を付ける（印刷の CSS が、これがあるときだけエディタを隠す）。
+// 層がある間は、名前の無いページの紙の style（page.ts の <style data-print-paper>）の media を print にし、片付けると not all に戻す。
                                                       
 import { staticClone } from "./thumbs.js";
 
@@ -28,6 +29,7 @@ export function buildPrintLayer(doc          , stageHtml        , player        
   });
   doc.body.append(layer);
   doc.body.dataset.printActive = "";
+  paper(doc, "print");
   return layer;
 }
 
@@ -42,4 +44,10 @@ export async function printReady(layer             )                {
 export function removePrintLayer(doc          )       {
   doc.body.querySelector(":scope > [data-print-layer]")?.remove();
   delete doc.body.dataset.printActive;
+  paper(doc, "not all");
+}
+
+/** 名前の無いページの紙の style の media を替える（何度呼んでも同じ結果）。 */
+function paper(doc          , media        )       {
+  doc.querySelector("style[data-print-paper]")?.setAttribute("media", media);
 }
