@@ -97,7 +97,8 @@
 //   [data-action="save" | "undo" | "redo"]   保存・元に戻す・やり直すのボタン（保存を断るときは disabled）
 //   [data-action="present" | "export" | "pdf"]
 //                                            発表と、発表用 HTML の出力と、PDF の出力のボタン（門が断るときは disabled。発表用 HTML は接続口に exportHtml が
-//                                            あるときだけ見せる。PDF は両方の版で見せる）
+//                                            あるときだけ見せる。PDF は両方の版で見せる。狭い画面では発表用 HTML と PDF のボタンを CSS で出さず、
+//                                            ファイルのメニューの同じ命令から届く）
 //   [data-action="export-deck"]              409 の競合中と、共同編集の未解決のコンフリクトの間だけ見える「deck.json を書き出す」
 //   [data-output-reason]                     発表・出力できない理由（出力が断られていれば出力の理由、そうでなければ発表の理由）
 //   body[data-output-refused]                発表・出力の入口が outputGate に断られた回数
@@ -105,6 +106,7 @@
 //   body[data-export-count] と body[data-export-result="ok" | "refused"]
 //                                            出力の答えが出た回数と、最後の答え（ok ならダウンロードした）
 //   body[data-pdf-count]                     PDF の出力で印刷（window.print）を呼んだ回数。印刷層は body の直下の [data-print-layer]（print.ts）
+//   style[data-print-paper]                  名前の無いページの紙（960pt × 540pt）。印刷層がある間だけ media が print（ほかは not all。print.ts）
 //   body[data-autosave-count] と body[data-autosave-result="saved" | "unchanged" | "blocked" | "conflict" | "failed"]
 //                                            自動保存の口が呼ばれて答えが出た回数と、最後の答え
 //   body[data-sync-state="idle" | "merged" | "conflict" | "error"]、body[data-sync-checks]、body[data-sync-merges]

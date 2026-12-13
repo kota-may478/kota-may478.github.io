@@ -5,7 +5,12 @@
 // 中身は定数の文言と、呼ぶ側が渡す名前（テーマのレイアウト名など）だけで、textContent で入れる（アイコンは icons.ts の定数）。
 // 開いた一覧が画面の右か下へ出るときだけ、narrow.ts の fitDropdown の量で左へ寄せ（style.left）、高さを抑える（style.maxHeight）。
 // 収まっているメニューには style を付けない。閉じるときに寄せを消す。
-import { fitDropdown } from "./narrow.js";
+// 一覧の計算済みの position が fixed のとき（狭い画面のツールバーの倍率の一覧。page.ts）は、narrow.ts の placeDropdown で
+// ボタンの矩形から画面基準で置く（style.left・style.top・style.maxHeight）。一覧の外がスクロールしたら置き直し、ボタンの真ん中が
+// スクロールした入れ物の見える範囲から外れたときだけ閉じる。画面の大きさが変わったら（回転、960px をまたぐ幅の変化）、
+// 開いたときに画面基準で置いた一覧は閉じる（置いたかどうかは開いた時点で決め、resize の後の計算済みの position では決めない）。
+// 絶対配置の一覧（メニューの行の 6 つ）は、画面の大きさが変わっても閉じない。
+import { fitDropdown, placeDropdown } from "./narrow.js";
 
 /** 項目。data は項目のボタンの dataset、checked は選ばれている印（aria-checked）。heading は見出し、"sep" は区切り線。 */
                                                                                                                                            
@@ -20,22 +25,38 @@ import { fitDropdown } from "./narrow.js";
                     
   
 
-/** 今開いているメニュー。 */
-let open                                                              ;
+/** 今開いているメニュー。placed は、開いたときに画面基準で置いたか（place を通ったか）。 */
+let open                                                                               ;
 
-function setOpen(next             )       {
+function setOpen(next                                                              )       {
   if (open !== undefined) {
     open.list.hidden = true;
     open.list.style.left = "";
+    open.list.style.top = "";
     open.list.style.maxHeight = "";
     open.button.setAttribute("aria-expanded", "false");
   }
-  open = next;
+  open = next === undefined ? undefined : { ...next, placed: false };
   if (open !== undefined) {
     open.list.hidden = false;
     open.button.setAttribute("aria-expanded", "true");
-    fit(open.list);
+    open.placed = fixed(open.list);
+    if (open.placed) place(open);
+    else fit(open.list);
   }
+}
+
+const fixed = (list             )          => getComputedStyle(list).position === "fixed";
+
+/** fixed の一覧を、ボタンの左下に画面基準で置く。 */
+function place({ button, list }                                                  )       {
+  const view = list.ownerDocument.documentElement;
+  list.style.maxHeight = "";
+  const r = list.getBoundingClientRect();
+  const { left, top, maxHeight } = placeDropdown(button.getBoundingClientRect(), { w: r.width, h: r.height }, { w: view.clientWidth, h: view.clientHeight });
+  list.style.left = `${left}px`;
+  list.style.top = `${top}px`;
+  if (maxHeight !== undefined) list.style.maxHeight = `${maxHeight}px`;
 }
 
 /** 開いた一覧を画面の中へ寄せる（収まっていれば何も付けない）。 */
@@ -95,8 +116,26 @@ export function createMenu(host             , spec          , onPick            
   return { button, list };
 }
 
-/** 外を押したら閉じる（メニューの入れ物の中は除く）。文書ごとに 1 回呼ぶ。 */
+/**
+ * 外を押したら閉じる（メニューの入れ物の中は除く）。fixed の一覧は、一覧の外のスクロールで置き直し、ボタンが
+ * スクロールした入れ物の見える範囲から外れたら閉じる。画面基準で置いた一覧は、画面の大きさが変わったら閉じる。文書ごとに 1 回呼ぶ。
+ */
 export function closeOnOutside(doc          )       {
+  doc.defaultView?.addEventListener("resize", () => {
+    if (open?.placed === true) setOpen(undefined);
+  });
+  doc.addEventListener("scroll", (e) => {
+    if (open === undefined || !fixed(open.list)) return;
+    const target = e.target;
+    if (target instanceof Node && open.list.contains(target)) return;
+    if (target instanceof Element && target.contains(open.button)) {
+      const b = open.button.getBoundingClientRect();
+      const s = target.getBoundingClientRect();
+      const x = (b.left + b.right) / 2;
+      if (x < s.left || x > s.right) return void setOpen(undefined);
+    }
+    place(open);
+  }, true);
   doc.addEventListener("pointerdown", (e) => {
     if (open === undefined) return;
     const host = open.button.parentElement;
