@@ -19,15 +19,32 @@
 // math（TeX）の編集要素は今までどおり textarea（舞台の KaTeX の字形は TeX の文字列と対応しないので、押した位置から開く口は無い）。
 // 編集要素の中の押下とドラッグは舞台へ届かせない（要素は動かない）。
 // 確定は blur か Ctrl/Cmd+Enter、取消は Esc。どちらも done を 1 回だけ呼ぶ（確定は値、取消は undefined）。
+// 文字の一部の書式（runs）: 書式の付く字は舞台と同じ span.run で組む。文を編集すると text-runs.ts の adjustRuns で追随させ、
+// 選択範囲への太字・斜体・色の適用と解除（format。Ctrl/Cmd+B・Ctrl/Cmd+I も）は、編集の中の履歴の 1 件にする。選択が空なら何もしない。
+// 書式の口（formats）は text 要素だけで、表のセルと math では使えない。確定の done は値と runs を返す。
 // 目印: [data-direct-edit="<要素の id>"]（編集要素。text は data-value に今の値、data-sel-start と data-sel-end に選択範囲の
-// 文字列の位置〔小さい方と大きい方〕を持つ）、[data-direct-box="<要素の id>"]（編集用の枠）
+// 文字列の位置〔小さい方と大きい方〕、data-runs に今の runs〔JSON〕を持つ）、[data-direct-box="<要素の id>"]（編集用の枠）
+                                                        
                                                  
+import { pieceStyle, runPieces } from "../player/text.js";
+                                                              
 import { pushEdit, redoEdit, replaceRange, startEditHistory, textSegments, undoEdit } from "./text-model.js";
                                                    
+import { adjustRuns, allHave, commonColor, normalizeRuns, setRunColor, toggleFlag } from "./text-runs.js";
+                                              
+
+/** 書式の操作。flag は太字か斜体の切り替え、color は選んだトークンを付ける（undefined なら色を外す）。 */
+                                                                                                     
+/** 選択範囲の書式（書式の口の押された表示）。empty は選択が空。 */
+                                                                                                       
 
                           
                                                     
                                
+                                                   
+                              
+                   
+                              
                                                                   
                                         
   
@@ -38,7 +55,10 @@ import { pushEdit, redoEdit, replaceRange, startEditHistory, textSegments, undoE
              
               
                 
-                                                                                        
+     
+                                                                                  
+                                    
+     
                              
                           
                      
@@ -48,7 +68,14 @@ import { pushEdit, redoEdit, replaceRange, startEditHistory, textSegments, undoE
                               
                                                  
                  
-                                        
+                       
+                            
+                                                                  
+                                                  
+                                          
+                    
+                                    
+                                                                   
   
 
 /** textarea（math）へ写す書式の項目。 */
@@ -63,7 +90,8 @@ export function openDirectEdit(opts                   )             {
   box.dataset.directBox = opts.id;
   const { x, y, w, h } = opts.rect;
   Object.assign(box.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
-  const el = opts.source?.parentElement ?? null;
+  const cell = opts.source?.matches("td, th") === true;
+  const el = cell ? opts.source : opts.source?.parentElement ?? null;
   if (el !== null) {
     const c = getComputedStyle(el);
     for (const k of PLACED) box.style[k] = c[k];
@@ -79,15 +107,20 @@ export function openDirectEdit(opts                   )             {
 }
 
 /** 確定と取消のキー（Esc、Ctrl/Cmd+Enter）と blur をつなぎ、閉じる口を返す。 */
-function closer(opts                   , box             , target             , value              , cleanup = () => {})                            {
+function closer(
+  opts                   , box             , target             , value              , cleanup = () => {},
+  runs                                       = () => undefined,
+)                            {
   let closed = false;
   const close = (commit         ) => {
     if (closed) return;
     closed = true;
     const v = value();
+    const r = runs();
     cleanup();
     box.remove();
-    opts.done(commit ? v : undefined);
+    if (commit) opts.done(v, r);
+    else opts.done(undefined);
   };
   target.addEventListener("keydown", (e) => {
     // エディタのキー操作（削除、矢印、Ctrl+Z など）に届かせない。文字の入力は奪わない。
@@ -210,16 +243,38 @@ function locate(root             , index       , o        )                 {
  */
 export const visibleSpaces = (s        )         => s.replace(/^ | $|(?<= ) /g, "\u00a0");
 
-/** 文章 value を、舞台と同じ形の DOM にして root に組む（src/render/html.ts の textHtml と同じ形。末尾の空行には補助の <br>）。 */
-function build(root             , value        , markers                   )       {
+/**
+ * 断片を節点にする。shown は断片をつないだ範囲の見せる文字列（visibleSpaces の後。字数は同じ）で、断片の長さで割って使う。
+ * 書式の無い断片は字の節点、書式の付く断片は舞台と同じ span.run。
+ */
+function pieceNodes(doc          , shown        , pieces                      )         {
+  let at = 0;
+  return pieces.map((p) => {
+    const t = doc.createTextNode(shown.slice(at, at + p.text.length));
+    at += p.text.length;
+    if (p.format === undefined) return t;
+    const span = doc.createElement("span");
+    span.className = "run";
+    span.setAttribute("style", pieceStyle(p.format));
+    span.append(t);
+    return span;
+  });
+}
+
+/**
+ * 文章 value を、舞台と同じ形の DOM にして root に組む（src/render/html.ts の textHtml と同じ形。末尾の空行には補助の <br>）。
+ * runs（色は描く色）があれば、書式の付く字を span.run にする（箇条書きの記号には色だけ）。見える空白にするかどうかは、
+ * 今までどおり行（記号の後ろの本文）全体で決めてから断片へ割る。
+ */
+function build(root             , value        , markers                   , runs                       )       {
   const doc = root.ownerDocument;
   const segs = textSegments(value, markers);
-  const text = (a        , b        ) => doc.createTextNode(visibleSpaces(value.slice(a, b)));
+  const text = (a        , b        ) => pieceNodes(doc, visibleSpaces(value.slice(a, b)), runPieces(value, a, b, runs));
   const nodes         = [];
   if (!segs.some((s) => s.marker !== undefined)) {
     segs.forEach((s, i) => {
       if (i > 0) nodes.push(doc.createElement("br"));
-      if (s.end > s.start) nodes.push(text(s.start, s.end));
+      if (s.end > s.start) nodes.push(...text(s.start, s.end));
     });
     const last = segs[segs.length - 1];
     if (last.start === last.end) {
@@ -234,12 +289,12 @@ function build(root             , value        , markers                   )    
         line.className = "line bullet";
         const marker = Object.assign(doc.createElement("span"), { className: "marker" });
         const item = Object.assign(doc.createElement("span"), { className: "item" });
-        marker.append(doc.createTextNode(value.slice(s.marker.start, s.marker.end)));
-        if (s.end > s.marker.end) item.append(text(s.marker.end, s.end));
+        marker.append(...pieceNodes(doc, value.slice(s.marker.start, s.marker.end), runPieces(value, s.marker.start, s.marker.end, runs, true)));
+        if (s.end > s.marker.end) item.append(...text(s.marker.end, s.end));
         line.append(marker, item);
       } else {
         line.className = "line";
-        line.append(s.end > s.start ? text(s.start, s.end) : doc.createElement("br"));
+        line.append(...(s.end > s.start ? text(s.start, s.end) : [doc.createElement("br")]));
       }
       nodes.push(line);
     }
@@ -301,6 +356,12 @@ function openText(opts                   , box             )             {
     edit.className = opts.source.className;
     edit.style.cssText = opts.source.style.cssText;
     edit.style.fontFamily = getComputedStyle(opts.source).fontFamily;
+    if (opts.source.matches("td, th")) {
+      // 表のセル: 書式は <table> から継いでいるので計算後の値を写し、文章と同じ文字の決まり（.text）を当てる。
+      edit.className = "text";
+      const c = getComputedStyle(opts.source);
+      for (const k of COPIED) edit.style[k] = c[k];
+    }
     const lang = opts.source.closest("[lang]")?.getAttribute("lang");
     if (lang !== null && lang !== undefined) edit.lang = lang;
   } else {
@@ -313,17 +374,29 @@ function openText(opts                   , box             )             {
 
   const caret = opts.caret;
   const first = caret === undefined ? { start: 0, end: opts.value.length } : { start: caret, end: caret };
-  let history              = startEditHistory({ value: opts.value, ...first });
+  const runColor = opts.runColor;
+  const startRuns = runColor === undefined ? undefined : normalizeRuns(opts.runs ?? [], opts.value.length);
+  let history              = startEditHistory({ value: opts.value, ...first, ...(startRuns === undefined ? {} : { runs: startRuns }) });
   let index        = new Map();
   /** 変換を始めたときの選択範囲（変換中だけ）。 */
   let composing                                            ;
   const value = () => history.present.value;
+  /** 今の runs（書式の口を使わない編集では undefined）。 */
+  const runs = () => (runColor === undefined ? undefined : history.present.runs ?? []);
+  /** 描く形の runs（色を描く色にする）。 */
+  const drawn = ()                          =>
+    runs()?.map(({ color, ...rest }) => {
+      const hex = color === undefined ? undefined : runColor (color);
+      return hex === undefined ? rest : { ...rest, color: hex };
+    });
 
   /** 今の値で DOM を組み直し、選択範囲を start〜end にする。 */
   const paint = (start        , end        ) => {
-    build(edit, value(), markers);
+    build(edit, value(), markers, drawn());
     index = indexText(edit);
     edit.dataset.value = value();
+    const r = runs();
+    if (r !== undefined) edit.dataset.runs = JSON.stringify(r);
     select(start, end);
   };
   const select = (start        , end        ) => {
@@ -341,6 +414,7 @@ function openText(opts                   , box             )             {
     const s = selection();
     edit.dataset.selStart = String(Math.min(s.start, s.end));
     edit.dataset.selEnd = String(Math.max(s.start, s.end));
+    opts.onChange?.();
   };
   doc.addEventListener("selectionchange", track);
   /** 今の選択範囲（文字列の位置。start が選択の起点）。編集要素の外なら末尾。 */
@@ -354,8 +428,25 @@ function openText(opts                   , box             )             {
   /** start〜end を insert に置き換えて 1 件積み、組み直す。typed は打鍵（続けて打った文字を 1 件にまとめる）。 */
   const replace = (start        , end        , insert        , typed = false) => {
     const next = replaceRange(value(), start, end, insert);
-    history = pushEdit(history, { value: next.value, start: next.caret, end: next.caret }, typed ? Math.min(start, end) : undefined);
+    const r = runs();
+    const moved = r === undefined ? {} : { runs: normalizeRuns(adjustRuns(r, start, end, insert.length), next.value.length) };
+    history = pushEdit(history, { value: next.value, start: next.caret, end: next.caret, ...moved }, typed ? Math.min(start, end) : undefined);
     paint(next.caret, next.caret);
+  };
+  /** 選択範囲に書式を当てて 1 件積む（選択はそのまま）。選択が空か、書式の口を使わない編集なら何もしない。 */
+  const format = (op          ) => {
+    const r = runs();
+    const s = selection();
+    if (r === undefined || composing !== undefined || s.start === s.end) return;
+    const next = op.type === "flag" ? toggleFlag(r, s.start, s.end, op.flag) : setRunColor(r, s.start, s.end, op.color);
+    if (next === r) return;
+    history = pushEdit(history, { value: value(), start: s.start, end: s.end, runs: next });
+    paint(s.start, s.end);
+  };
+  const formatState = ()              => {
+    const r = runs() ?? [];
+    const s = selection();
+    return { empty: s.start === s.end, bold: allHave(r, s.start, s.end, "bold"), italic: allHave(r, s.start, s.end, "italic"), color: commonColor(r, s.start, s.end) };
   };
   const travel = (to             ) => {
     history = to;
@@ -420,15 +511,20 @@ function openText(opts                   , box             )             {
     if (key === "z" || key === "y") {
       e.preventDefault();
       travel(key === "y" || e.shiftKey ? redoEdit(history) : undoEdit(history));
+    } else if ((key === "b" || key === "i") && !e.shiftKey) {
+      // Ctrl/Cmd+B・I は、書式の口を使える編集では太字・斜体の切り替え。ブラウザの書式の変更はどの編集でも受け付けない。
+      e.preventDefault();
+      format({ type: "flag", flag: key === "b" ? "bold" : "italic" });
     }
   });
-  const close = closer(opts, box, edit, value, () => doc.removeEventListener("selectionchange", track));
+  const close = closer(opts, box, edit, value, () => doc.removeEventListener("selectionchange", track), runs);
 
   opts.host.append(box);
   edit.focus();
   paint(first.start, first.end);
   return {
     close,
+    ...(runColor === undefined ? {} : { format, formatState }),
     selectTo(px        , py        ) {
       const at = caretAt(doc, px, py);
       if (at === undefined || !edit.contains(at[0]) || caret === undefined) return;

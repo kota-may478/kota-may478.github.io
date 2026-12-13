@@ -7,7 +7,8 @@ import { tmpdir } from "../web/shim/node.js";
 import { join } from "../web/shim/path.js";
 import { latexFontEnv } from "./font-files.js";
 
-                                                                            
+/** 画像の絵。jpeg と webp は写真（image 要素）だけで、Ipe の図は svg か png。 */
+                                                                                                          
 
 /** PNG にするときの解像度（dpi）。72 dpi = 1 pt/px の 2 倍。 */
 const PNG_DPI = 144;

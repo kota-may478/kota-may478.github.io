@@ -1,5 +1,6 @@
 // デッキのエディタの中核（純関数）。ブラウザ（client.ts）と Node（テスト）の両方で動く。
-// そのため、値として import するのは src/player/interp.ts だけにする（node: の module と src/model/resolve.ts は値として読まない）。
+// そのため、値として import するのは src/player/interp.ts と、DOM に触れない純関数（./text-runs.ts など）だけにする
+// （node: の module と src/model/resolve.ts は値として読まない）。
 // ブラウザへは型を落として配るので、型は必ず import type の行で読む。
 //
 // 操作はどれも (deck, …) → 新しい deck の純関数で、入力を変えず、対象の要素（またはスライド）の基本の層だけを書く。
@@ -17,6 +18,7 @@ import { anchorPoint } from "../player/interp.js";
                                                                            
                                                                                                                            
 import { BLANK_LAYOUT } from "../render/pageNumber.js";
+import { followText } from "./text-runs.js";
                                                 
 
 /** 判定の結果。できないときは画面に出す理由を持つ。 */
@@ -29,7 +31,7 @@ const no = (reason        )          => ({ ok: false, reason });
 /** インスペクタで編集できる、要素の基本の層の項目。 */
                           
                                      
-                                       
+                                                          
                                                                           
                                                                   
 
@@ -52,6 +54,8 @@ export const FIELD_SPECS                                                        
   tex: { label: "TeX", input: "tex" },
   display: { label: "別行立て（display）", input: "bool" },
   role: { label: "役割（文字の大きさ）", input: "role" },
+  loop: { label: "繰り返し再生（loop）", input: "bool" },
+  muted: { label: "音を消す（muted）", input: "bool" },
   color: { label: "色", input: "token" },
   fill: { label: "塗り", input: "token" },
   stroke: { label: "線", input: "token" },
@@ -74,6 +78,8 @@ export const KIND_FIELDS                                                        
   math: [...PLACED, "tex", "display", "role", "color", ...TIMING],
   ipe: [...PLACED, ...TIMING],
   image: [...PLACED, ...TIMING],
+  video: [...PLACED, "loop", "muted", ...TIMING],
+  table: [...PLACED, "color", "fill", "stroke", ...TIMING],
   shape: [...PLACED, "fill", "stroke", "strokeWidth", "status", ...TIMING],
   path: ["stroke", "strokeWidth", "status", ...TIMING],
   region: ["color", "fillOpacity", "strokeWidth", "status", ...TIMING],
@@ -173,7 +179,7 @@ export function canEdit(el            , step        , action        )          {
                                                    
 
 /** この値ならキーを書かない（既定値と同じ）。 */
-const DROPPED                                                 = { appearAt: 0, display: false };
+const DROPPED                                                 = { appearAt: 0, display: false, loop: false, muted: false };
 
 export function updateSlide(deck         , slideIndex        , f                           )          {
   return { ...deck, slides: deck.slides.map((s, i) => (i === slideIndex ? f(s) : s)) };
@@ -192,14 +198,20 @@ export function withKey                  (obj   , key        , value         )  
 }
 
 /**
- * 要素の基本の層の項目を設定する。value が undefined・空文字・既定値（appearAt 0、display false）ならキーを消す。
+ * 要素の基本の層の項目を設定する。value が undefined・空文字・既定値（appearAt 0、display・loop・muted の false）ならキーを消す。
  * appear / disappear / morph が { preset, durationMs } の形なら変えない。ほかの項目と states / keyframes / motion は変えない。
  */
 export function setElementField(deck         , slideIndex        , id        , field              , value       )          {
   return updateElement(deck, slideIndex, id, (el) => {
     if ((field === "appear" || field === "disappear" || field === "morph") && typeof el[field] === "object") return el;
     const drop = value === undefined || value === "" || (Object.hasOwn(DROPPED, field) && DROPPED[field] === value);
-    return withKey(el, field, drop ? undefined : value);
+    const next = withKey(el, field, drop ? undefined : value);
+    // 文を替えたら、基本の層の runs を新しい文に追随させる（空になれば runs のキーを消す）。
+    if (field === "text" && el.kind === "text" && el.runs !== undefined && next.kind === "text") {
+      const runs = followText(el.runs, el.text, typeof value === "string" ? value : "");
+      return withKey(next, "runs", runs.length === 0 ? undefined : runs);
+    }
+    return next;
   });
 }
 
@@ -409,29 +421,41 @@ export function snapMove(pel          , step        , delta        , targets    
 // ---- 要素追加 ----
 
 /** 追加できる種類（既存の種類だけ）。 */
-export const ADD_KINDS                         = ["text", "math", "shape", "path", "region", "ipe", "image"];
+export const ADD_KINDS                         = ["text", "math", "shape", "path", "region", "ipe", "image", "video", "table"];
 /** 画面（ツールバーの追加のボタンとメニューの「挿入」）に出す追加の種類。shape・path・region は既存の要素の表示と編集だけを残す。 */
-export const TOOLBAR_ADD_KINDS                         = ["text", "math", "ipe", "image"];
+export const TOOLBAR_ADD_KINDS                         = ["text", "math", "ipe", "image", "video", "table"];
 
-/** 図と画像の、選べるファイル（デッキの assets/ にある、その種類の拡張子のファイル）。 */
-export function assetChoices(kind             , assets                   )           {
-  if (kind === "ipe") return assets.filter((a) => a.endsWith(".ipe"));
-  if (kind === "image") return assets.filter((a) => a.endsWith(".svg") || a.endsWith(".png"));
-  return [];
+/** ファイルを選んで足す種類（図、画像、動画）と、その拡張子（小文字だけ。スキーマと同じ）。 */
+const ASSET_KIND_EXTENSIONS                                                            = {
+  ipe: [".ipe"], image: [".svg", ".png", ".jpg", ".webp"], video: [".mp4", ".webm"],
+};
+
+/** 種類がファイルを選んで足す種類（ipe・image・video）か。 */
+export function isAssetKind(kind             )                                    {
+  return Object.hasOwn(ASSET_KIND_EXTENSIONS, kind);
 }
 
-/** 種類を追加できるか。ipe / image は assets/ にその種類のファイルが無ければ不可。 */
+/** 図・画像・動画の、選べるファイル（デッキの assets/ にある、その種類の拡張子のファイル）。 */
+export function assetChoices(kind             , assets                   )           {
+  const exts = ASSET_KIND_EXTENSIONS[kind] ?? [];
+  return assets.filter((a) => exts.some((x) => a.endsWith(x)));
+}
+
+/** 種類を追加できるか。ipe / image / video は assets/ にその種類のファイルが無ければ不可。 */
 export function canAdd(kind             , assets                   )          {
-  if ((kind === "ipe" || kind === "image") && assetChoices(kind, assets).length === 0) {
-    return no(`assets/ に ${kind === "ipe" ? ".ipe" : ".svg / .png"} のファイルがありません`);
+  if (isAssetKind(kind) && assetChoices(kind, assets).length === 0) {
+    return no(`assets/ に ${ASSET_KIND_EXTENSIONS[kind] .join(" / ")} のファイルがありません`);
   }
   return OK;
 }
 
 /** 追加する要素の大きさ（位置を持つ種類）。 */
-const ADD_SIZE                                                                                  = {
-  text: [640, 72], math: [400, 100], shape: [320, 200], ipe: [640, 360], image: [640, 360],
+const ADD_SIZE                                                                                                      = {
+  text: [640, 72], math: [400, 100], shape: [320, 200], ipe: [640, 360], image: [640, 360], video: [640, 360], table: [960, 240],
 };
+
+/** 追加する表の行数と列数（見出しの行を含む）。セルは空文字。 */
+export const ADD_TABLE_SIZE = { rows: 3, columns: 3 }         ;
 
 /**
  * 要素を足す。追加した要素の id を返す。
@@ -439,9 +463,13 @@ const ADD_SIZE                                                                  
  *   objectTag: <kind>-p<スライドの 1 始まりの位置>-<そのスライドの同じ prefix の最大 serial + 1>（figure- は付けない）
  *   位置を持つ種類: スロットなしで anchor center、舞台の中心（theme.stage の半分）
  *   appearAt: 表示中のステップ（0 なら書かない）。色・role・size・z・opacity は書かない（テーマの既定に任せる）。
- *   text: "テキスト"、math: "x"、shape: rect、path: 中心を通る水平の 2 点、region: 中心の 320×200 の四角の 4 点、ipe / image: src
+ *   text: "テキスト"、math: "x"、shape: rect、path: 中心を通る水平の 2 点、region: 中心の 320×200 の四角の 4 点、ipe / image / video: src、
+ *   table: 3 行 × 3 列の空のセルで、1 行目を見出し（header: true）にする
+ *   size を渡せば、ipe / image / video はその大きさ（units）で置く（画面は ipe を図の実寸で置くのに使う）。
  */
-export function addElement(deck         , slideIndex        , kind             , step        , theme       , src         )                                {
+export function addElement(
+  deck         , slideIndex        , kind             , step        , theme       , src         , size                           ,
+)                                {
   const slide = deck.slides[slideIndex];
   const used = new Set([...deck.slides.map((s) => s.id), ...deck.slides.flatMap((s) => s.elements.map((e) => e.id))]);
   let n = 1;
@@ -466,9 +494,15 @@ export function addElement(deck         , slideIndex        , kind             ,
       break;
     case "ipe":
     case "image":
+    case "video":
       if (src === undefined) throw new Error(`${kind} の追加には src が要る`);
-      el = { ...common, kind, src, ...placed(...ADD_SIZE[kind]) };
+      el = { ...common, kind, src, ...(size === undefined ? placed(...ADD_SIZE[kind]) : placed(size.w, size.h)) };
       break;
+    case "table": {
+      const rows = Array.from({ length: ADD_TABLE_SIZE.rows }, () => Array.from({ length: ADD_TABLE_SIZE.columns }, () => ""));
+      el = { ...common, kind, rows, header: true, ...placed(...ADD_SIZE.table) };
+      break;
+    }
     case "path":
       el = { ...common, kind, points: [[cx - 160, cy], [cx + 160, cy]] };
       break;
@@ -554,8 +588,8 @@ export function saveGate(s           )           {
 
 // ---- 発表と出力の可否 ----
 
-/** 発表（present）と、発表用 HTML の出力（export）。 */
-                                              
+/** 発表（present）と、発表用 HTML の出力（export）と、PDF の出力（pdf。ブラウザの印刷）。 */
+                                                      
 
 /**
  * 発表と出力に関わる画面の状態。
@@ -567,12 +601,12 @@ export function saveGate(s           )           {
 /** run: すぐ実行する。wait: 検証の応答を待ち、届いたらもう一度この判定にかける。refuse: 断る。 */
                                                                                                            
 
-const OUTPUT_VERB                                       = { present: "発表する", export: "出力する" };
+const OUTPUT_VERB                                       = { present: "発表する", export: "出力する", pdf: "PDF を出力する" };
 
 /**
  * 図の状態による断りの文言。断らなければ undefined。
  *   pending の図があれば、発表も出力も断る（待たない。図を名指しする）。
- *   failed と untypeset の図は、出力だけを断る（図ごとに理由を付けて名指しする）。発表は今の絵のまま許す。
+ *   failed と untypeset の図は、出力（発表用 HTML と PDF）だけを断る（図ごとに理由を付けて名指しする）。発表は今の絵のまま許す。
  * 画面の判定（outputGate）と、Web 版の出力の二段目の確かめ（src/web/export.ts）が同じ文言を使う。
  */
 export function figureRefusal(kind            , figures                        )                     {

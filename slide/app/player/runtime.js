@@ -5,10 +5,12 @@
 // 状態機械（遷移表 T1〜T7）は純関数 reducePlayer で、DOM と requestAnimationFrame は mountPlayer の中だけにある。
 // エディタの発表表示（src/editor/present.ts）も mountPlayer を呼び、終わるときに stop() で聞き手とアニメーションを片付ける。
 // 再生の中身（補間）は interp.ts の純関数が受け持つ。URL の ?animation=off で、すべて即時の切り替えになる。
+// 動画（<video>）の上のクリックは次へ進めない（操作部品を使えるように）。見えなくなった動画（隠れた要素と、隠れたスライドの中）は止める。
 import { buildTransition, polylineLength, sceneAt, staticScene, staticVisuals } from "./interp.js";
-                                                                                               
+                                                                                                     
 import { expandSeries } from "./series.js";
-import { lineClass, textLines, textShape } from "./text.js";
+import { lineClass, pieceStyle, textPieceLines, textShape } from "./text.js";
+                                           
 
                                                           
 
@@ -82,28 +84,38 @@ export function expandPlayerSeries(data            )             {
 /**
  * text の中身を置く。HTML の生成（src/render/html.ts の textHtml）と同じ DOM の形にする:
  * 箇条書きの行が無ければ改行を <br> にし、あれば行ごとの div（箇条書きの行は記号の span と本文の span）にする。
+ * runs（色は hex）があれば、書式の付く断片だけを span.run で包む（記号には色だけ）。
  */
-function setPlayerText(doc          , node             , text        , bullets                   )       {
-  const lines = textLines(text, bullets);
+function setPlayerText(doc          , node             , text        , bullets                   , runs                  )       {
+  const lines = textPieceLines(text, bullets, runs);
+  const pieceNodes = (pieces                      )         =>
+    pieces.map((p) => {
+      if (p.format === undefined) return doc.createTextNode(p.text);
+      const span = doc.createElement("span");
+      span.className = "run";
+      span.setAttribute("style", pieceStyle(p.format));
+      span.textContent = p.text;
+      return span;
+    });
   const parts         = [];
-  if (textShape(lines) === "plain") {
-    lines.forEach((line, i) => {
+  if (textShape(lines.map((l) => l.line)) === "plain") {
+    lines.forEach((l, i) => {
       if (i > 0) parts.push(doc.createElement("br"));
-      parts.push(doc.createTextNode(line.text));
+      parts.push(...(l.body.length === 0 ? [doc.createTextNode("")] : pieceNodes(l.body)));
     });
   } else {
-    for (const line of lines) {
+    for (const { line, marker: markerPieces, body } of lines) {
       const div = doc.createElement("div");
       div.className = lineClass(line);
       if (line.marker === undefined) {
-        div.append(line.text === "" ? doc.createElement("br") : doc.createTextNode(line.text));
+        div.append(...(line.text === "" ? [doc.createElement("br")] : pieceNodes(body)));
       } else {
         const marker = doc.createElement("span");
         marker.className = "marker";
-        marker.textContent = line.marker;
+        marker.append(...pieceNodes(markerPieces));
         const item = doc.createElement("span");
         item.className = "item";
-        item.textContent = line.text;
+        item.append(...pieceNodes(body));
         div.append(marker, item);
       }
       parts.push(div);
@@ -123,12 +135,26 @@ function applyVisual(doc          , node             , el          , v        ) 
   node.style.opacity = String(v.opacity);
   const svg = node.querySelector               (":scope > svg");
   switch (el.kind) {
+    case "video":
+      if (!v.visible) node.querySelector                  (":scope > video")?.pause();
+      break;
+    case "table": {
+      const table = node.querySelector             (":scope > table") ;
+      table.style.color = v.colors.color ?? "";
+      table.style.setProperty("--table-fill", v.colors.fill ?? "");
+      table.style.setProperty("--table-stroke", v.colors.stroke ?? "");
+      break;
+    }
     case "text": {
       const main = node.querySelector             (":scope > .text") ;
       main.style.color = v.colors.color ?? "";
-      if (main.dataset.text !== v.text) {
-        setPlayerText(doc, main, v.text ?? "", el.bullets ?? []);
+      // 文か書式（runs）が替わったときだけ組み直す。runs の無い文では data-runs を持たない（今までの dataset.text の動きのまま）。
+      const runs = v.runs === undefined || v.runs.length === 0 ? undefined : JSON.stringify(v.runs);
+      if (main.dataset.text !== v.text || main.dataset.runs !== runs) {
+        setPlayerText(doc, main, v.text ?? "", el.bullets ?? [], v.runs);
         main.dataset.text = v.text ?? "";
+        if (runs === undefined) delete main.dataset.runs;
+        else main.dataset.runs = runs;
       }
       break;
     }
@@ -178,6 +204,11 @@ function applyVisual(doc          , node             , el          , v        ) 
       break;
     }
   }
+}
+
+/** section の中の動画を全部止める（スライドが隠れたとき）。 */
+export function pauseVideos(section             )       {
+  for (const video of section.querySelectorAll("video")) video.pause();
 }
 
 /** スライドの section の中の要素の箱（.el[id]）を、要素の id から引けるようにする。 */
@@ -243,6 +274,7 @@ export function mountPlayer(doc          , opts              )                  
     const shown = new Set(scene.map((v) => v.slide));
     sections.forEach((section, i) => {
       section.hidden = !shown.has(i);
+      if (section.hidden) pauseVideos(section);
     });
     scene.forEach((sv, order) => {
       const section = sections[sv.slide];
@@ -289,7 +321,11 @@ export function mountPlayer(doc          , opts              )                  
     else return;
     e.preventDefault();
   };
-  const onClick = () => input("next");
+  // 動画の上のクリック（操作部品を含む）では次へ進まない。
+  const onClick = (e       ) => {
+    if ((e.target                  )?.closest?.("video") != null) return;
+    input("next");
+  };
   const clickTarget = opts.clickTarget ?? doc;
 
   doc.addEventListener("keydown", onKey);

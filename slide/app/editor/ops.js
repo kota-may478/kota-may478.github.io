@@ -12,11 +12,13 @@
 //   位置直し renumberPages、スライドの追加・複製・削除・移動（addSlide / duplicateSlide / deleteSlide / moveSlide）
 //   要素の削除・複製・コピー・貼り付け（deleteElement / duplicateElement / copyElement / pasteElement）
 //   重ね順 reorderElement、1 つの要素の舞台への整列 alignElement（位置整理で 1 つだけを「スライド」に揃えるとき。複数は select.ts）、
-//   図と画像のファイル setElementSrc、図形の形 setShapeKind、題名 setDeckTitle
-import { assetChoices, canEdit, frameRect, moveElement, round2, updateElement, updateSlide, withKey } from "./core.js";
+//   図・画像・動画のファイル setElementSrc、図形の形 setShapeKind、題名 setDeckTitle、
+//   文と書式を 1 回で置く setTextRuns、ipe の図を実寸に戻す setIpeRealSize
+//   表のセルの文 setTableCell、行と列の追加と削除（addTableRow / deleteTableRow / addTableColumn / deleteTableColumn）、見出しの切り替え toggleTableHeader
+import { assetChoices, canEdit, frameRect, isAssetKind, moveElement, round2, setElementField, updateElement, updateSlide, withKey } from "./core.js";
 import { stepRangeProblem } from "../model/steps.js";
                                                             
-                                                                                          
+                                                                                                   
 
 /** 断った操作。reason は画面に出す理由。 */
                                                     
@@ -300,8 +302,34 @@ export function alignElement(deck         , slideIndex        , id        , pel 
 /** 図（ipe）と画像（image）のファイルを変える。assetChoices の値だけを受け、ほかの種類やほかの値、同じ値なら deck そのものを返す。 */
 export function setElementSrc(deck         , slideIndex        , id        , src        , assets                   )          {
   const el = deck.slides[slideIndex].elements.find((e) => e.id === id);
-  if (el === undefined || (el.kind !== "ipe" && el.kind !== "image") || el.src === src || !assetChoices(el.kind, assets).includes(src)) return deck;
+  if (el === undefined || !isAssetKind(el.kind) || !("src" in el) || el.src === src || !assetChoices(el.kind, assets).includes(src)) return deck;
   return updateElement(deck, slideIndex, id, (e) => ({ ...e, src })              );
+}
+
+/**
+ * text 要素の基本の層の文（setElementField と同じ扱い）と書式 runs を 1 回で置く（直接編集の確定。履歴の 1 件）。
+ * runs が空なら runs のキーを消す。text でない要素なら deck そのものを返す。
+ */
+export function setTextRuns(deck         , slideIndex        , id        , text        , runs                    )          {
+  const el = deck.slides[slideIndex].elements.find((e) => e.id === id);
+  if (el?.kind !== "text") return deck;
+  const next = setElementField(deck, slideIndex, id, "text", text);
+  return updateElement(next, slideIndex, id, (e) => withKey(e, "runs", runs.length === 0 ? undefined : [...runs]));
+}
+
+/**
+ * ipe の図を実寸（units の w と h）に戻す。書くのは基本の層の w と h だけで、表示中のステップ step で w か h を編集できない
+ * （state が上書きしている、keyframes が動かしている）なら理由つきで断る。同じ大きさなら deck そのもの。
+ */
+export function setIpeRealSize(deck         , slideIndex        , id        , step        , size                          )         {
+  const el = deck.slides[slideIndex].elements.find((e) => e.id === id);
+  if (el?.kind !== "ipe") return { ok: false, reason: "ipe の図でない" };
+  for (const f of ["w", "h"]         ) {
+    const verdict = canEdit(el, step, f);
+    if (!verdict.ok) return { ok: false, reason: `実寸に戻せない: ${verdict.reason}` };
+  }
+  if (el.w === size.w && el.h === size.h) return { ok: true, deck };
+  return { ok: true, deck: updateElement(deck, slideIndex, id, (e) => ({ ...e, w: size.w, h: size.h })) };
 }
 
 /** 図形（shape）の形を変える。shape でない要素と、同じ形なら deck そのものを返す。 */
@@ -315,4 +343,102 @@ export function setShapeKind(deck         , slideIndex        , id        , shap
 export function setDeckTitle(deck         , title        )          {
   if (title.trim() === "" || title === deck.title) return deck;
   return { ...deck, title };
+}
+
+// ---- 表 ----
+
+                                                       
+
+/** スライドの表の要素。表でなければ undefined。 */
+function tableOf(deck         , slideIndex        , id        )                       {
+  const el = deck.slides[slideIndex]?.elements.find((e) => e.id === id);
+  return el?.kind === "table" ? el : undefined;
+}
+
+/** 表の列数（最も長い行の列数）。 */
+export function tableColumnCount(rows                                )         {
+  return rows.reduce((m, r) => Math.max(m, r.length), 0);
+}
+
+const notTable = (id        )          => ({ ok: false, reason: `${id} は表でない` });
+
+/** 表のセル（row 行 col 列。0 始まり）の文を text にする。表でない、セルが無い、同じ文なら deck そのものを返す。 */
+export function setTableCell(deck         , slideIndex        , id        , row        , col        , text        )          {
+  const el = tableOf(deck, slideIndex, id);
+  if (el === undefined || el.rows[row]?.[col] === undefined || el.rows[row][col] === text) return deck;
+  const rows = el.rows.map((r, i) => (i === row ? r.map((c, j) => (j === col ? text : c)) : r));
+  return updateElement(deck, slideIndex, id, (e) => ({ ...e, rows })              );
+}
+
+/** 行を足す。after の行の直後（undefined なら末尾）に、列数ぶんの空のセルの行を入れる。 */
+export function addTableRow(deck         , slideIndex        , id        , after                    )         {
+  const el = tableOf(deck, slideIndex, id);
+  if (el === undefined) return notTable(id);
+  const at = after === undefined ? el.rows.length : Math.min(Math.max(after + 1, 0), el.rows.length);
+  const blank = Array.from({ length: tableColumnCount(el.rows) }, () => "");
+  const rows = [...el.rows.slice(0, at), blank, ...el.rows.slice(at)];
+  return { ok: true, deck: updateElement(deck, slideIndex, id, (e) => ({ ...e, rows })              ) };
+}
+
+/** 行 row（undefined なら末尾の行）を消す。最後の 1 行は消せない。 */
+export function deleteTableRow(deck         , slideIndex        , id        , row                    )         {
+  const el = tableOf(deck, slideIndex, id);
+  if (el === undefined) return notTable(id);
+  if (el.rows.length <= 1) return { ok: false, reason: "表の最後の 1 行は消せない" };
+  const at = row === undefined ? el.rows.length - 1 : row;
+  if (at < 0 || at >= el.rows.length) return { ok: false, reason: `表に ${at + 1} 行目が無い` };
+  const rows = el.rows.filter((_, i) => i !== at);
+  return { ok: true, deck: updateElement(deck, slideIndex, id, (e) => ({ ...e, rows })              ) };
+}
+
+/**
+ * 列を足す。after の列の直後（undefined なら末尾）に、各行へ空のセルを入れる。colWidths と align は書いてあるときだけ、
+ * 同じ位置に対象の列（undefined なら末尾の列）の値の写しを入れる（列数とそろったままにする）。
+ */
+export function addTableColumn(deck         , slideIndex        , id        , after                    )         {
+  const el = tableOf(deck, slideIndex, id);
+  if (el === undefined) return notTable(id);
+  const columns = tableColumnCount(el.rows);
+  const source = after === undefined ? columns - 1 : Math.min(Math.max(after, 0), columns - 1);
+  const at = source + 1;
+  const insert =    (list              , value   )      => [...list.slice(0, at), value, ...list.slice(at)];
+  const rows = el.rows.map((r) => insert(r, ""));
+  return {
+    ok: true,
+    deck: updateElement(deck, slideIndex, id, (e) => {
+      let next = { ...e, rows }            ;
+      if (el.colWidths !== undefined) next = { ...next, colWidths: insert(el.colWidths, el.colWidths[source] ?? el.colWidths.at(-1) ?? 1) };
+      if (el.align !== undefined) next = { ...next, align: insert(el.align, el.align[source] ?? el.align.at(-1) ?? "left") };
+      return next;
+    }),
+  };
+}
+
+/** 列 col（undefined なら末尾の列）を消す。colWidths と align は書いてあるときだけ同じ位置を消す。最後の 1 列は消せない。 */
+export function deleteTableColumn(deck         , slideIndex        , id        , col                    )         {
+  const el = tableOf(deck, slideIndex, id);
+  if (el === undefined) return notTable(id);
+  const columns = tableColumnCount(el.rows);
+  if (columns <= 1) return { ok: false, reason: "表の最後の 1 列は消せない" };
+  const at = col === undefined ? columns - 1 : col;
+  if (at < 0 || at >= columns) return { ok: false, reason: `表に ${at + 1} 列目が無い` };
+  const drop =    (list              )      => list.filter((_, i) => i !== at);
+  // 列が 1 つしか無い行（列数のそろわない表）は、その行の最後のセルを残す。
+  const rows = el.rows.map((r) => (r.length > 1 ? drop(r) : r));
+  return {
+    ok: true,
+    deck: updateElement(deck, slideIndex, id, (e) => {
+      let next = { ...e, rows }            ;
+      if (el.colWidths !== undefined) next = { ...next, colWidths: drop(el.colWidths) };
+      if (el.align !== undefined) next = { ...next, align: drop(el.align) };
+      return next;
+    }),
+  };
+}
+
+/** 見出しを切り替える。入れると header: true を書き、外すとキーを消す（既定は見出しなし）。表でなければ deck そのものを返す。 */
+export function toggleTableHeader(deck         , slideIndex        , id        )          {
+  const el = tableOf(deck, slideIndex, id);
+  if (el === undefined) return deck;
+  return updateElement(deck, slideIndex, id, (e) => withKey(e, "header", el.header === true ? undefined : true));
 }

@@ -3,7 +3,7 @@
 import { readFileSync } from "../web/shim/fs.js";
 import { Ajv2020,                                         } from "../../vendor/ajv2020.js";
 import { InputError } from "../model/load.js";
-                                                                           
+                                                                                    
                                              
 
 const ajv = new Ajv2020({ allErrors: true, strict: true, strictTypes: false, strictRequired: false });
@@ -110,6 +110,13 @@ export function checkReferences(deck         , theme       )              {
             v("unknown-token", slide.id, el.id, `${where}${f} の「${token}」は theme の色トークンに無い`);
           }
         }
+        // 文字の一部の色（runs）も、要素の色と同じに見る。
+        const runs = (fields                        ).runs ?? [];
+        runs.forEach((r, i) => {
+          if (r.color !== undefined && !Object.hasOwn(theme.colors, r.color)) {
+            v("unknown-token", slide.id, el.id, `${where}runs[${i}] の color の「${r.color}」は theme の色トークンに無い`);
+          }
+        });
       }
       if (el.slot !== undefined && !Object.hasOwn(slots, el.slot)) {
         v("unknown-slot", slide.id, el.id, `スロット「${el.slot}」はレイアウト ${slide.layout} に無い（ある: ${Object.keys(slots).join(", ") || "なし"}）`);

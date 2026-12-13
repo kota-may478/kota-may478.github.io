@@ -6,6 +6,7 @@
 //   点が 0 個か 1 個の点列は外接矩形を 0 の大きさにする。
 // 系列に結びついた path（series）は、src/player/series.ts の expandSeries で展開した全点を点列にする。
 // 系列が引けない・展開に問題があるときは点列を空、データ由来の status を無しに落とす（L2 の data-* の規則が報告する）。
+// 表（table）の列の比と揃えは、書かれた長さが列数と合わなければ等分・左揃えに落とす（L2 の table-shape が報告する）。
 import { resolve as resolvePath } from "../web/shim/path.js";
 import { pointAtFraction, polylineLength } from "../player/interp.js";
 import { expandSeries, shownCount } from "../player/series.js";
@@ -13,7 +14,7 @@ import { effectiveStepCount } from "./steps.js";
              
                                                                                                                           
                                                                                                                     
-                                                                                                  
+                                                                                                                                  
                     
 import { hasPageNumber } from "../render/pageNumber.js";
 
@@ -33,6 +34,16 @@ export const STATUS_FIELD                                                       
 };
 
 const COLOR_FIELDS = ["color", "fill", "stroke"]         ;
+
+/** テーマの最上位の table を省いたときの表の見た目（units）。 */
+export const TABLE_DEFAULTS            = { headerWeight: 500, cellPadding: { x: 14, y: 8 }, ruleWidth: 2 };
+/** 表の見出しの地（fill）と罫線（stroke）の既定のトークン。どちらも無彩色。文字（color）の既定は textStyles.table.color。 */
+export const TABLE_COLORS = { fill: "my_gl", stroke: "my_gd" }         ;
+
+/** 表の列数（最も長い行の列数。行の列数がそろわないのは L2 の table-shape）。 */
+export function tableColumns(rows                                )         {
+  return rows.reduce((m, r) => Math.max(m, r.length), 0);
+}
 
 /** ステップの変化で即座に切り替わる種類。appear / disappear / morph のプリセットは解決したうえで durationMs を 0 にする（deck の指定より優先）。 */
 export const INSTANT_KINDS                                  = new Set(["text", "math"]);
@@ -104,6 +115,8 @@ function anchorOffset(raw            , baseline        )               {
                                                
                   
                            
+                                                                 
+                              
                                                                                      
                            
   
@@ -175,7 +188,10 @@ function overlay(acc     , layer       , ctx              )                   {
     }
   }
   if (layer.opacity !== undefined) acc.opacity = layer.opacity;
-  if (layer.text !== undefined) acc.text = layer.text;
+  if (layer.text !== undefined) {
+    acc.text = layer.text;
+    acc.runs = layer.runs;
+  }
   if (layer.xMax !== undefined) acc.xMax = Math.max(acc.xMax ?? layer.xMax, layer.xMax);
   // status の優先順位 (a): status を持つ層は、それまでの「status が決める欄」の直接の色を消す。
   // 直接の色を持つ層は、それまでの status を消す。同じ層に両方あるのは L2 の status-conflict（ここでは直接の色が残る）。
@@ -224,6 +240,11 @@ function frameColors(raw            , acc     , theme       , defaultColor      
     case "region":
       out.color = color ?? status ?? defaultColor;
       break;
+    case "table":
+      out.color = color ?? theme.textStyles.table.color;
+      out.fill = fill ?? TABLE_COLORS.fill;
+      out.stroke = stroke ?? TABLE_COLORS.stroke;
+      break;
   }
   return out;
 }
@@ -254,6 +275,7 @@ function resolveElement(
     w, h,
     opacity: 1,
     text: raw.kind === "text" ? raw.text : undefined,
+    runs: undefined,
     paint: {},
     xMax: undefined,
   };
@@ -295,6 +317,7 @@ function resolveElement(
     }
     const frame        = { rect: rectOf(), opacity: acc.opacity, colors: frameColors(raw, acc, theme, defaultColor) };
     if (acc.text !== undefined) frame.text = acc.text;
+    if (acc.runs !== undefined && acc.runs.length > 0) frame.runs = acc.runs;
     if (play !== undefined) frame.play = play;
     if (raw.kind === "path") {
       const n = series === undefined ? points.length : shownCount(series.expansion.xs, acc.xMax);
@@ -331,6 +354,18 @@ function resolveElement(
     case "ipe":
     case "image":
       return { ...common, kind: raw.kind, src: raw.src, srcPath: resolvePath(dir, raw.src) };
+    case "video":
+      return { ...common, kind: "video", src: raw.src, srcPath: resolvePath(dir, raw.src), loop: raw.loop ?? false, muted: raw.muted ?? false };
+    case "table": {
+      const columns = tableColumns(raw.rows);
+      const ts = theme.textStyles.table;
+      const colWidths = raw.colWidths?.length === columns ? raw.colWidths : Array.from({ length: columns }, () => 1);
+      const align               = raw.align?.length === columns ? raw.align : Array.from({ length: columns }, () => "left"         );
+      return {
+        ...common, kind: "table", rows: raw.rows, header: raw.header ?? false, columns, colWidths, align,
+        sizePt: ts.sizePt, lineHeight: ts.lineHeight, weight: ts.weight, look: theme.table ?? TABLE_DEFAULTS,
+      };
+    }
     case "shape":
       return { ...common, kind: "shape", shape: raw.shape, strokeWidth: raw.strokeWidth ?? 2 };
     case "path":

@@ -6,6 +6,11 @@
                                                                   
 import { pageNumberLabel } from "./pageNumber.js";
 
+/** 印刷用の枠に出す動画の文言（動画であることとファイル名）。描画（src/render/html.ts）と字の収集が同じ関数を使う。 */
+export function videoLabel(src        )         {
+  return `動画: ${src.slice(src.lastIndexOf("/") + 1)}`;
+}
+
 /** 実体の項目。file は vendor/fonts/ からの相対パス（static/…）、sha256 は 16 進の小文字。 */
                                                                                                                                        
 /** 分割片の項目。file は web/…、source は切り出し元の実体の file、unicodeRange は CSS の unicode-range の値。 */
@@ -37,7 +42,10 @@ function covers(ranges                             , cp        )          {
 /** 太さ → その太さで描く字（コードポイント）。 */
                                                       
 
-/** デッキが描く字を、役割の太さごとに集める。全 text 要素の全ステップの文章と、ページ番号を出すスライドのページ番号の文字。 */
+/**
+ * デッキが描く字を、役割の太さごとに集める。全 text 要素の全ステップの文章（太字の run の字は 500 でも）、表のセル（textStyles.table の太さ。見出しの行は
+ * テーマの table の headerWeight）、動画の印刷用の枠の文言（figure の太さ）と、ページ番号を出すスライドのページ番号の文字。
+ */
 export function deckGlyphs(deck              )             {
   const out             = new Map();
   const add = (weight            , text        ) => {
@@ -47,8 +55,15 @@ export function deckGlyphs(deck              )             {
   };
   deck.slides.forEach((slide, i) => {
     for (const el of slide.elements) {
-      if (el.kind !== "text") continue;
-      for (const f of el.frames) add(el.weight, f.text ?? "");
+      if (el.kind === "text") {
+        for (const f of el.frames) {
+          add(el.weight, f.text ?? "");
+          // 太字の run の字は、役割の太さに加えて 500 の片でも描く。
+          for (const r of f.runs ?? []) if (r.bold === true) add(500, (f.text ?? "").slice(r.start, r.end));
+        }
+      }
+      if (el.kind === "table") el.rows.forEach((row, r) => add(el.header && r === 0 ? el.look.headerWeight : el.weight, row.join("")));
+      if (el.kind === "video") add(deck.theme.textStyles.figure.weight, videoLabel(el.src));
     }
     if (slide.pageNumber) add(deck.theme.textStyles.pageNumber.weight, pageNumberLabel(deck.slides, i));
   });
