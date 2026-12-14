@@ -12,7 +12,7 @@ import { isPointKind, seriesStatus, STATUS_FIELD, tableColumns } from "../model/
 import { isVisible, stepRangeProblem } from "../model/steps.js";
              
                                                                                                                    
-                                                                      
+                                                                                     
                            
 import { ipeExtent } from "./ipe-extent.js";
                                              
@@ -28,6 +28,23 @@ function perElement(deck              , f                                       
       return message === undefined ? [] : [{ slide: slide.id, element: el.id, message }];
     }),
   );
+}
+
+/** 表の 1 つの段の文字の読みやすさ（規則 contrast）。下限未満の組の文言（無ければ undefined）。未知のトークンの組は飛ばす。 */
+function tableContrast(el               , frame       , theme       )                     {
+  const { colors, background, validation } = theme;
+  const text = frame.colors.color;
+  const pairs                                                                = [];
+  // 本文の行が 1 行以上あるときだけ本文を見る（見出しの 1 行だけの表は見出しだけ）。
+  if (el.rows.length > (el.header ? 1 : 0)) pairs.push({ what: "表の本文の文字色", against: `背景 ${background}`, token: background });
+  if (el.header && el.rows.length > 0) pairs.push({ what: "表の見出しの文字色", against: `見出しの地 ${frame.colors.fill}`, token: frame.colors.fill });
+  const problems           = [];
+  for (const { what, against, token } of pairs) {
+    if (text === undefined || token === undefined || !Object.hasOwn(colors, text) || !Object.hasOwn(colors, token)) continue;
+    const ratio = contrastRatio(colors[text].hex, colors[token].hex);
+    if (ratio < validation.minTextContrast) problems.push(`${what} ${text} と${against} のコントラスト比 ${ratio.toFixed(2)} が下限 ${validation.minTextContrast} 未満`);
+  }
+  return problems.length === 0 ? undefined : problems.join("、");
 }
 
 /** 要素が見えているステップごとに検査し、最初に見つかった問題を「ステップ s で …」として返す。 */
@@ -251,10 +268,15 @@ export const L2_RULES                    = [
     },
   },
   {
+    // 文字の読みやすさ。文字要素と表の文字に、テーマの同じ下限（validation.minTextContrast）を課す。
+    // 表は描画の実物（src/render/html.ts の .table-box）に合わせて比べる: 地の色を持つのは見出しのセル（th）だけで、本文のセルは
+    // 舞台の背景の上に出る。そこで本文の文字は背景と、見出しの文字は見出しの地（fill）と比べる。見出しが無ければ fill は見ない。
+    // 罫線（stroke）は文字でないので見ない。1 つの段で本文と見出しの両方が下限未満なら「、」でつないで 1 件にする。
     name: "contrast",
     check: (deck) =>
       perVisibleFrame(deck, (el, frame) => {
         const { colors, background, validation } = deck.theme;
+        if (el.kind === "table") return tableContrast(el, frame, deck.theme);
         if (el.kind !== "text") return undefined;
         // 要素の色と、文字の一部の色（runs）に同じ下限を課す。未知のトークンは飛ばす（L1 の unknown-token が見る）。
         const tokens = [
