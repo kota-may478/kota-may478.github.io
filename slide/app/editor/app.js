@@ -1780,10 +1780,13 @@ function setAssets(assets                   )       {
   }
 }
 
+/** 素材のアップロードの画面が出ているか（目印は upload-dialog.ts の [data-upload-dialog]。画面はどの閉じ方でも自分で DOM から外れる）。 */
+const uploadDialogOpen = () => document.querySelector("[data-upload-dialog]") !== null;
+
 /** 素材のアップロードの画面を開く（接続口に uploadAsset があるときだけ）。 */
 function openUpload()       {
   const upload = backend.uploadAsset;
-  if (upload === undefined || document.querySelector("[data-upload-dialog]") !== null) return;
+  if (upload === undefined || uploadDialogOpen()) return;
   openUploadDialog({
     host: document.body,
     assets: () => S.assets,
@@ -2126,6 +2129,9 @@ const ARROWS                                   = { ArrowLeft: [-1, 0], ArrowRigh
 document.addEventListener("keydown", (e) => {
   // 未保存の確認の層が出ている間は、エディタのキー操作を一切扱わない（Esc の取り消しと Tab は層が扱う。leave-dialog.ts）。
   if (S.leave !== undefined) return;
+  // 素材のアップロードの画面が出ている間も同じ。焦点が画面の外にあっても、裏の選択・履歴・deck・保存を変えない
+  // （画面の中のキーは画面が受けて止める。Esc で閉じる。upload-dialog.ts）。
+  if (uploadDialogOpen()) return;
   if (S.presentation !== undefined || S.textEdit !== undefined || body.dataset.loaded !== "1") return;
   const mod = e.ctrlKey || e.metaKey;
   const key = e.key.toLowerCase();

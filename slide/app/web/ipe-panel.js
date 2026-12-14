@@ -21,6 +21,7 @@
 //   data-figure-pictures="ready=<n> pending=<n> failed=<n>"   図の絵の状態の数
 // パネルの部品の目印: [data-ipe-dock]（作業パネルの部分）、[data-ipe-overlay]（重ねる枠）、[data-ipe-figure]（選択）、[data-ipe-open]、[data-ipe-expand]、[data-ipe-close]、[data-ipe-frame]（iframe）、
 //   [data-ipe-save-message]、[data-latex-summary]、[data-latex-log]、[data-figure-status] の li[data-figure-path][data-state]（理由は文言）
+import { NARROW_QUERY } from "../editor/narrow.js";
                                                          
 import { FigureStoreError,                  } from "./figure-store.js";
 import { figureFetch } from "./figure-fetch.js";
@@ -60,6 +61,12 @@ import { figureFetch } from "./figure-fetch.js";
                   
   
 
+/**
+ * パネルの CSS。重ねる枠は、従来の幅では右下（右 64px・下 8px）、広げると画面の内側 8px。
+ * 狭い画面（NARROW_QUERY。殻と同じ文字列）では、左右 8px の内側に置き、下を 56px 空ける。56px は、最下行のレールの高さ 48px
+ * （src/editor/page.ts の NARROW_CSS の .ed-rail{height:48px}）と余白 8px の和で、枠がレールを覆わない。媒体クエリなので、
+ * 枠を開いたまま幅が境界をまたいでも、置き場所はその場で切り替わる。
+ */
 const CSS = `
 .ab-ipe-side select{width:100%;box-sizing:border-box}
 .ab-ipe-side button{margin:4px 0}
@@ -78,6 +85,10 @@ const CSS = `
 .ab-ipe-overlay.ab-expanded{inset:8px;width:auto;height:auto}
 .ab-ipe-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 12px;background:var(--ab-toolbar);color:var(--ab-text)}
 .ab-ipe-overlay iframe{flex:1;min-height:0;width:100%;border:0;display:block}
+@media ${NARROW_QUERY}{
+.ab-ipe-overlay{left:8px;right:8px;bottom:56px;width:auto;height:min(700px,80vh,calc(100dvh - 64px))}
+.ab-ipe-overlay.ab-expanded{inset:8px 8px 56px 8px;width:auto;height:auto}
+}
 `;
 
 const STATE_LABELS                                                 = { pending: "準備中", ready: "表示中", failed: "表示できない" };

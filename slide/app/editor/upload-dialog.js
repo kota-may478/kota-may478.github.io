@@ -5,6 +5,8 @@
 // 時間切れは読めない扱い）を、上げる前に確かめる。
 // 目安を超えた動画には別の確認を挟まない。注意の色で「目安を超えている」と出し、「アップロード」を押すことを確認とする。
 // 上げた後は要素を自動で足さない（app.ts が、上げたファイルをその種類の選択肢で選んだ状態にする）。
+// 画面が出ている間は、焦点が画面の外にあっても、app.ts の文書全体の keydown がエディタのキー操作を一切扱わない（未保存の確認の層と
+// 同じ扱い）。画面の中のキーはここで止め（stopPropagation）、Esc で閉じる（上げている間は閉じない）。
 // 目印: [data-upload-dialog]（画面。data-upload-state に idle / checking / ready / refused / uploading / done / failed）、
 // [data-upload-file]（ファイルの欄）、[data-upload-info]（名前と大きさ）、[data-upload-guide]（目安。超えたら data-over="1"）、
 // [data-upload-reason]（断る理由と失敗の文言）、[data-upload-go]（アップロード）、[data-upload-close]（閉じる）

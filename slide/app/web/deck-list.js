@@ -3,15 +3,21 @@
 // フォルダで、名前がデッキの ID の形（deck-id.ts の DECK_ID）に合うものだけを、名前の順（符号単位の昇順）に出す。
 // 出すのは ID だけ（タイトルと更新日時はデッキごとの追加の読みが要るので出さない）。デッキ名は解錠の前には読まず、バンドルにも置かない。
 // 選ぶと、URL を ?deck=<ID> にして（history.replaceState。ほかの引数と秘密は足さない）、一覧の層を外し、選んだ ID を返す。
+// デッキが無い・読めないときは、理由と「もう一度読む」のボタンを出して待つ。押すと、ページを読み直さず、解錠したまま decks/ を読み直す
+// （何回でも。読み直している間はボタンを押せない）。
 // 目印:
-//   body[data-deck-list="ready" | "empty" | "failed"]   一覧を出した / デッキが無い / 読めない（理由は [data-deck-list-message]）
-//   [data-deck-list]（一覧の層）、[data-deck-id="<ID>"]（デッキのボタン）、[data-deck-list-message]
+//   body[data-deck-list="ready" | "empty" | "failed" | "reading"]   一覧を出した / デッキが無い / 読めない（理由は [data-deck-list-message]）
+//                                                                    / 再試行で読み直している（最初の読みの間は付けない）
+//   [data-deck-list]（一覧の層）、[data-deck-id="<ID>"]（デッキのボタン）、[data-deck-list-message]、
+//   [data-deck-list-retry]（「もう一度読む」。デッキが無い・読めないときだけ出す。読み直している間は disabled）
 import { readFailureMessage } from "./backend.js";
 import { DECK_ID } from "./deck-id.js";
                                           
 
 /** 一覧を読む先のフォルダ。 */
 const DECKS = "decks";
+/** 読んでいる間の文言。 */
+const READING = "デッキの一覧を読んでいる…";
 /** デッキが 1 つも無いときの文言。 */
 export const NO_DECKS = "decks/ にデッキが無い（decks/<ID>/deck.json を置く）";
 
@@ -30,40 +36,68 @@ export async function readDeckIds(client                         )              
   }
 }
 
-/** 一覧の層を出し、選ばれた ID を返す。デッキが無い・読めないときは理由を出したまま undefined を返す（層は残す）。 */
-export async function chooseDeck(client                         )                              {
+/**
+ * 一覧の層を出し、選ばれた ID を返す（選ばれるまで終わらない）。デッキが無い・読めないときは、理由と「もう一度読む」を出して待つ
+ * （層は残す）。押すと、ページを読み直さず、同じクライアント（解錠したまま）で decks/ を読み直す。読み直している間はボタンを押せない。
+ */
+export function chooseDeck(client                         )                  {
   const body = document.body;
   const layer = Object.assign(document.createElement("section"), { className: "ed-decks" });
   layer.dataset.deckList = "";
   const card = Object.assign(document.createElement("div"), { className: "ed-decks-card" });
-  const message = Object.assign(document.createElement("p"), { textContent: "デッキの一覧を読んでいる…" });
+  const message = Object.assign(document.createElement("p"), { textContent: READING });
   message.dataset.deckListMessage = "";
   const list = document.createElement("ul");
+  const retry = Object.assign(document.createElement("button"), { type: "button", className: "ed-decks-retry", textContent: "もう一度読む" });
+  retry.dataset.deckListRetry = "";
   card.append(Object.assign(document.createElement("h1"), { textContent: "デッキを選ぶ" }), message, list);
   layer.append(card);
   body.append(layer);
 
-  const got = await readDeckIds(client);
-  if (!got.ok || got.ids.length === 0) {
-    message.textContent = got.ok ? NO_DECKS : got.message;
-    body.dataset.deckList = got.ok ? "empty" : "failed";
-    return undefined;
-  }
-  message.textContent = "開くデッキを選ぶ（ID の順）";
-  return new Promise((done) => {
-    list.replaceChildren(...got.ids.map((id) => {
-      const button = Object.assign(document.createElement("button"), { type: "button", textContent: id });
-      button.dataset.deckId = id;
-      button.addEventListener("click", () => {
-        history.replaceState(null, "", `?deck=${encodeURIComponent(id)}`);
-        layer.remove();
-        delete body.dataset.deckList;
-        done(id);
-      });
-      const item = document.createElement("li");
-      item.append(button);
-      return item;
-    }));
-    body.dataset.deckList = "ready";
+  return new Promise((done, fail) => {
+    /** 読んだ結果を出す。デッキがあれば一覧、無い・読めなければ理由と再試行のボタン。 */
+    const show = (got         ) => {
+      if (!got.ok || got.ids.length === 0) {
+        message.textContent = got.ok ? NO_DECKS : got.message;
+        body.dataset.deckList = got.ok ? "empty" : "failed";
+        retry.disabled = false;
+        message.after(retry);
+        return;
+      }
+      retry.remove();
+      message.textContent = "開くデッキを選ぶ（ID の順）";
+      list.replaceChildren(...got.ids.map((id) => {
+        const button = Object.assign(document.createElement("button"), { type: "button", textContent: id });
+        button.dataset.deckId = id;
+        button.addEventListener("click", () => {
+          history.replaceState(null, "", `?deck=${encodeURIComponent(id)}`);
+          layer.remove();
+          delete body.dataset.deckList;
+          done(id);
+        });
+        const item = document.createElement("li");
+        item.append(button);
+        return item;
+      }));
+      body.dataset.deckList = "ready";
+    };
+    retry.addEventListener("click", async () => {
+      if (retry.disabled) return;
+      const before = { text: message.textContent, state: body.dataset.deckList };
+      retry.disabled = true;
+      message.textContent = READING;
+      body.dataset.deckList = "reading";
+      try {
+        show(await readDeckIds(client));
+      } catch (e) {
+        // 読みの失敗でない例外（readDeckIds が投げ直したもの）: 読む前の理由とボタンへ戻し（reading のまま止めない）、上へ投げる。
+        message.textContent = before.text;
+        if (before.state !== undefined) body.dataset.deckList = before.state;
+        retry.disabled = false;
+        throw e;
+      }
+    });
+    // 最初の読みの間は body[data-deck-list] を付けない（読みの失敗でない例外は今までどおり上へ投げる）。
+    readDeckIds(client).then(show, fail);
   });
 }
