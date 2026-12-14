@@ -91,7 +91,9 @@
 //   body[data-current-step] と body[data-step-count]
 //                                            表示中のステップと、表示中のスライドのステップの数（ステップが 1 つのスライドでも 0 と 1）
 //   body[data-arrange-to="selection" | "slide"]
-//                                            位置整理の、今効いている揃える相手
+//                                            配置のメニューの「揃える」の、今効いている揃える相手
+//   body[data-leave-confirm="open" | "closed"]
+//                                            デッキ一覧へ戻るときの未保存の確認の層（[data-leave-dialog]）が出ているか（Web 版。出したことが無ければ無い）
 //   body[data-op-refused]                    操作が断られた回数（理由は [data-message]）
 //   body[data-deck-export-count]             409 の後に deck.json を書き出した回数
 //   [data-action="save" | "undo" | "redo"]   保存・元に戻す・やり直すのボタン（保存を断るときは disabled）
@@ -126,7 +128,13 @@
 //   .ed-sel[data-sel-id="<id>"]、[data-selection-bounds]
 //                                            選んでいる要素ごとの選択の枠と、2 つ以上のときの全体の外接矩形（直接テキスト編集中は出さない）
 //   [data-marquee]、[data-marquee-hit="<id>"]  枠ドラッグの途中の枠と、今ぶつかっている要素の印
-//   [data-arrange-to="selection" | "slide"]  メニュー「配置」の位置整理の揃える相手（効いている側に aria-checked="true"）
+//   [data-submenu="order" | "align" | "distribute"]、[data-submenu-list="<名前>"]
+//                                            メニュー「配置」の親の項目（重ね順・揃える・等間隔。aria-expanded）と、その子の入れ物（menus.ts）
+//   [data-arrange-to="selection" | "slide"]  メニュー「配置」の「揃える」の揃える相手（効いている側に aria-checked="true"）
+//   [data-back-to-decks]                     デッキ一覧へ戻るボタンを兼ねるいるかの印（Web 版だけ。role="button"。手元版は role="img" のまま無い）
+//   [data-leave-dialog]、[data-leave="save" | "discard" | "cancel"]、[data-leave-reason]
+//                                            未保存の確認の層、その 3 つのボタン（保存して戻る・保存せずに戻る・やめる）、保存できない理由（leave-dialog.ts）
+//   [data-instant-note]                      文字と数式の書式パネルで、出現・消失・モーフの欄の代わりに出す 1 行
 //   [data-text-align="left|center|right|justify"]、[data-text-valign="top|center|bottom"]
 //                                            書式パネルの文字の揃えのボタン（効いている値に aria-pressed="true"）
 //   [data-rail-tab="<タブ>"]、[data-work-panel]、[data-panel-body="<タブ>"]   レールのタブ、作業パネル、その中身
@@ -150,6 +158,7 @@
 //   Ctrl+C / Ctrl+V でページ内のコピーと貼り付け、Delete / Backspace で要素の削除、矢印で 1、Shift+矢印で 10 の微移動、
 //   Ctrl+A で表示中のステップで見えている要素を全部選ぶ、
 //   Esc で開いているメニューを閉じ、無ければ（狭い画面でサムネイルを開いていれば）サムネイルを閉じ、無ければ選択を外す、
+//   メニューが開いている間は Esc（閉じる）のほかのエディタのキー操作を扱わず、未保存の確認の層が出ている間は一切扱わない（Esc は層がやめるにする）、
 //   PageUp / PageDown で前後のスライドのステップ 0 へ。
 //   複製・コピーと貼り付け・削除・微移動は、選んでいる要素の全部に効く。
 //   選択が無いときの下キーは次のステップ（最後のステップなら次のスライドのステップ 0）、上キーは前のステップ（ステップ 0 なら前のスライドの
@@ -161,8 +170,8 @@ import { startPresentation } from "./present.js";
                                                                                                                              
                                                                                                            
 import {
-  FIELD_SPECS, HANDLES, KIND_FIELDS, TOOLBAR_ADD_KINDS, addElement, assetChoices, autosaveGate, canAdd, canEdit, canEditSlide, frameRect, handlePoint,
-  hitTest, isAssetKind, moveElement, outputGate, presetName, record, redo, resizeElement, resizeRect, saveGate, setDeckField, setElementField, setSlideField,
+  FIELD_SPECS, HANDLES, TOOLBAR_ADD_KINDS, addElement, assetChoices, autosaveGate, canAdd, canEdit, canEditSlide, frameRect, handlePoint,
+  hitTest, inspectorFields, isAssetKind, moveElement, outputGate, presetName, record, redo, resizeElement, resizeRect, saveGate, setDeckField, setElementField, setSlideField,
   snapMove, snapPoint, snapTargets, startHistory, undo,
 } from "./core.js";
                                                                                                                               
@@ -184,7 +193,7 @@ import {
 } from "./view.js";
                                                     
 import { formatDeck } from "./format.js";
-import { closeMenus, closeOnOutside, createMenu } from "./menus.js";
+import { closeMenus, closeOnOutside, createMenu, menuOpen } from "./menus.js";
 import { NARROW_QUERY, shellStep } from "./narrow.js";
                                                      
                                            
@@ -196,6 +205,11 @@ import { sameRuns } from "./text-runs.js";
 import { openUploadDialog } from "./upload-dialog.js";
 import { ICONS } from "./icons.js";
 import { hasPageNumber } from "../render/pageNumber.js";
+import { INSTANT_KINDS } from "../model/instant-kinds.js";
+import { presetLabel } from "./preset-labels.js";
+import { leaveGate } from "./leave.js";
+import { openLeaveDialog } from "./leave-dialog.js";
+                                                                  
                                                                              
 
 const CONFLICT_MESSAGE = "deck.json が外で書き換わった。読み込み直すと、ここでの編集は失われる";
@@ -207,6 +221,8 @@ const NUDGE = { small: 1, large: 10 };
 const DRAG_MIN = 4;
 /** 操作部品を使える動画の、移動に使う縁の帯の幅（画面の px）。帯より内側の押下は動画に渡す。 */
 const VIDEO_BAND = 12;
+/** 文字と数式の、出現・消失・モーフの欄の代わりに出す 1 行。 */
+const INSTANT_NOTE = "出現・消失・モーフ: 即時（文字と数式は固定）";
 const PANEL_TITLES                                     = { format: "書式", elements: "要素の一覧", figures: "Ipe の図", violations: "違反（L1・L2）" };
 const ADD_LABELS                                        = {
   text: "テキスト", math: "数式", shape: "図形", path: "線", region: "領域", ipe: "Ipe の図", image: "画像", video: "動画", table: "表",
@@ -294,7 +310,8 @@ let backend               ;
 let editorOptions                = {};
 let thumbs                    ;
 
-const S = {
+/** 読み込み前の状態（startEditor の前と、closeDeck で戻す先）。 */
+const freshState = () => ({
   history: startHistory         ({ title: "", theme: "", slides: [] })                    ,
   version: "",
   theme: undefined                    ,
@@ -364,7 +381,17 @@ const S = {
   unresolved: false,
   syncChecks: 0,
   syncMerges: 0,
-};
+  /** 未保存の確認の層（leave-dialog.ts）。出ている間だけ持ち、その間は文書全体のキー操作を扱わない。 */
+  leave: undefined                           ,
+  /** 「保存して戻る」で保存を求めた（保存が 200 で通り、未保存が無くなったら離れる）。 */
+  leaveAfterSave: false,
+});
+const S = freshState();
+/**
+ * デッキの回の番号（closeDeck で増える）。閉じた回の EditorHandle の口と、遅れて届いた検証・保存・出力の応答は、
+ * 番号が今と違えば何もしない（次のデッキの状態に書き込まない）。
+ */
+let round = 0;
 
 const deck = ()          => S.history.present;
 const rawSlide = () => deck().slides[S.slide];
@@ -385,6 +412,7 @@ const outputState = () => ({ validating: S.requested !== S.done, stale: S.stale,
 // ---- 検証と描画 ----
 
 async function requestRender()                {
+  const mine = round;
   const seq = ++S.requested;
   body.dataset.renderRequested = String(seq);
   refreshSave();
@@ -394,7 +422,7 @@ async function requestRender()                {
   } catch (e) {
     result = { violations: [], error: `検証を受け取れない: ${(e         ).message}` };
   }
-  if (seq !== S.requested) return;
+  if (mine !== round || seq !== S.requested) return;
   S.violations = result.violations;
   S.renderError = result.error;
   S.figures = result.figures ?? [];
@@ -584,7 +612,7 @@ function drawOverlay(preview                             , guides          = [],
       const pel = slide?.elements.find((e) => e.id === id);
       if (pel !== undefined) box("ed-marquee-hit", frameRect(pel, S.step), { marqueeHit: id });
     }
-    box("ed-marquee", marquee.rect, { marquee: "" });
+    box("ed-marquee", clipToSizer(marquee.rect), { marquee: "" });
   }
   for (const g of guides) {
     const line = make("div", { className: `ed-guide ed-${g.axis}`, title: g.label });
@@ -593,6 +621,18 @@ function drawOverlay(preview                             , guides          = [],
     nodes.push(line);
   }
   overlay.replaceChildren(...nodes);
+}
+
+/**
+ * 枠ドラッグの枠の、描く矩形（舞台座標）。キャンバスのスクロールする中身（.ed-sizer の箱）の中に切る（灰色の部分から引いた枠が
+ * 舞台の外でも見え、スクロールできる範囲を広げない）。当たりの判定は切る前の矩形で行う。
+ */
+function clipToSizer(r       )        {
+  const x0 = Math.max(r.x, -S.offset[0] / S.scale);
+  const y0 = Math.max(r.y, -S.offset[1] / S.scale);
+  const x1 = Math.min(r.x + r.w, (sizer.clientWidth - S.offset[0]) / S.scale);
+  const y1 = Math.min(r.y + r.h, (sizer.clientHeight - S.offset[1]) / S.scale);
+  return { x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) };
 }
 
 /** 動画 1 つだけを選んでいるとき、その舞台の箱に data-ed-live を付ける（操作部品を使える。ほかの動画からは外す）。 */
@@ -814,6 +854,46 @@ function endDrag()       {
 }
 frame.addEventListener("pointerup", endDrag);
 frame.addEventListener("pointercancel", endDrag);
+
+// ---- 灰色の部分（舞台の外のキャンバス） ----
+// 入口は DOM で決める: 押した先が舞台の枠（.ed-frame。枠からはみ出した選択のつまみを含む）の中なら frame の聞き手が扱い、ここは何もしない。
+// 座標で枠の外を判定しない。キャンバス自身のスクロールバーの上の押下も何もしない。どの入力でも、直接テキスト編集は確定して閉じる。
+//   マウス: 空き場所と同じ枠ドラッグを押した点から始める（以後は frame の聞き手。4px 未満の動きはクリックで、選択を外す。Ctrl・Cmd は保つ・足し引き）。
+//   指とペン: 押下の既定の動きもポインタの捕まえもしない（ドラッグはブラウザのスクロールに任せる。舞台は touch-action:none なので、
+//   拡大した舞台を指とペンで送れる場所は灰色の部分だけ）。触って離す（4px 未満の動きで、pointercancel が無い）と選択を外す。
+
+/** 灰色の部分の指・ペンの押下。 */
+let grayPress                                                                   ;
+
+canvas.addEventListener("pointerdown", (e) => {
+  if (!(e.target instanceof Node) || frame.contains(e.target)) return;
+  const box = canvas.getBoundingClientRect();
+  if (e.clientX - box.left - canvas.clientLeft >= canvas.clientWidth || e.clientY - box.top - canvas.clientTop >= canvas.clientHeight) return;
+  S.textEdit?.close(true);
+  if (pslide() === undefined || S.stale !== undefined) return;
+  if (e.pointerType !== "mouse") {
+    grayPress = { pointerId: e.pointerId, client: [e.clientX, e.clientY], moved: false };
+    return;
+  }
+  if (e.button !== 0) return;
+  const p = toStage(e);
+  const multi = e.ctrlKey || e.metaKey;
+  S.drag = { type: "marquee", start: p, client: [e.clientX, e.clientY], multi, base: multi ? S.selected : [], rect: spanRect(p, p), hits: [], moved: false };
+  frame.setPointerCapture(e.pointerId);
+  e.preventDefault();
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (grayPress !== undefined && grayPress.pointerId === e.pointerId && beyond(e, grayPress.client)) grayPress.moved = true;
+});
+canvas.addEventListener("pointerup", (e) => {
+  const press = grayPress;
+  if (press === undefined || press.pointerId !== e.pointerId) return;
+  grayPress = undefined;
+  if (!press.moved && !beyond(e, press.client) && !(e.ctrlKey || e.metaKey)) select([]);
+});
+canvas.addEventListener("pointercancel", (e) => {
+  if (grayPress?.pointerId === e.pointerId) grayPress = undefined;
+});
 
 // ---- 直接テキスト編集 ----
 
@@ -1049,19 +1129,20 @@ function why(verdict         , key        )                          {
   return verdict.ok ? undefined : make("div", { className: "ed-why", textContent: verdict.reason }, { why: key });
 }
 
-function options(select                   , empty                    , names                   , value                    )       {
-  select.replaceChildren(...(empty === undefined ? [] : [make("option", { value: "", textContent: empty })]), ...names.map((n) => make("option", { value: n, textContent: n })));
+/** 選択肢を names にする。value は名前のまま、見える文言は label（プリセットは preset-labels.ts の文言。省けば名前そのまま）。 */
+function options(select                   , empty                    , names                   , value                    , label                           = (n) => n)       {
+  select.replaceChildren(...(empty === undefined ? [] : [make("option", { value: "", textContent: empty })]), ...names.map((n) => make("option", { value: n, textContent: label(n) })));
   select.value = value ?? "";
 }
 
-/** 欄 1 つ。値が確定したとき（change）に onValue を呼ぶ。 */
-function fieldRow(key        , label        , control                                                            , verdict         )              {
+/** 欄 1 つ。編集できなければ欄を使えなくし、showWhy なら理由（[data-why]）を欄の後に出す（下の帯の段数は出さない）。 */
+function fieldRow(key        , label        , control                                                            , verdict         , showWhy = true)              {
   control.disabled = !verdict.ok;
   const row = make("div", { className: "ed-field" });
   const caption = make("label", { textContent: label });
   caption.append(control);
   row.append(caption);
-  const reason = why(verdict, key);
+  const reason = showWhy ? why(verdict, key) : undefined;
   if (reason !== undefined) row.append(reason);
   return row;
 }
@@ -1104,7 +1185,7 @@ function elementControl(el            , field              )                    
           : spec.input === "role" ? ROLES
             : Object.keys(S.theme.animation.presets[presetKindOf(field)]);
       const value = spec.input === "preset" ? presetName(raw         ) : (raw                      );
-      options(control, spec.input === "status" ? "なし" : "既定", names, value);
+      options(control, spec.input === "status" ? "なし" : "既定", names, value, spec.input === "preset" ? presetLabel : undefined);
       control.addEventListener("change", () => set(control.value === "" ? undefined : control.value));
       return control;
     }
@@ -1215,7 +1296,7 @@ function refreshInspector(force         )       {
   if (slide === undefined) return;
 
   const transition = make("select", {}, { slideField: "transition" });
-  options(transition, "既定", Object.keys(S.theme.animation.presets.slide), presetName(slide.transition));
+  options(transition, "既定", Object.keys(S.theme.animation.presets.slide), presetName(slide.transition), presetLabel);
   transition.addEventListener("change", () => commit(setSlideField(deck(), S.slide, "transition", transition.value === "" ? undefined : transition.value)));
   const stepCount = make("input", { type: "number", step: "1", min: "1", value: slide.stepCount === undefined ? "" : String(slide.stepCount) }, { slideField: "stepCount" });
   stepCount.placeholder = `自動（${pslide()?.stepCount ?? 1}）`;
@@ -1225,8 +1306,9 @@ function refreshInspector(force         )       {
     commit(setSlideField(deck(), S.slide, "stepCount", n));
   });
   const slideRows = [
-    fieldRow("transition", "遷移", transition, canEditSlide(slide, "transition")),
-    fieldRow("stepCount", "stepCount", stepCount, canEditSlide(slide, "stepCount")),
+    fieldRow("transition", "切り替え", transition, canEditSlide(slide, "transition")),
+    // 段数を編集できない理由（明示されていない）は出さない。欄の placeholder の「自動（n）」で分かる。
+    fieldRow("stepCount", "段数", stepCount, canEditSlide(slide, "stepCount"), false),
   ];
   // ページ番号の切り替えは白紙のスライドでだけ出す（白紙以外は常にページ番号あり）。表示は解決後の有無（省略ならテーマの既定）。
   const pageVerdict = canEditSlide(slide, "pageNumber");
@@ -1250,7 +1332,9 @@ function refreshInspector(force         )       {
     return;
   }
   const head = make("div", { className: "ed-head", textContent: `${el.id}（${el.kind}${el.objectTag === undefined ? "" : `、${el.objectTag}`}）` });
-  const rows = KIND_FIELDS[el.kind].map((field) => fieldRow(field, FIELD_SPECS[field].label, elementControl(el, field), canEdit(el, S.step, field)));
+  const rows = inspectorFields(el.kind).map((field) => fieldRow(field, FIELD_SPECS[field].label, elementControl(el, field), canEdit(el, S.step, field)));
+  // 文字と数式は出現・消失・モーフが即時に固定なので、その 3 欄の代わりに 1 行で知らせる（deck の値には触れない）。
+  if (INSTANT_KINDS.has(el.kind)) rows.push(make("div", { className: "ed-reason", textContent: INSTANT_NOTE }, { instantNote: "" }));
   const notes                = [];
   for (const action of ["move", "resize"]         ) {
     const verdict = canEdit(el, S.step, action);
@@ -1563,6 +1647,7 @@ const COMMANDS                                                                = 
   ...Object.fromEntries(PANEL_TABS.map((t) => [`panel-${t}`, { run: () => setPanel(togglePanel(S.shell.panel, t)), enabled: () => t !== "figures" || editorOptions.openFigure !== undefined }])),
   ...Object.fromEntries(TOOLBAR_ADD_KINDS.map((k) => [`add-${k}`, { run: () => addKind(k, addSource(k)), enabled: () => canAdd(k, S.assets).ok && ready() }])),
   upload: { run: openUpload, enabled: () => backend.uploadAsset !== undefined && !S.uploading && !S.saving },
+  "back-to-decks": { run: () => requestLeave(), enabled: () => editorOptions.onLeave !== undefined },
 };
 
 function runCommand(name                    )       {
@@ -1570,7 +1655,7 @@ function runCommand(name                    )       {
   if (command !== undefined && command.enabled()) command.run();
 }
 
-/** メニューの項目とツールバーのボタンの、使える・使えないを今の状態に合わせる。位置整理の揃える相手の印もここで合わせる。 */
+/** メニューの項目とツールバーのボタンの、使える・使えないを今の状態に合わせる。揃える相手の印もここで合わせる。 */
 function refreshCommands()       {
   for (const node of document.querySelectorAll                   ("[data-menu-item], [data-tool]")) {
     const command = COMMANDS[node.dataset.menuItem ?? node.dataset.tool ?? ""];
@@ -1592,6 +1677,7 @@ function buildMenus()       {
   const web = backend.exportHtml !== undefined;
   const menus                                                       = [
     { name: "file", label: "ファイル", items: [
+      ...(editorOptions.onLeave !== undefined ? [cmd("back-to-decks", "デッキ一覧へ戻る")] : []),
       cmd("save", "保存", "Ctrl+S"), ...(web ? [cmd("export", "発表用 HTML を出力")] : []), cmd("pdf", "PDF を出力"), "sep", cmd("present", "スライドショー"),
     ] },
     { name: "edit", label: "編集", items: [
@@ -1610,13 +1696,17 @@ function buildMenus()       {
       "sep", cmd("slide-duplicate", "スライドを複製"), cmd("slide-delete", "スライドを削除"), cmd("slide-up", "スライドを上へ"), cmd("slide-down", "スライドを下へ"),
     ] },
     { name: "arrange", label: "配置", items: [
-      cmd("front", "最前面へ"), cmd("forward", "前へ"), cmd("backward", "後ろへ"), cmd("back", "最背面へ"), "sep",
-      { heading: "位置整理" },
-      { label: "選択範囲", data: { arrangeTo: "selection" }, checked: false }, { label: "スライド", data: { arrangeTo: "slide" }, checked: true }, "sep",
-      cmd("align-left", "左"), cmd("align-center", "左右中央"), cmd("align-right", "右"), cmd("align-top", "上"), cmd("align-middle", "上下中央"), cmd("align-bottom", "下"), "sep",
-      cmd("distribute-h", "左右に等間隔"), cmd("distribute-v", "上下に等間隔"),
+      { label: "重ね順", submenu: "order", items: [cmd("front", "最前面へ"), cmd("forward", "前へ"), cmd("backward", "後ろへ"), cmd("back", "最背面へ")] },
+      { label: "揃える", submenu: "align", items: [
+        { label: "選択範囲", data: { arrangeTo: "selection" }, checked: false }, { label: "スライド", data: { arrangeTo: "slide" }, checked: true }, "sep",
+        cmd("align-left", "左"), cmd("align-center", "左右中央"), cmd("align-right", "右"), cmd("align-top", "上"), cmd("align-middle", "上下中央"), cmd("align-bottom", "下"),
+      ] },
+      { label: "等間隔", submenu: "distribute", items: [cmd("distribute-h", "左右に等間隔"), cmd("distribute-v", "上下に等間隔")] },
     ] },
   ];
+  // デッキを開き直したとき（Web 版の一覧から戻った後）は、前のデッキのメニューを消してから作る。
+  bar.replaceChildren();
+  document.querySelector             (".ed-zoom") .replaceChildren();
   for (const m of menus) {
     const host = make("span", { className: "ed-menu" });
     bar.append(host);
@@ -1627,8 +1717,12 @@ function buildMenus()       {
     html: `<span data-zoom-label></span>${ICONS.caret}`,
     items: ZOOM_CHOICES.map((z)           => ({ label: z === "fit" ? "合わせる" : `${z}%`, data: { zoomChoice: String(z) } })),
   }, onMenuPick);
-  closeOnOutside(document);
+  if (!outsideBound) closeOnOutside(document);
+  outsideBound = true;
 }
+
+/** 外を押すとメニューを閉じる聞き手を付けたか（文書に 1 回だけ）。 */
+let outsideBound = false;
 
 function onMenuPick(data              )       {
   if (data.layout !== undefined) slideOp(addSlide(deck(), S.slide, data.layout, S.theme));
@@ -1762,12 +1856,14 @@ function settlePending()       {
 
 function act(gate          )       {
   S.pending = gate.do === "wait";
+  if (gate.do === "refuse") S.leaveAfterSave = false;
   if (gate.do === "save") void save();
   else refreshSave();
 }
 
 /** 保存の要求を送る。auto は自動保存から呼んだとき。答えの状態コード（0 は通信の失敗）を返す。 */
 async function save(auto = false)                  {
+  const mine = round;
   const sent = deck();
   S.saving = true;
   if (!auto) S.autoFailing = false;
@@ -1782,6 +1878,8 @@ async function save(auto = false)                  {
   };
   try {
     const out = await backend.save(sent, S.version);
+    // 答えが届く前にデッキを閉じたら、次のデッキの状態に書き込まない。
+    if (mine !== round) return out.status;
     status = out.status;
     const text = out.text;
     if (status === 200 && out.version !== undefined) {
@@ -1805,25 +1903,45 @@ async function save(auto = false)                  {
       failed(`保存できなかった（${status}）: ${text.trim()}`, `（${status}）${text.trim()}`);
     }
   } catch (e) {
+    if (mine !== round) return 0;
     failed(`保存できなかった: ${(e         ).message}`, `通信の失敗: ${(e         ).message}`);
   } finally {
-    S.saving = false;
-    S.saves++;
-    body.dataset.saveResult = String(status);
-    body.dataset.saveCount = String(S.saves);
-    refreshPanels();
+    if (mine === round) finishSave(status);
   }
+  if (mine !== round) return status;
   if (status === 409) editorOptions.onSaveConflict?.();
   idle();
+  // 「保存して戻る」: 保存が通ったら、離れる直前に判定表をかけ直す。離れるのは答えが leave のときだけで、保存の間に Ipe の図が
+  // 開かれた（refuse）なら理由を出して留まり、保存の間に deck が変わった（confirm）なら層を出し直さずに留まる。
+  const after = S.leaveAfterSave;
+  S.leaveAfterSave = false;
+  if (after && status === 200) {
+    const verdict = leaveVerdict(editorOptions.figureOpen?.() ?? false);
+    if (verdict.do === "leave") leave();
+    else if (verdict.do === "refuse") refuse(verdict.reason);
+  }
   return status;
+}
+
+/** 保存の要求に答えが出た（成功でも失敗でも）。 */
+function finishSave(status        )       {
+  S.saving = false;
+  S.saves++;
+  body.dataset.saveResult = String(status);
+  body.dataset.saveCount = String(S.saves);
+  refreshPanels();
 }
 
 /** 自動保存の 1 回。変更があり、保存の門が通るときだけ save() を通る。何もしないときは画面の文言も待ちも変えない。 */
 async function autosave()                {
+  const mine = round;
   const gate = autosaveGate({ ...saveState(), changed: deck() !== S.saved, pending: S.pending });
   let result         = gate.do === "skip" ? gate.result : "";
-  if (gate.do === "save") {
+  // 未保存の確認の層が出ている間は保存しない（答えは leaving）。
+  if (S.leave !== undefined) result = "leaving";
+  else if (gate.do === "save") {
     const status = await save(true);
+    if (mine !== round) return;
     result = status === 200 ? "saved" : status === 409 ? "conflict" : "failed";
   }
   S.autosaves++;
@@ -1912,12 +2030,14 @@ function present()       {
 
 async function runExport()                {
   if (backend.exportHtml === undefined) return;
+  const mine = round;
   let result              ;
   try {
     result = await backend.exportHtml(deck());
   } catch (e) {
     result = { ok: false, reason: (e         ).message };
   }
+  if (mine !== round) return;
   if (result.ok) {
     download(result.name, result.html, "text/html;charset=utf-8");
     S.message = success(`HTML を出力しました: ${result.name}`);
@@ -1936,8 +2056,10 @@ async function runExport()                {
  */
 async function runPdf()                {
   if (S.stageHtml === undefined || S.player === undefined) return;
+  const mine = round;
   const layer = buildPrintLayer(document, S.stageHtml, S.player);
   await printReady(layer);
+  if (mine !== round) return removePrintLayer(document);
   const done = () => {
     window.removeEventListener("afterprint", done);
     removePrintLayer(document);
@@ -2002,6 +2124,8 @@ const ipePanelOpen = () => body.dataset.ipePanel === "open" || body.dataset.ipeP
 const ARROWS                                   = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 document.addEventListener("keydown", (e) => {
+  // 未保存の確認の層が出ている間は、エディタのキー操作を一切扱わない（Esc の取り消しと Tab は層が扱う。leave-dialog.ts）。
+  if (S.leave !== undefined) return;
   if (S.presentation !== undefined || S.textEdit !== undefined || body.dataset.loaded !== "1") return;
   const mod = e.ctrlKey || e.metaKey;
   const key = e.key.toLowerCase();
@@ -2012,6 +2136,12 @@ document.addEventListener("keydown", (e) => {
   }
   // 欄の入力中は、文字の入力と欄の中のコピー・貼り付けを奪わない。
   if (editable(e.target)) return;
+  // メニューが開いている間は、Esc（開いたメニューを閉じる 1 回。選択は外さない）だけを扱い、選択・履歴・deck を変えるキー
+  // （矢印、Delete、Backspace、PageUp、PageDown、Ctrl+Z / Y / D / C / V / A）は扱わない。
+  if (menuOpen()) {
+    if (e.key === "Escape" && closeMenus()) e.preventDefault();
+    return;
+  }
   if (e.key === "Escape") {
     // メニューを閉じる → 狭い画面で開いているサムネイルを閉じる → 選択を外す、の順に 1 つだけ。
     if (closeMenus() || dispatchShell({ type: "escape" })) e.preventDefault();
@@ -2065,6 +2195,157 @@ exportButton.addEventListener("click", () => requestOutput("export"));
 pdfButton.addEventListener("click", () => requestOutput("pdf"));
 exportDeckButton.addEventListener("click", exportDeck);
 
+// ---- デッキ一覧へ戻る（Web 版） ----
+// 口は requestLeave の 1 つで、ファイルのメニューの先頭の「デッキ一覧へ戻る」（COMMANDS の back-to-decks）と、いるかのボタンが通る。
+// startEditor に onLeave を渡したとき（Web 版）だけ出す。離れてよいかは leave.ts の leaveGate で決め、未保存の変更があれば
+// 確認の層（leave-dialog.ts）を出す。離れるときは closeDeck でこのデッキの画面と状態を読み込み前へ戻してから onLeave を呼ぶ。
+
+/** いるかの印（題名の行の左端）。Web 版では同じ要素がデッキ一覧へ戻るボタンを兼ねる（要素は置き換えない）。 */
+const logo = document.querySelector             (".ed-titlebar > .ed-logo");
+logo?.addEventListener("click", () => {
+  if (logo.hasAttribute("data-back-to-decks")) requestLeave();
+});
+logo?.addEventListener("keydown", (e) => {
+  if (!logo.hasAttribute("data-back-to-decks") || (e.key !== "Enter" && e.key !== " ")) return;
+  e.preventDefault();
+  requestLeave();
+});
+
+/** いるかの印を、onLeave があるときだけ戻るボタンにする（無ければ今までどおりの絵）。 */
+function setLogoButton(on         )       {
+  if (logo === null) return;
+  if (on) {
+    logo.setAttribute("role", "button");
+    logo.tabIndex = 0;
+    logo.setAttribute("aria-label", "デッキ一覧へ戻る");
+    logo.title = "デッキ一覧へ戻る";
+    logo.dataset.backToDecks = "";
+  } else {
+    logo.setAttribute("role", "img");
+    logo.removeAttribute("tabindex");
+    logo.setAttribute("aria-label", "いるかの印");
+    logo.removeAttribute("title");
+    delete logo.dataset.backToDecks;
+  }
+}
+
+/** デッキ一覧へ戻る口。断るときは理由を出す（refuse）。Ipe の図が開いている間は、直接テキスト編集にも触れずに断る。 */
+function requestLeave()       {
+  if (editorOptions.onLeave === undefined || S.leave !== undefined) return;
+  const figureOpen = editorOptions.figureOpen?.() ?? false;
+  if (!figureOpen) S.textEdit?.close(true);
+  const verdict = leaveVerdict(figureOpen);
+  if (verdict.do === "refuse") return refuse(verdict.reason);
+  closeMenus();
+  if (verdict.do === "leave") return leave();
+  openLeave(verdict.save);
+}
+
+/** 今の状態での leaveGate の答え。 */
+function leaveVerdict(figureOpen         ) {
+  const gate = saveGate(saveState());
+  return leaveGate({
+    figureOpen, saving: S.saving || S.uploading, loaded: body.dataset.loaded === "1", unsaved: deck() !== S.saved,
+    canSave: gate.do !== "refuse", saveReason: gate.do === "refuse" ? gate.reason : "",
+  });
+}
+
+/** 未保存の確認の層を出す。答えは chooseLeave。 */
+function openLeave(save                                              )       {
+  const focused = document.activeElement;
+  if (focused instanceof HTMLElement && focused !== body) focused.blur();
+  S.leave = openLeaveDialog({ host: body, save, choose: chooseLeave });
+  mark("leaveConfirm", "open");
+  refreshSave();
+}
+
+function closeLeave()       {
+  S.leave?.close();
+  S.leave = undefined;
+  mark("leaveConfirm", "closed");
+}
+
+/**
+ * 確認の層の答え。やめる（と Esc）は何も変えずに編集へ戻る。保存せずに戻るは離れる。保存して戻るは通常の保存の道を通り、
+ * 200 で未保存が無くなったときだけ離れる（409・422・失敗・保存の間の変更では今のデッキに留まる。文言は通常どおり出る）。
+ * 押した時点で判定表の 1・2 行目（Ipe の図が開いた、保存中）に当たれば離れない。
+ */
+function chooseLeave(choice             )       {
+  if (S.leave === undefined) return;
+  closeLeave();
+  if (choice === "cancel") {
+    refreshSave();
+    idle();
+    return;
+  }
+  const verdict = leaveVerdict(editorOptions.figureOpen?.() ?? false);
+  if (verdict.do === "refuse") {
+    refuse(verdict.reason);
+    idle();
+    return;
+  }
+  if (choice === "discard" || verdict.do === "leave") return leave();
+  if (!verdict.save.ok) {
+    refuse(`保存しなかった: ${verdict.save.reason}`);
+    idle();
+    return;
+  }
+  S.leaveAfterSave = true;
+  requestSave();
+}
+
+/** デッキを閉じて onLeave を呼ぶ。 */
+function leave()       {
+  const onLeave = editorOptions.onLeave;
+  closeDeck();
+  onLeave?.();
+}
+
+/** エディタが body に書く目印（読み込み前の状態へ戻すときに消す。narrow と thumbs は applyShell が書き直す）。 */
+const BODY_MARKS = [
+  "loaded", "renderRequested", "renderDone", "saveCount", "saveResult", "saveRefused", "savePending", "unsaved", "saveKind", "stale", "panelOpen",
+  "violationCount", "zoomMode", "clipboard", "textEditing", "selectedCount", "currentStep", "stepCount", "arrangeTo", "opRefused", "deckExportCount",
+  "outputRefused", "outputPending", "exportCount", "exportResult", "pdfCount", "autosaveCount", "autosaveResult", "syncState", "syncChecks", "syncMerges",
+  "leaveConfirm",
+];
+
+/**
+ * 今のデッキを閉じる（Web 版の一覧へ戻る）。メニュー・発表・直接編集・確認の層・アップロードの画面・印刷層を閉じ、状態を読み込み前へ戻し
+ * （選択・履歴・倍率・開閉・コピー・文言・数え）、舞台・サムネイル・パネルの中身と body の目印を読み込み前へ戻す。回の番号を進めるので、
+ * 閉じた回の EditorHandle の口と遅れて届く応答は何もしない。
+ */
+function closeDeck()       {
+  round++;
+  closeMenus();
+  S.presentation?.end();
+  S.textEdit?.close(false);
+  S.leave?.close();
+  document.querySelector("[data-upload-dialog]")?.remove();
+  removePrintLayer(document);
+  thumbs?.dispose();
+  thumbs = undefined;
+  grayPress = undefined;
+  editorOptions = {};
+  Object.assign(S, freshState());
+  for (const key of BODY_MARKS) delete body.dataset[key];
+  for (const name of ["inspector", "slide-inspector", "elements", "violations", "add", "deck-name", "message", "save-reason", "output-reason"]) part(name).replaceChildren();
+  delete part("message").dataset.messageKind;
+  stageEl.replaceChildren();
+  overlay.replaceChildren();
+  syncNotice.replaceChildren();
+  syncNotice.hidden = true;
+  titleField.value = "";
+  saveStatusEl.textContent = "";
+  unsavedNote.hidden = true;
+  staleNote.hidden = true;
+  railBadge.hidden = true;
+  document.querySelector(".ed-menubar") .replaceChildren();
+  document.querySelector(".ed-zoom") .replaceChildren();
+  canvas.scrollLeft = 0;
+  canvas.scrollTop = 0;
+  applyShell();
+}
+
 // ---- 共同編集（Web 版） ----
 
 /** 今の版（src/web/sync.ts が合流の材料にする）。 */
@@ -2073,7 +2354,7 @@ function snapshot()               {
     deck: deck(),
     saved: S.saved ?? deck(),
     version: S.version,
-    busy: S.textEdit !== undefined || S.drag !== undefined || S.presentation !== undefined || S.saving || S.uploading,
+    busy: S.textEdit !== undefined || S.drag !== undefined || S.presentation !== undefined || S.saving || S.uploading || S.leave !== undefined,
     saving: S.saving || S.uploading,
   };
 }
@@ -2148,9 +2429,15 @@ function showSync(notice                        )       {
 
 /**
  * 起こすときの口。openFigure は選んだ Ipe の図（デッキからの相対パス）を開く口で、渡したとき（Web 版）だけ図を開くボタンと「Ipe の図」のタブを出す。
- * onIdle・onSaveConflict・onPick は共同編集の口（冒頭コメント）。
+ * onIdle・onSaveConflict・onPick は共同編集の口（冒頭コメント）。onLeave と figureOpen はデッキ一覧へ戻る口（Web 版）。
  */
-                                                                                                                                                              
+                             
+                                                                                                                                
+                                                                            
+                   
+                                                  
+                         
+  
 
 const checked = () => {
   S.syncChecks++;
@@ -2160,17 +2447,25 @@ const checked = () => {
 
 /** エディタを起こす。読み書きの相手を決めて、デッキを読み込み、最初の検証と描画を求める。読み込めなければ rerender は何もしない。 */
 export async function startEditor(to               , opts                = {})                        {
+  const mine = round;
+  const alive = () => mine === round;
   backend = to;
   editorOptions = opts;
+  // 戻る口（いるか）はデッキを読む前に出す（読めなかったときも一覧へ戻れる）。
+  setLogoButton(opts.onLeave !== undefined);
   mark("saveKind", "saved");
   mark("panelOpen", "");
   mark("clipboard", "0");
   mark("textEditing", "0");
+  const dead               = {
+    rerender: () => {}, autosave: async () => {}, snapshot: () => ({ ...snapshot(), busy: true, saving: true }), adopt: () => {}, showSync: () => {}, checked: () => {},
+  };
   const init = await backend.load();
+  if (!alive()) return dead;
   if (!init.ok) {
     part("message").textContent = `デッキを読めない: ${init.message}`;
     part("message").dataset.messageKind = "failure";
-    return { rerender: () => {}, autosave: async () => {}, snapshot, adopt: () => {}, showSync: () => {}, checked: () => {} };
+    return dead;
   }
   S.history = startHistory(init.deck);
   S.saved = deck();
@@ -2197,11 +2492,28 @@ export async function startEditor(to               , opts                = {})  
   buildMenus();
   buildAddMenu();
   applyShell();
-  new ResizeObserver(() => {
-    layout();
-    drawOverlay();
-  }).observe(canvas);
+  if (!observed) {
+    new ResizeObserver(() => {
+      layout();
+      drawOverlay();
+    }).observe(canvas);
+    observed = true;
+  }
   refreshPanels(true);
   await requestRender();
-  return { rerender: () => void requestRender(), autosave, snapshot, adopt, showSync, checked };
+  if (!alive()) return dead;
+  // 閉じた回（closeDeck の後）の口は何もしない。snapshot は保存中と答える（共同編集の確認が閉じたデッキへ当てない）。
+  return {
+    rerender: () => void (alive() && requestRender()),
+    autosave: async () => {
+      if (alive()) await autosave();
+    },
+    snapshot: () => (alive() ? snapshot() : dead.snapshot()),
+    adopt: (a) => void (alive() && adopt(a)),
+    showSync: (n) => void (alive() && showSync(n)),
+    checked: () => void (alive() && checked()),
+  };
 }
+
+/** キャンバスの大きさの監視を付けたか（1 回だけ）。 */
+let observed = false;

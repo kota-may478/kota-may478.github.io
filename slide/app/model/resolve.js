@@ -11,6 +11,7 @@ import { resolve as resolvePath } from "../web/shim/path.js";
 import { pointAtFraction, polylineLength } from "../player/interp.js";
 import { expandSeries, shownCount } from "../player/series.js";
 import { effectiveStepCount } from "./steps.js";
+import { INSTANT_KINDS } from "./instant-kinds.js";
              
                                                                                                                           
                                                                                                                     
@@ -45,8 +46,8 @@ export function tableColumns(rows                                )         {
   return rows.reduce((m, r) => Math.max(m, r.length), 0);
 }
 
-/** ステップの変化で即座に切り替わる種類。appear / disappear / morph のプリセットは解決したうえで durationMs を 0 にする（deck の指定より優先）。 */
-export const INSTANT_KINDS                                  = new Set(["text", "math"]);
+/** ステップの変化で即座に切り替わる種類（instant-kinds.ts）。appear / disappear / morph のプリセットは解決したうえで durationMs を 0 にする（deck の指定より優先）。 */
+export { INSTANT_KINDS };
 
 /** 点列で形が決まり、位置・大きさを持たない種類。 */
 export function isPointKind(kind                    )                            {

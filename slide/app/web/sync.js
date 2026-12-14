@@ -1,5 +1,5 @@
 // Web 版の共同編集の確認（Muse が同じ branch の decks/<ID>/ へコミットした変更を、開いているページへ合流する）。DOM に依らない。
-// デッキを読めた後に main.ts が 1 回だけ起こし、SYNC_INTERVAL_MS ごとに check を呼ぶ。手元版には起こさない。
+// デッキを読めた後に main.ts がデッキごとに 1 回起こし（離れるときに止める）、SYNC_INTERVAL_MS ごとに check を呼ぶ。手元版には起こさない。
 // 1 回の確認（check）:
 //   前の確認が走っている間と、エディタが保存中の間は何もしない（重ねて走らせない）。ほかの操作中は読むが、当てない。
 //   branch の ref を ETag 付きで 1 回読む。304 なら一覧も blob も読まない。
@@ -25,9 +25,23 @@ import { mergeVersions,                                         } from "./merge.
 /** 確認の間隔（4 秒）。 */
 export const SYNC_INTERVAL_MS = 4000;
 
-/** tick を SYNC_INTERVAL_MS ごとに呼ぶ時計を 1 つ起こす（timer を 1 回だけ呼ぶ。autosave.ts と同じ流儀）。 */
-export function startSync(tick            , timer                                               = setInterval)       {
-  timer(tick, SYNC_INTERVAL_MS);
+/**
+ * tick を SYNC_INTERVAL_MS ごとに呼ぶ時計を 1 つ起こす（timer を 1 回だけ呼ぶ）。返す関数で、その時計を止める（clear に timer の答えを 1 回だけ渡す。
+ * 2 回目からは何もしない）。デッキを離れるとき（main.ts）に止める。
+ */
+export function startSync(
+  tick            ,
+  timer                                               = setInterval,
+  clear                        = (id) => clearInterval(id                                  ),
+)             {
+  let id          = timer(tick, SYNC_INTERVAL_MS);
+  let running = true;
+  return () => {
+    if (!running) return;
+    running = false;
+    clear(id);
+    id = undefined;
+  };
 }
 
 /** 知っている一覧。deckSha は deck.json の blob の SHA、files はほかのファイル（デッキからの相対パス → SHA）。 */

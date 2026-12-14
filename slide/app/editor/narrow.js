@@ -96,3 +96,18 @@ export function placeDropdown(button      , size                          , view
   const maxHeight = top + size.h > view.h - margin ? Math.max(0, view.h - margin - top) : undefined;
   return { left, top, maxHeight };
 }
+
+/**
+ * 画面基準（position:fixed）で出すサブメニュー（大きさ size）の置き場所。parent は親の項目の矩形、view は画面の幅と高さ（px）。
+ * 親の右上に置き、右へ出るなら親の左へ返す（それでも左へ出るなら左端を margin に揃える）。下へ出る分は上へ寄せ（上端は margin より
+ * 上へ出さない）、画面より高ければ maxHeight で高さを抑える（収まっていれば undefined）。従来の幅の配置のメニューが使う（menus.ts）。
+ */
+export function placeSubmenu(parent      , size                          , view                          , margin = 8)                                                               {
+  const right = parent.right + size.w <= view.w - margin;
+  const left = right ? parent.right : Math.max(margin, parent.left - size.w);
+  const room = view.h - 2 * margin;
+  const maxHeight = size.h > room ? Math.max(0, room) : undefined;
+  const h = Math.min(size.h, room);
+  const top = Math.max(margin, Math.min(parent.top, view.h - margin - h));
+  return { left, top, maxHeight };
+}

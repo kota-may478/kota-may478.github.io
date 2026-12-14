@@ -13,6 +13,11 @@
 //      エディタに再検証と再描画を求める（保存した図は接続口がメモリへ入れるので、その後の L2 の検証は新しい図を読む）。
 //      共同編集は、エディタの口（snapshot・adopt・showSync・checked と、onIdle・onSaveConflict・onPick）と、パネルの開閉（開いている間は
 //      外の変更を当てない。閉じたら当てる）をつなぐ。解錠の前と、デッキを読めなかったときは時計を起こさない。
+//   4. エディタの「デッキ一覧へ戻る」（ファイルのメニューの先頭と、いるかのボタン。判定は src/editor/leave.ts）で離れたら、2 つの時計を止め、
+//      パネルを外し（開いた図は閉じない。図が開いている間は戻れない）、舞台の CSS を空にし、URL から ?deck= を外して、1 の後の一覧へ戻る。
+//      ページは読み直さず、解錠したまま。GitHub のクライアント、組版の口、Ipe の枠の口の表はページで 1 つで、図の絵の置き場、接続口、
+//      エディタの状態、パネル、共同編集、時計はデッキごとに作る。閉じたデッキへの遅れた変化（図の絵、図の保存、共同編集の取り込み）は捨てる。
+//      一覧を読み直してデッキが無い・読めないときは、一覧の理由を出したまま止まる。
 // 復号した秘密（GitHub の鍵と組版サービスの合言葉）は unlock.ts から受けた変数と、各クライアントの中だけに持つ。
 // 保存領域・URL・DOM・ログには書かない（再読み込みで消える）。Ipe の枠にも値としては渡さない。
 // 解錠の目印は unlock.ts、エディタの目印は app.ts、パネルと図の絵の目印は ipe-panel.ts の冒頭コメントにある。
@@ -51,12 +56,36 @@ const pageAssets = () => ({
 });
 
 startUnlock(deckOf, async ({ config, token, latexToken }, given) => {
+  // GitHub のクライアント、組版の口、Ipe の枠の口の表はページで 1 つ（デッキを行き来しても作り直さない）。
   const client = gitHub(config, token);
-  const id = given ?? await chooseDeck(client);
-  if (id === undefined) return;
   const latex = config.latex === undefined ? undefined : latexClient({ url: config.latex, token: latexToken });
   const host            = new Map();
   (window                                        )[HOST_KEY] = host;
+  const page       = { client, latex, host };
+  // 一覧で選ぶ → デッキを開く → 離れるまで待つ → 一覧へ戻る、を繰り返す（ページは読み直さない。解錠は外れない）。
+  let id = given;
+  for (;;) {
+    id ??= await chooseDeck(client);
+    if (id === undefined) return;
+    await openDeck(page, id);
+    id = undefined;
+    // 一覧の間は開いているデッキが無いので、URL から ?deck= を外す（選ぶと chooseDeck が付け直す）。
+    history.replaceState(null, "", location.pathname);
+  }
+});
+
+/** ページで 1 つの部品。 */
+                                                                                                                      
+
+/**
+ * デッキ id を開き、デッキ一覧へ戻るまで待つ。デッキごとに作るのは、図の絵の置き場、接続口、エディタ、パネル、共同編集、2 つの時計で、
+ * 離れるときに時計を止め、パネルを外し、舞台の CSS を空にする。閉じた後に届く図の絵の変化・図の保存・共同編集の取り込みは何もしない。
+ */
+async function openDeck({ client, latex, host }      , id        )                {
+  let alive = true;
+  let stops                 = [];
+  let leave             ;
+  const left = new Promise      ((done) => (leave = done));
   const pictures = figurePictures(ipeRenderer({ host, latex, unconfigured: LATEX_UNCONFIGURED, container: document.body }));
   const web = webBackend(client, id, pictures, pageAssets());
   const stageCss = document.querySelector                  ("style[data-stage-css]");
@@ -65,7 +94,7 @@ startUnlock(deckOf, async ({ config, token, latexToken }, given) => {
     ...web,
     async load() {
       const result = await web.load();
-      if (result.ok) {
+      if (result.ok && alive) {
         if (stageCss !== null) stageCss.textContent = baseCss(result.theme);
         // パネルに出すのは、図の置き場（gitHubFigureStore）が受けるパスだけ（assets/X.IPE などは出さない）。
         figures = result.assets.filter((f) => figurePathProblem(f) === undefined);
@@ -79,6 +108,7 @@ startUnlock(deckOf, async ({ config, token, latexToken }, given) => {
   let panel                      ;
   let missed = false;
   pictures.onChange(() => {
+    if (!alive) return;
     panel?.showPictures(pictures.states());
     if (editor === undefined) missed = true;
     else editor.rerender();
@@ -93,35 +123,56 @@ startUnlock(deckOf, async ({ config, token, latexToken }, given) => {
     onIdle: () => sync?.idle(),
     onSaveConflict: () => void sync?.recheck(),
     onPick: (key, side) => sync?.pick(key, side),
-  });
-  if (document.body.dataset.loaded !== "1") return;
-  panel = startIpePanel({
-    host,
-    figures,
-    store: (figure) => gitHubFigureStore(client, id, figure),
-    latex,
-    unconfigured: LATEX_UNCONFIGURED,
-    saved: (figure, bytes, version) => web.figureSaved(figure, bytes, version),
-    closed: () => sync?.idle(),
-  });
-  panel.showPictures(pictures.states());
-  if (missed) editor.rerender();
-  const handle = editor;
-  const shownPanel = panel;
-  startAutosave(() => void handle.autosave());
-  sync = createSync(
-    {
-      ...web,
-      branchState: (etag) => client.branchState(etag),
-      readBlob: (sha) => client.readBlob(sha),
-      adopt(listing, blobs, removed) {
-        web.adopt(listing, blobs, removed);
-        shownPanel.setFigures(Object.keys(listing.files).filter((f) => figurePathProblem(f) === undefined).sort());
-      },
+    figureOpen: () => panel?.isOpen() ?? false,
+    // エディタはデッキを閉じてから呼ぶ（エディタの判定表が、Ipe の図が開いている間は呼ばない）。
+    onLeave: () => {
+      alive = false;
+      for (const stop of stops) stop();
+      stops = [];
+      panel?.dispose();
+      if (stageCss !== null) stageCss.textContent = "";
+      leave();
     },
-    handle,
-    () => shownPanel.isOpen(),
-  );
-  const running = sync;
-  startSync(() => void running.check());
-});
+  });
+  if (alive && document.body.dataset.loaded === "1") {
+    panel = startIpePanel({
+      host,
+      figures,
+      store: (figure) => gitHubFigureStore(client, id, figure),
+      latex,
+      unconfigured: LATEX_UNCONFIGURED,
+      saved: (figure, bytes, version) => {
+        if (alive) web.figureSaved(figure, bytes, version);
+      },
+      closed: () => sync?.idle(),
+    });
+    panel.showPictures(pictures.states());
+    if (missed) editor.rerender();
+    const handle = editor;
+    const shownPanel = panel;
+    // 時計を止めた後に聞き手が呼ばれても（止める前に積まれた 1 回など）、閉じたデッキでは何もしない。
+    stops.push(startAutosave(() => {
+      if (alive) void handle.autosave();
+    }));
+    sync = createSync(
+      {
+        ...web,
+        branchState: (etag) => client.branchState(etag),
+        readBlob: (sha) => client.readBlob(sha),
+        adopt(listing, blobs, removed) {
+          if (!alive) return;
+          web.adopt(listing, blobs, removed);
+          shownPanel.setFigures(Object.keys(listing.files).filter((f) => figurePathProblem(f) === undefined).sort());
+        },
+      },
+      handle,
+      () => shownPanel.isOpen(),
+    );
+    const running = sync;
+    stops.push(startSync(() => {
+      if (alive) void running.check();
+    }));
+  }
+  // デッキを読めなかった回は、時計とパネルを起こさずに離れるのを待つ（いるかのボタンから戻れる）。
+  await left;
+}

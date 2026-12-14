@@ -19,6 +19,7 @@ import { anchorPoint } from "../player/interp.js";
                                                                                                                            
 import { BLANK_LAYOUT } from "../render/pageNumber.js";
 import { followText } from "./text-runs.js";
+import { INSTANT_KINDS } from "../model/instant-kinds.js";
                                                 
 
 /** 判定の結果。できないときは画面に出す理由を持つ。 */
@@ -84,6 +85,17 @@ export const KIND_FIELDS                                                        
   path: ["stroke", "strokeWidth", "status", ...TIMING],
   region: ["color", "fillOpacity", "strokeWidth", "status", ...TIMING],
 };
+
+/** 出現・消失・モーフのプリセットの欄。 */
+const PRESET_FIELDS                          = ["appear", "disappear", "morph"];
+
+/**
+ * 書式パネルに出す欄（KIND_FIELDS の順）。即時の種類（文字と数式。model/instant-kinds.ts）では、選んでも効かない
+ * 出現・消失・モーフの 3 欄を除く（deck の値はそのまま残す。canEdit と setElementField は KIND_FIELDS のまま）。
+ */
+export function inspectorFields(kind             )                          {
+  return INSTANT_KINDS.has(kind) ? KIND_FIELDS[kind].filter((f) => !PRESET_FIELDS.includes(f)) : KIND_FIELDS[kind];
+}
 
 /** status が色を決める欄（その欄の直接の色と status は互いを打ち消す）。 */
 const STATUS_FIELD                                                       = { text: "color", shape: "fill", path: "stroke", region: "color" };
