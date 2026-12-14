@@ -11,6 +11,7 @@
 // 閉じるときは iframe を外すだけで、図の絵には何も知らせない（版が変わっていなければ絵を作り直さない）。閉じたことは closed で知らせる
 // （共同編集はパネルが開いている間、外の変更を当てずに待つ。開いている図を外の版で黙って置き換えない）。
 // 外の変更で図が増えた・消えたときは、setFigures で選べる図を入れ替える（開いている図はそのまま）。
+// デッキ一覧へ戻るときは dispose で部品と目印を外す（開いた枠は閉じない。戻るのは枠が開いていない間だけ。src/editor/leave.ts）。
 // 場面のスクリプト（src/web/e2e.ts）が使う目印（body）:
 //   data-ipe-panel="closed" | "open" | "expanded"   パネルの開閉と、広げた状態
 //   data-figure-loaded="1" | "0"                     開いた図を読めた / 読めなかった
@@ -52,6 +53,11 @@ import { figureFetch } from "./figure-fetch.js";
                     
                                     
                                                
+     
+                                                                           
+                                                                        
+     
+                  
   
 
 const CSS = `
@@ -231,6 +237,12 @@ export function startIpePanel(opts              )           {
   return {
     isOpen: () => current !== undefined,
     setFigures,
+    dispose() {
+      style.remove();
+      side.remove();
+      overlay.remove();
+      for (const key of ["ipePanel", "latex", "latexStatus", "figureLoaded", "figureSaveCount", "figureSaveResult", "figurePictures"]) delete body.dataset[key];
+    },
     open(figure) {
       if (!figures.includes(figure)) return;
       select.value = figure;

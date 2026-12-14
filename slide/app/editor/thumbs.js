@@ -12,6 +12,7 @@
 // （1 つなら出さない）。絵は枚の絵と同じ作り方（舞台の section の複製にそのステップを当てる）で、枚の鍵（thumbKey）ごとに持ち、
 // 鍵が変わった枚だけを作り直す（ステップとスライドの切り替えでは作り直さず、data-thumb-rev も増やさない）。ステップの一覧だけを
 // 付け替え、枚の li とボタンは作り直さない。ステップのボタンからは並べ替えのドラッグを始めない。
+// デッキを閉じるとき（Web 版の一覧へ戻る）は dispose で列の聞き手を外す（次のデッキの startThumbs が聞き手を重ねない）。
 // 目印: [data-slide-index="<i>"]（枚のボタン。aria-current、data-thumb-rev）、[data-thumb-picture]（絵の入れ物）、
 //   [data-step-list]（ステップの一覧）の [data-step="<s>"]（ステップのボタン。aria-current）
 import { applyStaticStep } from "../player/runtime.js";
@@ -41,6 +42,8 @@ const DRAG_MIN = 4;
                                     
      
                                                                                                                             
+                                                                
+                  
   
 
 /**
@@ -152,6 +155,7 @@ export function startThumbs(list                  , stageWidth        , handlers
     setTimeout(() => (suppressClick = false), 0);
     if (done.to !== done.from) handlers.move(done.from, done.to);
   }
+  const listening = new AbortController();
   list.addEventListener("pointerdown", (e) => {
     const button = (e.target               ).closest             ("[data-slide-index]");
     if (button === null || e.button !== 0 || e.pointerType === "touch") return;
@@ -160,9 +164,16 @@ export function startThumbs(list                  , stageWidth        , handlers
     doc.addEventListener("pointermove", onMove);
     doc.addEventListener("pointerup", onUp);
     doc.addEventListener("pointercancel", stop);
-  });
+  }, { signal: listening.signal });
 
   return {
+    dispose() {
+      stop();
+      listening.abort();
+      cache.clear();
+      list.replaceChildren();
+      list.classList.remove("ed-stale");
+    },
     paint(stageHtml, player) {
       const template = doc.createElement("template");
       template.innerHTML = stageHtml;
