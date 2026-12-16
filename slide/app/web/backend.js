@@ -8,6 +8,7 @@
 //           共通部分の ipe の引数へ渡す（ready なら実物、pending なら「準備中」の枠、failed なら理由を書いた枠。placeholder.ts）。
 //           実物で描けなかった図と、文字を組めていない図を figures として返す（export.ts の stagePictures）。
 //   exportHtml  画面の deck から発表用の単一 HTML を作る（export.ts）。保存はしない。ファイル名は <ID>.html。
+//   pdf     PDF の出力の材料（pdf-source.ts）。module はバンドルの vendor/、書体は pdf-fonts/ から取る。
 //   uploadAsset  写真か動画を decks/<ID>/assets/ の直下に新しく作る（asset-upload.ts の決まり。同名は上書きせず断る）。
 //           deck.json の保存とは別のコミットで、deck を保存しなければ使われないファイルが残る。通ったら置き場と知っている一覧を進める。
 //   figureSaved  Ipe のパネルで図の保存が通ったときに呼ぶ。保存したバイト列を置き場へ入れ（その後の L2 の検証が新しい図を読む）、
@@ -38,6 +39,7 @@ import { GitHubError,             } from "./github.js";
 import { existsSync, readFileSync, putFile, removeFile } from "./shim/fs.js";
 import { duplicateReason, uploadFailure, uploadPlan } from "./asset-upload.js";
 import { checkDeckSchema } from "../validate/l1.js";
+import { webPdfSource } from "./pdf-source.js";
 import { DECK_FILE, listRemote,                             } from "./sync.js";
 
 // デッキの ID の形は deck-id.ts にある（図の置き場 figure-store.ts と共有する）。従来どおりここからも書き出す。
@@ -171,6 +173,8 @@ export function webBackend(client        , id        , pictures                ,
   }
 
   return {
+    pdf: webPdfSource,
+
     async load() {
       try {
         return await loadDeck();

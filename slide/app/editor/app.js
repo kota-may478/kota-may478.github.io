@@ -31,10 +31,12 @@
 // 最後に読んだ・保存した deck の参照と今の deck が違う間は「未保存」と出す（beforeunload の確認は出さない）。
 // 保存状態（view.ts の saveStatus）は上部に文言で出す（未保存・保存中・保存済み HH:MM・自動保存済み HH:MM・失敗の理由・409）。
 // 409 の競合中だけ「deck.json を書き出す」を出す（今の画面の deck を format.ts の固定の整形でダウンロードさせる。図は対象外。保存はしない）。
-// 発表（present.ts）と発表用 HTML の出力（接続口に exportHtml があるときだけ）と PDF の出力（両方の版。ブラウザの印刷）は、画面の deck
+// 発表（present.ts）と発表用 HTML の出力（接続口に exportHtml があるときだけ）と PDF の出力（両方の版。ページの中で作る）は、画面の deck
 // （未保存の編集を含む）と、最後の検証が返した舞台・プレイヤー用データ・図の状態を使い、保存しない。可否は core の outputGate で決め
-// （PDF は発表用 HTML の出力と同じ門）、検証待ちなら保存と同じく待ちに入る。PDF は印刷層（print.ts）を作って window.print() を呼び、
-// afterprint で層を片付ける。エディタの状態（選択・スライド・ステップ・倍率・未保存）は変えない。
+// （PDF は発表用 HTML の出力と同じ門）、検証待ちなら保存と同じく待ちに入る。PDF は測る層（print.ts）を作り、見えている動画に静止画を置いて
+// （pdf-video.ts）測り（pdf-measure.ts）、層を片付けてから PDFKit で描き（pdf-draw.ts）、<デッキの ID>.pdf をダウンロードさせる。
+// 動画そのもの（Screen 注釈と添付）は、ファイルのメニューの「PDF を出力（動画を含む）」で出したその 1 回だけ含める（上部の PDF 出力のボタンと
+// 「PDF を出力」は含めない。選んだことは保存しない）。エディタの状態（選択・スライド・ステップ・倍率・未保存）は変えない。
 // 発表中・直接テキスト編集中・欄の入力中は、エディタのキー操作を処理しない（Ctrl+S は欄の入力中も保存する）。
 // 文言（[data-message]）は種類（成功・失敗・その他）を data-message-kind に持ち、色は種類で決まる（page.ts。成功 my_b・失敗 my_r・その他 my_g）。
 // 自動保存の口（EditorHandle.autosave）は core の autosaveGate で判定し、保存するときだけ保存の入口と同じ save() を通る。
@@ -52,10 +54,18 @@
 // 狭い画面（幅 < 960px。判定は narrow.ts の NARROW_QUERY の媒体クエリだけ）では、サムネイルの列を既定で閉じ、レールの先頭の
 // 「スライド」のボタンで重ねて開閉する。スライドかステップのサムネイルを選ぶ、Esc、パネルを開くと閉じる（並べ替えのドラッグでは閉じない）。
 // サムネイルとパネルの開閉は 1 つの状態（narrow.ts の Shell）に持ち、変えるのは dispatchShell だけ（遷移は narrow.ts の shellStep）。
-// 開閉の状態は deck.json に書かない。印刷の間（印刷層がある、または印刷のメディア）は幅の変化で状態を変えず、層を片付けた後に知らせ直す。
+// 開閉の状態は deck.json に書かない。印刷のメディアの間は幅の変化で状態を変えず、印刷が終わった後に知らせ直す。
 // 倍率は、倍率の入口を操作したときだけ変わる（スライド・ステップの切り替え、編集、Undo では保つ）。入口はメニュー（合わせると離散の百分率）と、
-// キャンバスの上の Ctrl+ホイール（ピンチも同じ形で届く）。Ctrl+ホイールは Chrome 自体の拡大を止めて、スライドだけを連続的に拡大縮小し
-// （25%〜400%）、スクロールできる範囲でカーソルの下の舞台の点を動かさない。素のホイールとキャンバスの外は今までどおり。
+// キャンバスの上の Ctrl+ホイール（トラックパッドのピンチも同じ形で届く）と、キャンバスの上の 2 本の指（touch）。Ctrl+ホイールは Chrome 自体の
+// 拡大を止めて、スライドだけを連続的に拡大縮小し、スクロールできる範囲でカーソルの下の舞台の点を動かさない。素のホイールとキャンバスの外は今までどおり。
+// 自由倍率の範囲は、下限が合わせる倍率と 25% の小さい方（view.ts の zoomFloor。スマホ幅で合わせた状態から動かしても 25% へ跳ばない）、上限が 400%。
+// 2 本指（キャンバス全体。スライドの上と灰色の部分。幅では切らない）: 指だけを数え（ペンとマウスは数えない）、間隔の比で自由倍率を連続に変え
+// （view.ts の pinchZoom。始めた時点の倍率と間隔が基準）、2 本指の中心の下の舞台の点を保ち、中心が動いた分も送る。指の相は 1 つの状態
+// （TouchPhase。idle / pinch / wait）に持つ。2 本目が来たら、直接テキスト編集を確定して閉じ、進行中のドラッグを確定せずに捨て（abortDrag。
+// 履歴に入れず、選択は 1 本目を置いた時点のまま）、灰色の部分の「触って離すと選択を外す」も取り消す。3 本目以降は無視し、1 本に戻っても
+// 全部離すまで何も始めない（wait）。未保存の確認の層・素材のアップロードの画面・メニューが開いている間と発表中は始めない（1 本目の押下の時点で
+// 開いていたら、その押下でメニューが閉じても始めない。それでも 2 本目でドラッグと灰色の部分の記録は捨て、wait にする）。
+// 拡大・縮小は見るための操作で、deck・履歴・保存の要否・選択・スライドとステップを変えない。
 // 選択した Ipe の図を開く口は、startEditor の引数 openFigure があるとき（Web 版）だけ出す。手元版は figure コマンドの案内だけを出す。
 // 共同編集の口（Web 版の src/web/sync.ts だけが使う。手元版は呼ばず、動きは今と同じ）:
 //   EditorHandle の snapshot（今の deck、最後に読んだ・保存した deck、版、操作中か）、adopt（外の版と合流した deck を履歴の始めにし、
@@ -84,9 +94,11 @@
 //   body[data-narrow="1" | "0"]              狭い画面か（幅 < 960px）
 //   body[data-thumbs="open" | "closed"]      狭い画面でサムネイルの列を重ねて開いているか。[data-thumbs-toggle] がその開閉のボタン（aria-pressed）
 //   body[data-zoom-mode="fit" | "50" | … | "custom"]
-//                                            倍率の選び方（custom は Ctrl+ホイールの自由倍率）。[data-zoom-label] が実倍率の表示、[data-frame] の data-scale が実倍率
+//                                            倍率の選び方（custom は Ctrl+ホイールか 2 本指の自由倍率）。[data-zoom-label] が実倍率の表示、[data-frame] の data-scale が実倍率
 //   body[data-clipboard="1" | "0"]           ページ内のコピーがあるか
 //   body[data-text-editing="1" | "0"]        直接テキスト編集中か
+//   body[data-touch-phase="idle" | "pinch" | "wait"]
+//                                            キャンバスの上の指の相（idle は 0〜1 本の通常、pinch は 2 本指の拡大・縮小中、wait は全部離すまで何もしない）
 //   body[data-selected-count]                選んでいる要素の数
 //   body[data-current-step] と body[data-step-count]
 //                                            表示中のステップと、表示中のスライドのステップの数（ステップが 1 つのスライドでも 0 と 1）
@@ -100,15 +112,17 @@
 //   [data-action="present" | "export" | "pdf"]
 //                                            発表と、発表用 HTML の出力と、PDF の出力のボタン（門が断るときは disabled。発表用 HTML は接続口に exportHtml が
 //                                            あるときだけ見せる。PDF は両方の版で見せる。狭い画面では発表用 HTML と PDF のボタンを CSS で出さず、
-//                                            ファイルのメニューの同じ命令から届く）
+//                                            ファイルのメニューの同じ命令から届く）。ファイルのメニューの「PDF を出力（動画を含む）」（data-menu-item="pdf-video"）は
+//                                            同じ門で、動画を含める PDF をその 1 回だけ出す
 //   [data-action="export-deck"]              409 の競合中と、共同編集の未解決のコンフリクトの間だけ見える「deck.json を書き出す」
 //   [data-output-reason]                     発表・出力できない理由（出力が断られていれば出力の理由、そうでなければ発表の理由）
 //   body[data-output-refused]                発表・出力の入口が outputGate に断られた回数
 //   body[data-output-pending="1" | "0"]      発表・出力の待ち（検証の応答が届いたら判定し直す）
 //   body[data-export-count] と body[data-export-result="ok" | "refused"]
 //                                            出力の答えが出た回数と、最後の答え（ok ならダウンロードした）
-//   body[data-pdf-count]                     PDF の出力で印刷（window.print）を呼んだ回数。印刷層は body の直下の [data-print-layer]（print.ts）
-//   style[data-print-paper]                  名前の無いページの紙（960pt × 540pt）。印刷層がある間だけ media が print（ほかは not all。print.ts）
+//   body[data-pdf-count] と body[data-pdf-result="ok" | "refused" | "failed"]
+//                                            PDF の出力の答えが出た回数と、最後の答え（ok ならダウンロードした）。測る層は body の直下の [data-print-layer]
+//   body[data-pdf-busy="1"]                  PDF を作っている間だけ付く（その間は PDF の入口を押せない）
 //   body[data-autosave-count] と body[data-autosave-result="saved" | "unchanged" | "blocked" | "conflict" | "failed"]
 //                                            自動保存の口が呼ばれて答えが出た回数と、最後の答え
 //   body[data-sync-state="idle" | "merged" | "conflict" | "error"]、body[data-sync-checks]、body[data-sync-merges]
@@ -163,7 +177,7 @@
 //   複製・コピーと貼り付け・削除・微移動は、選んでいる要素の全部に効く。
 //   選択が無いときの下キーは次のステップ（最後のステップなら次のスライドのステップ 0）、上キーは前のステップ（ステップ 0 なら前のスライドの
 //   最後のステップ）。デッキの両端では動かない。修飾キー付き、Ipe のパネルを開いている間（body[data-ipe-panel] が open か expanded）は移らない。
-//   キャンバスの上の Ctrl+ホイールでスライドだけを拡大縮小する。
+//   キャンバスの上の Ctrl+ホイールでスライドだけを拡大縮小する（キャンバスの上の 2 本指も同じ。キーではない）。
 import { applyStaticStep, expandPlayerSeries, pauseVideos } from "../player/runtime.js";
 import { startPresentation } from "./present.js";
                                                                              
@@ -182,14 +196,19 @@ import {
 } from "./ops.js";
                                                            
 import { buildPrintLayer, printReady, removePrintLayer } from "./print.js";
+import { measurePdf } from "./pdf-measure.js";
+import { drawPdf } from "./pdf-draw.js";
+import { embedPlan, refusalsText } from "./pdf-list.js";
+                                              
+import { addPosters, readVideos } from "./pdf-video.js";
 import {
   arrangeElements, boundsOf, copyElements, deleteElements, distributeElements, duplicateElements, effectiveTextAlign, marqueeHits, moveElements,
   pasteElements, reorderElements, setTextAlign, snapMoveGroup, toggleIds,
 } from "./select.js";
                                                                          
 import {
-  FIT_MARGIN, PANEL_TABS, ZOOM_CHOICES, anchoredScroll, hhmm, keepPosition, saveStatus, settlePosition, stepNeighbor, togglePanel, wheelZoom, zoomLabel,
-  zoomModeName, zoomScale,
+  FIT_MARGIN, PANEL_TABS, ZOOM_CHOICES, anchoredScroll, hhmm, keepPosition, pinchZoom, saveStatus, settlePosition, stepNeighbor, togglePanel, wheelZoom,
+  zoomFloor, zoomLabel, zoomModeName, zoomScale,
 } from "./view.js";
                                                     
 import { formatDeck } from "./format.js";
@@ -290,14 +309,16 @@ function mark(key        , value        )       {
  *   resize:  1 つの要素のハンドルのリサイズ
  *   marquee: 空き場所からの枠ドラッグ。multi は Ctrl か Cmd を押して始めたか、base は始める前の選択（multi のときだけ）、hits は今ぶつかっている要素
  *   text:    文章の字の上から始めた文字の選択（直接テキスト編集の中。要素は動かさず、deck も変えない）
+ * pointerId は押したポインタの番号。動きと離しは同じ番号のものだけを受ける（別のポインタが同じドラッグに流れ込まない）。
  * client は押した点の画面座標（DRAG_MIN の判定）、moved はその下限を超えたか。
  */
-           
+                                     
                                                                                                  
                                                                                                                                                                                                      
                                                                                                     
                                                                                                                                             
-                     
+                    
+  
 
 /** 文言の種類（成功・失敗・その他）。[data-message] の data-message-kind に出し、色を決める。 */
                                                    
@@ -372,6 +393,12 @@ const freshState = () => ({
   outputRefused: 0,
   exports: 0,
   pdfs: 0,
+  /** PDF を作っている（二重に押せない）。デッキを閉じると freshState で戻る。 */
+  pdfBusy: false,
+  /** 次の PDF の出力で動画そのものを含めるか（PDF の入口を押すたびに上書きする。含めるのは「PDF を出力（動画を含む）」だけ）。 */
+  pdfVideo: false,
+  /** 読み込んだデッキの ID（PDF のファイル名 <ID>.pdf に使う）。 */
+  deckId: "",
   /** 選んだ表の対象のセル（最後に押したセル。行と列は 0 始まり）。表を 1 つだけ選んでいる間だけ持つ。 */
   tableCell: undefined                                                        ,
   autosaves: 0,
@@ -443,6 +470,7 @@ async function requestRender()                {
   refreshPanels();
   syncIpeRealSize();
   body.dataset.loaded = "1";
+  mark("touchPhase", touchPhase.kind);
   if (S.pending) settlePending();
   if (S.outputPending !== undefined) settleOutput();
 }
@@ -493,7 +521,7 @@ function refuse(reason        )       {
 /** 倍率を決めて、舞台の寸法の箱を置く。合わせる（fit）以外の倍率で舞台がキャンバスより大きければ、キャンバスがスクロールする。 */
 function layout()       {
   if (S.theme === undefined) return;
-  // 印刷（PDF の出力）の間は画面の部品が display:none で大きさ 0 になる。そのときは倍率を置き直さない（印刷の後も前の倍率のまま）。
+  // キャンバスが display:none で大きさ 0 のときは倍率を置き直さない（前の倍率のまま）。
   if (canvas.clientWidth === 0 && canvas.clientHeight === 0) return;
   const { width, height } = S.theme.stage;
   for (let pass = 0; pass < 2; pass++) {
@@ -519,7 +547,7 @@ function layout()       {
   for (const item of document.querySelectorAll             ("[data-zoom-choice]")) item.setAttribute("aria-checked", String(item.dataset.zoomChoice === String(S.zoom)));
 }
 
-/** 倍率の入口。倍率を変えるのはここだけ。 */
+/** メニューの倍率の入口（舞台を中央に置き直す）。自由倍率は zoomAround（Ctrl+ホイールと 2 本指）が変える。 */
 function setZoom(mode          )       {
   S.zoom = mode;
   layout();
@@ -529,8 +557,42 @@ function setZoom(mode          )       {
 }
 
 /**
- * キャンバスの上の Ctrl+ホイール（ピンチも Chrome では同じ形で届く）。Chrome 自体の拡大を止めて、スライドだけを自由倍率で拡大縮小し、
- * スクロールできる範囲でカーソルの下の舞台の点を動かさない。素のホイールは何もせずスクロールに任せる。
+ * 自由倍率の下限（view.ts の zoomFloor）。合わせる倍率は、スクロールバーが無いときのキャンバスの内側の寸法から出す
+ * （clientWidth は拡大中にスクロールバーの分だけ小さくなり、下限が合わせる倍率より下がるので使わない。キャンバスの枠線は左右・上下で同じ）。
+ */
+function zoomFloorNow()         {
+  const { width, height } = S.theme.stage;
+  const inner = { w: canvas.offsetWidth - 2 * canvas.clientLeft, h: canvas.offsetHeight - 2 * canvas.clientTop };
+  return zoomFloor(zoomScale("fit", inner, { w: width, h: height }));
+}
+
+/** 画面座標の点の、キャンバスの左上（枠線の内側）からの位置。 */
+function canvasPoint(client        )         {
+  const box = canvas.getBoundingClientRect();
+  return [client[0] - box.left - canvas.clientLeft, client[1] - box.top - canvas.clientTop];
+}
+
+/**
+ * 自由倍率の入口（Ctrl+ホイールと 2 本指）。倍率を after にし、キャンバスの点 from（キャンバスの左上から）の下にあった舞台の点を、点 to の下へ
+ * 送る（anchoredScroll から to − from の分を引く。範囲の外への寄せはブラウザに任せる）。倍率が今と同じなら、選び方（S.zoom）を変えずに
+ * スクロールだけを送る（合わせた状態のまま下限で縮めても fit のまま）。
+ */
+function zoomAround(after        , from        , to        )       {
+  const before = S.scale;
+  const scroll         = [canvas.scrollLeft, canvas.scrollTop];
+  const offset = S.offset;
+  if (after !== before) {
+    S.zoom = { scale: after };
+    layout();
+  }
+  canvas.scrollLeft = anchoredScroll(scroll[0], from[0], offset[0], S.offset[0], before, after) - (to[0] - from[0]);
+  canvas.scrollTop = anchoredScroll(scroll[1], from[1], offset[1], S.offset[1], before, after) - (to[1] - from[1]);
+  drawOverlay();
+}
+
+/**
+ * キャンバスの上の Ctrl+ホイール（トラックパッドのピンチも Chrome では同じ形で届く）。Chrome 自体の拡大を止めて、スライドだけを自由倍率で
+ * 拡大縮小し（下限は zoomFloorNow、上限は 400%）、スクロールできる範囲でカーソルの下の舞台の点を動かさない。素のホイールは何もせずスクロールに任せる。
  */
 canvas.addEventListener("wheel", (e) => {
   if (!e.ctrlKey) return;
@@ -538,17 +600,10 @@ canvas.addEventListener("wheel", (e) => {
   if (S.theme === undefined) return;
   const px = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : e.deltaMode === WheelEvent.DOM_DELTA_PAGE ? canvas.clientHeight : 1;
   const before = S.scale;
-  const after = wheelZoom(before, e.deltaY * px);
+  const after = wheelZoom(before, e.deltaY * px, zoomFloorNow());
   if (after === before) return;
-  const box = canvas.getBoundingClientRect();
-  const cursor         = [e.clientX - box.left - canvas.clientLeft, e.clientY - box.top - canvas.clientTop];
-  const scroll         = [canvas.scrollLeft, canvas.scrollTop];
-  const offset = S.offset;
-  S.zoom = { scale: after };
-  layout();
-  canvas.scrollLeft = anchoredScroll(scroll[0], cursor[0], offset[0], S.offset[0], before, after);
-  canvas.scrollTop = anchoredScroll(scroll[1], cursor[1], offset[1], S.offset[1], before, after);
-  drawOverlay();
+  const cursor = canvasPoint([e.clientX, e.clientY]);
+  zoomAround(after, cursor, cursor);
 }, { passive: false });
 
 function showCanvas()       {
@@ -706,6 +761,10 @@ function spanRect(a        , b        )        {
 }
 
 frame.addEventListener("pointerdown", (e) => {
+  // 指の相が idle でない間（2 本指の拡大・縮小中と、全部離すまで）の指の押下は何もしない（新しいドラッグも選択も編集の確定も始めない）。
+  if (e.pointerType === "touch" && touchPhase.kind !== "idle") return;
+  // 別のポインタのドラッグが残っていたら、確定せずに捨ててから扱う（別のポインタが流れ込まず、離しの取りこぼしからも立ち直る）。
+  if (S.drag !== undefined && S.drag.pointerId !== e.pointerId) abortDrag();
   S.textEdit?.close(true);
   const slide = pslide();
   if (slide === undefined || e.button !== 0 || S.stale !== undefined) return;
@@ -720,7 +779,7 @@ frame.addEventListener("pointerdown", (e) => {
     const pel = playerElement(one);
     if (pel === undefined) return;
     const rect = frameRect(pel, S.step);
-    S.drag = { type: "resize", id: one, handle, rect, targets: snapTargets(S.theme, rawSlide(), slide, S.step, one), result: rect };
+    S.drag = { pointerId: e.pointerId, type: "resize", id: one, handle, rect, targets: snapTargets(S.theme, rawSlide(), slide, S.step, one), result: rect };
   } else {
     const id = hitTest(rawSlide(), slide, S.step, p, 4 / S.scale);
     // 複数選択の修飾は Ctrl（Mac では Cmd も）。Shift だけは修飾なしと同じに扱う。
@@ -730,7 +789,7 @@ frame.addEventListener("pointerdown", (e) => {
     if (id === undefined) {
       // 空き場所: 枠ドラッグを始める（動きが小さければ、離したときにクリックとして扱う）。
       const base = multi ? S.selected : [];
-      S.drag = { type: "marquee", start: p, client, multi, base, rect: spanRect(p, p), hits: [], moved: false };
+      S.drag = { pointerId: e.pointerId, type: "marquee", start: p, client, multi, base, rect: spanRect(p, p), hits: [], moved: false };
     } else if (multi) {
       // Ctrl・Cmd のクリックは選択の足し引きだけ（ドラッグは始めない）。
       select(toggleIds(S.selected, [id]));
@@ -740,7 +799,7 @@ frame.addEventListener("pointerdown", (e) => {
       select([id]);
       openDirect(id, caret);
       if (S.textEdit === undefined) return;
-      S.drag = { type: "text" };
+      S.drag = { pointerId: e.pointerId, type: "text" };
     } else if (member) {
       // 複数選択の中の要素: 全体の移動を始める（動かずに離したら、その 1 つだけを選ぶ）。
       const items = selectedItems(false);
@@ -748,7 +807,7 @@ frame.addEventListener("pointerdown", (e) => {
       const check = moveElements(deck(), S.slide, items, S.step, [0, 0]);
       const rects = items.map((it) => frameRect(it.pel, S.step));
       S.drag = {
-        type: "group", items, clicked: id, start: p, client, rects, bounds: boundsOf(rects), delta: [0, 0], moved: false,
+        pointerId: e.pointerId, type: "group", items, clicked: id, start: p, client, rects, bounds: boundsOf(rects), delta: [0, 0], moved: false,
         targets: snapTargets(S.theme, rawSlide(), slide, S.step, S.selected), blocked: check.ok ? undefined : check.reason,
       };
     } else {
@@ -759,7 +818,7 @@ frame.addEventListener("pointerdown", (e) => {
       const el = rawElement(id);
       const pel = playerElement(id);
       if (el === undefined || pel === undefined || !canEdit(el, S.step, "move").ok) return;
-      S.drag = { type: "move", id, start: p, rect: frameRect(pel, S.step), targets: snapTargets(S.theme, rawSlide(), slide, S.step, id), delta: [0, 0] };
+      S.drag = { pointerId: e.pointerId, type: "move", id, start: p, rect: frameRect(pel, S.step), targets: snapTargets(S.theme, rawSlide(), slide, S.step, id), delta: [0, 0] };
     }
   }
   frame.setPointerCapture(e.pointerId);
@@ -773,7 +832,7 @@ frame.addEventListener("mousedown", (e) => {
 
 frame.addEventListener("pointermove", (e) => {
   const drag = S.drag;
-  if (drag === undefined) return;
+  if (drag === undefined || drag.pointerId !== e.pointerId) return;
   if (drag.type === "text") {
     S.textEdit?.selectTo?.(e.clientX, e.clientY);
     return;
@@ -820,10 +879,12 @@ frame.addEventListener("pointermove", (e) => {
   }
 });
 
-function endDrag()       {
+/** ポインタ e の離しで、そのポインタのドラッグを確定する（番号が違う離しは何もしない）。 */
+function endDrag(e              )       {
   const drag = S.drag;
+  if (drag === undefined || drag.pointerId !== e.pointerId) return;
   S.drag = undefined;
-  if (drag === undefined || drag.type === "text") return;
+  if (drag.type === "text") return;
   if (drag.type === "marquee") {
     // 動きが小さければクリック: 選択を外す（Ctrl・Cmd なら保つ）。
     if (!drag.moved) select(drag.multi ? S.selected : []);
@@ -852,21 +913,45 @@ function endDrag()       {
   }
   idle();
 }
+/**
+ * 進行中のドラッグを確定せずに捨てる（2 本目の指、指の pointercancel、別のポインタの押下）。捕まえを放し、仮置きと枠・ガイドを元へ戻す
+ * （endDrag の「変わらなかった」枝と同じ showCanvas の経路）。deck・履歴・選択は変えない（commit・select・refuse を呼ばない）。
+ * 操作が終わったことは共同編集へ知らせる（endDrag と同じく idle）。
+ */
+function abortDrag()       {
+  const drag = S.drag;
+  if (drag === undefined) return;
+  S.drag = undefined;
+  if (frame.hasPointerCapture(drag.pointerId)) frame.releasePointerCapture(drag.pointerId);
+  showCanvas();
+  idle();
+}
+
 frame.addEventListener("pointerup", endDrag);
-frame.addEventListener("pointercancel", endDrag);
+// 取り消し（pointercancel）: 指はドラッグを確定せずに捨てる。マウスとペンは今までどおり離しと同じに確定する。
+frame.addEventListener("pointercancel", (e) => {
+  if (e.pointerType === "touch") {
+    if (S.drag?.pointerId === e.pointerId) abortDrag();
+  } else {
+    endDrag(e);
+  }
+});
 
 // ---- 灰色の部分（舞台の外のキャンバス） ----
 // 入口は DOM で決める: 押した先が舞台の枠（.ed-frame。枠からはみ出した選択のつまみを含む）の中なら frame の聞き手が扱い、ここは何もしない。
 // 座標で枠の外を判定しない。キャンバス自身のスクロールバーの上の押下も何もしない。どの入力でも、直接テキスト編集は確定して閉じる。
 //   マウス: 空き場所と同じ枠ドラッグを押した点から始める（以後は frame の聞き手。4px 未満の動きはクリックで、選択を外す。Ctrl・Cmd は保つ・足し引き）。
-//   指とペン: 押下の既定の動きもポインタの捕まえもしない（ドラッグはブラウザのスクロールに任せる。舞台は touch-action:none なので、
-//   拡大した舞台を指とペンで送れる場所は灰色の部分だけ）。触って離す（4px 未満の動きで、pointercancel が無い）と選択を外す。
+//   指とペン: 押下の既定の動きもポインタの捕まえもしない（ドラッグはブラウザのスクロールに任せる。キャンバスは touch-action:pan-x pan-y で、
+//   1 本指のスクロールはブラウザのまま、2 本指の拡大はブラウザに取られない。舞台は touch-action:none なので、拡大した舞台を指とペンで
+//   送れる場所は灰色の部分だけ）。触って離す（4px 未満の動きで、pointercancel が無い）と選択を外す。2 本指になったら、その記録（grayPress）は
+//   取り消し、指の相が idle に戻るまで、指の押下では新しい記録を作らない（下の「2 本指の拡大・縮小」）。
 
 /** 灰色の部分の指・ペンの押下。 */
 let grayPress                                                                   ;
 
 canvas.addEventListener("pointerdown", (e) => {
   if (!(e.target instanceof Node) || frame.contains(e.target)) return;
+  if (e.pointerType === "touch" && touchPhase.kind !== "idle") return;
   const box = canvas.getBoundingClientRect();
   if (e.clientX - box.left - canvas.clientLeft >= canvas.clientWidth || e.clientY - box.top - canvas.clientTop >= canvas.clientHeight) return;
   S.textEdit?.close(true);
@@ -876,9 +961,10 @@ canvas.addEventListener("pointerdown", (e) => {
     return;
   }
   if (e.button !== 0) return;
+  if (S.drag !== undefined && S.drag.pointerId !== e.pointerId) abortDrag();
   const p = toStage(e);
   const multi = e.ctrlKey || e.metaKey;
-  S.drag = { type: "marquee", start: p, client: [e.clientX, e.clientY], multi, base: multi ? S.selected : [], rect: spanRect(p, p), hits: [], moved: false };
+  S.drag = { pointerId: e.pointerId, type: "marquee", start: p, client: [e.clientX, e.clientY], multi, base: multi ? S.selected : [], rect: spanRect(p, p), hits: [], moved: false };
   frame.setPointerCapture(e.pointerId);
   e.preventDefault();
 });
@@ -894,6 +980,90 @@ canvas.addEventListener("pointerup", (e) => {
 canvas.addEventListener("pointercancel", (e) => {
   if (grayPress?.pointerId === e.pointerId) grayPress = undefined;
 });
+
+// ---- 2 本指の拡大・縮小（キャンバス全体。スライドの上と灰色の部分） ----
+// 数えるのは、キャンバスの中で押された指（pointerType が touch）だけ（ペンとマウスは数えない。幅では切らない）。聞き手は 4 つとも window の
+// capture に置く: 押下は、メニューを閉じる聞き手（menus.ts の closeOnOutside。document の capture）より先に門（メニューが開いているか）を読み、
+// 舞台の枠と灰色の部分の聞き手より先に相を進めるため。動き・離し・取り消しは、押した先が描き直しで DOM から外れても届くため。
+// 相の遷移:
+//   1 本目（idle）              押下の時点で門が立っていたか（blocked）を記録し、あとは通常の聞き手に任せる
+//   2 本目（idle）              直接テキスト編集を確定して閉じ、進行中のドラッグを捨て（abortDrag）、灰色の部分の記録を消す。そのうえで、
+//                               blocked か今の門が立っているか、読み込み前なら wait、そうでなければ pinch
+//   pinch・wait の間の押下      数えるだけ（3 本目以降は倍率に使わない。舞台の枠と灰色の部分の聞き手も指の押下では何もしない）
+//   pinch の 2 本の動き         始めた時点の倍率と間隔を基準に pinchZoom で倍率を決め、前の中心の下の点を今の中心の下へ送る（zoomAround）
+//   pinch の 2 本の離し・取り消し  wait（残った指では何も始め直さない）
+//   全部離した                  idle に戻し、blocked を下ろす
+// 取り消された指（pointercancel）も離しと同じに数から外す。倍率はその時点の値のまま残す（見るための操作で、戻すものが無い）。
+
+/** キャンバスの上の指の相。idle: 0〜1 本（通常の聞き手が扱う）。pinch: 2 本で拡大・縮小中。wait: 全部離すまで何もしない。 */
+                 
+                    
+                                                                                                            
+                     
+
+/** キャンバスの中で押されて、まだ離されていない指の番号と、今の画面座標。 */
+const fingers = new Map                ();
+let touchPhase             = { kind: "idle" };
+/** 1 本目の押下の時点で門（pinchGated）が立っていたか。全部離すと下ろす。 */
+let blocked = false;
+
+/** 2 本指の拡大・縮小を始めない間（未保存の確認の層、素材のアップロードの画面、メニュー、発表）。キー操作の扱いとそろえる。 */
+const pinchGated = () => S.leave !== undefined || uploadDialogOpen() || menuOpen() || S.presentation !== undefined;
+
+function setTouchPhase(next            )       {
+  touchPhase = next;
+  mark("touchPhase", next.kind);
+}
+
+const midpoint = (a        , b        )         => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+const distance = (a        , b        ) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+window.addEventListener("pointerdown", (e) => {
+  if (e.pointerType !== "touch" || !(e.target instanceof Node) || !canvas.contains(e.target)) return;
+  fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (touchPhase.kind !== "idle") return;
+  if (fingers.size === 1) {
+    blocked = pinchGated();
+    return;
+  }
+  S.textEdit?.close(true);
+  abortDrag();
+  grayPress = undefined;
+  if (blocked || pinchGated() || body.dataset.loaded !== "1") return setTouchPhase({ kind: "wait" });
+  const [[ida, a], [idb, b]] = [...fingers];
+  setTouchPhase({ kind: "pinch", ids: [ida, idb], startDist: distance(a, b), startScale: S.scale, center: midpoint(a, b) });
+}, true);
+
+window.addEventListener("pointermove", (e) => {
+  if (!fingers.has(e.pointerId)) return;
+  fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  const pinch = touchPhase;
+  if (pinch.kind !== "pinch" || !pinch.ids.includes(e.pointerId)) return;
+  const a = fingers.get(pinch.ids[0]) ;
+  const b = fingers.get(pinch.ids[1]) ;
+  const center = midpoint(a, b);
+  zoomAround(pinchZoom(pinch.startScale, pinch.startDist, distance(a, b), zoomFloorNow()), canvasPoint(pinch.center), canvasPoint(center));
+  pinch.center = center;
+}, true);
+
+/** 指の離しと取り消し。数から外し、pinch の 2 本のどちらかなら wait、全部離したら idle。 */
+function liftFinger(e              )       {
+  if (!fingers.delete(e.pointerId)) return;
+  if (fingers.size === 0) {
+    blocked = false;
+    setTouchPhase({ kind: "idle" });
+  } else if (touchPhase.kind === "pinch" && touchPhase.ids.includes(e.pointerId)) {
+    setTouchPhase({ kind: "wait" });
+  }
+}
+window.addEventListener("pointerup", liftFinger, true);
+window.addEventListener("pointercancel", liftFinger, true);
+
+// 残った 1 本のブラウザのスクロール（灰色の部分）は pointer の出来事を止めても止まらないので、touchmove を止める。止めるのは指が 2 本以上か、
+// 相が idle でない間（拡大・縮小の途中か、全部離すまで）だけ。1 本指だけの通常のスクロールは止めない。
+canvas.addEventListener("touchmove", (e) => {
+  if ((fingers.size >= 2 || touchPhase.kind !== "idle") && e.cancelable) e.preventDefault();
+}, { passive: false });
 
 // ---- 直接テキスト編集 ----
 
@@ -1109,9 +1279,9 @@ function applyShell()       {
   drawOverlay();
 }
 
-/** 今の画面幅を知らせる。印刷の間（印刷層がある、または印刷のメディア）は printing。 */
+/** 今の画面幅を知らせる。印刷のメディアの間は printing。 */
 function sendWidth()       {
-  dispatchShell({ type: "width", narrow: narrowQuery.matches, printing: body.hasAttribute("data-print-active") || printQuery.matches });
+  dispatchShell({ type: "width", narrow: narrowQuery.matches, printing: printQuery.matches });
 }
 
 thumbsToggle.addEventListener("click", () => dispatchShell({ type: "toggle-thumbs" }));
@@ -1621,7 +1791,8 @@ const COMMANDS                                                                = 
   redo: { run: () => travel(redo(S.history)), enabled: () => S.history.future.length > 0 },
   present: { run: () => requestOutput("present"), enabled: () => !presentButton.disabled },
   export: { run: () => requestOutput("export"), enabled: () => !exportButton.hidden && !exportButton.disabled },
-  pdf: { run: () => requestOutput("pdf"), enabled: () => !pdfButton.disabled },
+  pdf: { run: () => requestPdf(false), enabled: () => !pdfButton.disabled },
+  "pdf-video": { run: () => requestPdf(true), enabled: () => !pdfButton.disabled },
   "select-all": { run: selectAll, enabled: ready },
   copy: { run: copySelected, enabled: hasSelection },
   paste: { run: paste, enabled: () => S.clip !== undefined && ready() },
@@ -1678,7 +1849,7 @@ function buildMenus()       {
   const menus                                                       = [
     { name: "file", label: "ファイル", items: [
       ...(editorOptions.onLeave !== undefined ? [cmd("back-to-decks", "デッキ一覧へ戻る")] : []),
-      cmd("save", "保存", "Ctrl+S"), ...(web ? [cmd("export", "発表用 HTML を出力")] : []), cmd("pdf", "PDF を出力"), "sep", cmd("present", "スライドショー"),
+      cmd("save", "保存", "Ctrl+S"), ...(web ? [cmd("export", "発表用 HTML を出力")] : []), cmd("pdf", "PDF を出力"), cmd("pdf-video", "PDF を出力（動画を含む）"), "sep", cmd("present", "スライドショー"),
     ] },
     { name: "edit", label: "編集", items: [
       cmd("undo", "元に戻す", "Ctrl+Z"), cmd("redo", "やり直す", "Ctrl+Shift+Z"), "sep",
@@ -1973,7 +2144,7 @@ function refreshOutput()       {
   const pdf = outputGate("pdf", outputState());
   presentButton.disabled = present.do === "refuse" || S.presentation !== undefined;
   exportButton.disabled = exported.do === "refuse";
-  pdfButton.disabled = pdf.do === "refuse";
+  pdfButton.disabled = pdf.do === "refuse" || S.pdfBusy;
   // 出力（発表用 HTML。無い版では PDF）が断られていれば出力の理由、そうでなければ発表の理由。
   const out = exportButton.hidden ? pdf : exported;
   const reason = out.do === "refuse" ? out.reason : present.do === "refuse" ? present.reason : "";
@@ -1991,6 +2162,12 @@ function requestOutput(kind            )       {
   const focused = document.activeElement;
   if (focused instanceof HTMLElement && focused !== body) focused.blur();
   judgeOutput(kind);
+}
+
+/** PDF の出力の入口（video は動画そのものを含めるか。その 1 回だけに効き、検証待ちをまたいでも同じ値で走る）。門は requestOutput("pdf") のまま。 */
+function requestPdf(video         )       {
+  S.pdfVideo = video;
+  requestOutput("pdf");
 }
 
 /** 発表・出力を outputGate にかける（入口と、待ちの決着の両方）。 */
@@ -2054,32 +2231,74 @@ async function runExport()                {
 }
 
 /**
- * PDF の出力: 最後の検証が返した舞台から印刷層を作り、書体と画像の準備を待って、ブラウザの印刷を開く（保存先に「PDF に保存」を選ぶ）。
- * 印刷が終わったら（afterprint）層を片付ける。保存はせず、エディタの状態は変えない。
+ * PDF の出力: 押した時点の舞台・プレイヤー用データ・deck・ID・動画を含めるか（S.pdfVideo）を写し、測る層を作って見えている動画に静止画を置き
+ * （pdf-video.ts）、書体と画像の準備を待ち、測って層を片付け、含めるときだけ動画のバイト列を読んで、接続口の材料で描いて <ID>.pdf を
+ * ダウンロードさせる。保存はせず、エディタの状態は変えない。生成中は二重に押せない（S.pdfBusy）。
+ * デッキを閉じた・開き直した（回の番号が変わった）ら、旗・目印・文言を触らずにやめる（層は自分の節点だけを消す）。
  */
 async function runPdf()                {
-  if (S.stageHtml === undefined || S.player === undefined) return;
+  if (S.pdfBusy || S.stageHtml === undefined || S.player === undefined) return;
   const mine = round;
-  const layer = buildPrintLayer(document, S.stageHtml, S.player);
-  await printReady(layer);
-  if (mine !== round) return removePrintLayer(document);
-  const done = () => {
-    window.removeEventListener("afterprint", done);
-    removePrintLayer(document);
-    // 印刷の間に知らせを止めていた画面幅を、層を片付けた後の幅で知らせ直す。
-    sendWidth();
-  };
-  window.addEventListener("afterprint", done);
+  const alive = () => mine === round;
+  const stageHtml = S.stageHtml;
+  const player = S.player;
+  // deck() は履歴の present の参照だが、写しは要らない: 操作（core.ts の record・undo・redo、ops.ts、web/merge.ts）はどれも新しい値を作って
+  // S.history を差し替えるだけで、present をその場で書き換えない。生成中の編集は、押した時点の snapshot に効かない。
+  const snapshot = deck();
+  const id = S.deckId;
+  const source = backend.pdf;
+  const video = S.pdfVideo;
+  S.pdfBusy = true;
+  body.dataset.pdfBusy = "1";
+  S.message = other("PDF を作っている…");
+  refreshSave();
+  let result                             ;
+  try {
+    const layer = buildPrintLayer(document, stageHtml, player);
+    let videos             = [];
+    let urls = new Map                ();
+    let measured;
+    try {
+      // 静止画の段も層の片付け（finally）の内側に置く（断り・上限超過・例外・やめたときも層を残さない）。
+      const posters = await addPosters(layer, snapshot, alive);
+      if (posters?.ok === true) {
+        ({ videos, urls } = posters);
+        await printReady(layer);
+      }
+      measured = !alive() || posters === undefined ? undefined : posters.ok ? await measurePdf(layer, snapshot) : posters;
+    } finally {
+      layer.remove();
+    }
+    if (!alive() || measured === undefined) return;
+    const media = measured.ok && video ? await readVideos(videos, urls, alive) : undefined;
+    if (!alive()) return;
+    const drawn = !measured.ok ? measured : media?.ok === false ? media
+      : await drawPdf(measured.list, source, snapshot.title, alive, embedPlan(videos, media?.ok === true ? media.media : undefined));
+    if (!alive() || drawn === undefined) return;
+    if (drawn.ok) {
+      download(`${id}.pdf`, drawn.bytes, "application/pdf");
+      S.message = success(`PDF を出力しました: ${id}.pdf`);
+      result = "ok";
+    } else {
+      S.message = failure(`PDF を出力しなかった: ${refusalsText(drawn.refusals)}`);
+      result = "refused";
+    }
+  } catch (e) {
+    if (!alive()) return;
+    S.message = failure(`PDF を出力しなかった: ${(e         ).message}`);
+    result = "failed";
+  }
+  S.pdfBusy = false;
+  delete body.dataset.pdfBusy;
   S.pdfs++;
   body.dataset.pdfCount = String(S.pdfs);
-  S.message = other("印刷の画面で、送り先に「PDF に保存」を選ぶ");
+  body.dataset.pdfResult = result;
   refreshSave();
-  window.print();
 }
 
-/** 文字列を、name のファイルとしてダウンロードさせる（Blob と <a download>）。 */
-function download(name        , text        , type        )       {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+/** 文字列かバイト列を、name のファイルとしてダウンロードさせる（Blob と <a download>）。 */
+function download(name        , content                     , type        )       {
+  const url = URL.createObjectURL(new Blob([content            ], { type }));
   const link = make("a", { href: url, download: name, hidden: true });
   body.append(link);
   link.click();
@@ -2198,7 +2417,7 @@ undoButton.addEventListener("click", () => travel(undo(S.history)));
 redoButton.addEventListener("click", () => travel(redo(S.history)));
 presentButton.addEventListener("click", () => requestOutput("present"));
 exportButton.addEventListener("click", () => requestOutput("export"));
-pdfButton.addEventListener("click", () => requestOutput("pdf"));
+pdfButton.addEventListener("click", () => requestPdf(false));
 exportDeckButton.addEventListener("click", exportDeck);
 
 // ---- デッキ一覧へ戻る（Web 版） ----
@@ -2309,15 +2528,15 @@ function leave()       {
 
 /** エディタが body に書く目印（読み込み前の状態へ戻すときに消す。narrow と thumbs は applyShell が書き直す）。 */
 const BODY_MARKS = [
-  "loaded", "renderRequested", "renderDone", "saveCount", "saveResult", "saveRefused", "savePending", "unsaved", "saveKind", "stale", "panelOpen",
+  "loaded", "renderRequested", "renderDone", "saveCount", "saveResult", "saveRefused", "savePending", "unsaved", "saveKind", "stale", "panelOpen", "pdfBusy", "pdfResult",
   "violationCount", "zoomMode", "clipboard", "textEditing", "selectedCount", "currentStep", "stepCount", "arrangeTo", "opRefused", "deckExportCount",
   "outputRefused", "outputPending", "exportCount", "exportResult", "pdfCount", "autosaveCount", "autosaveResult", "syncState", "syncChecks", "syncMerges",
-  "leaveConfirm",
+  "leaveConfirm", "touchPhase",
 ];
 
 /**
  * 今のデッキを閉じる（Web 版の一覧へ戻る）。メニュー・発表・直接編集・確認の層・アップロードの画面・印刷層を閉じ、状態を読み込み前へ戻し
- * （選択・履歴・倍率・開閉・コピー・文言・数え）、舞台・サムネイル・パネルの中身と body の目印を読み込み前へ戻す。回の番号を進めるので、
+ * （選択・履歴・倍率・開閉・コピー・文言・数え・指の相）、舞台・サムネイル・パネルの中身と body の目印を読み込み前へ戻す。回の番号を進めるので、
  * 閉じた回の EditorHandle の口と遅れて届く応答は何もしない。
  */
 function closeDeck()       {
@@ -2331,6 +2550,9 @@ function closeDeck()       {
   thumbs?.dispose();
   thumbs = undefined;
   grayPress = undefined;
+  fingers.clear();
+  touchPhase = { kind: "idle" };
+  blocked = false;
   editorOptions = {};
   Object.assign(S, freshState());
   for (const key of BODY_MARKS) delete body.dataset[key];
@@ -2478,6 +2700,7 @@ export async function startEditor(to               , opts                = {})  
   S.version = init.version;
   S.theme = init.theme;
   S.assets = init.assets;
+  S.deckId = init.id;
   part("deck-name").textContent = init.id;
   exportButton.hidden = backend.exportHtml === undefined;
   part('rail-tab="figures"').hidden = opts.openFigure === undefined;
