@@ -1,0 +1,10 @@
+dfa 2.0.0: package.json の license は MIT。パッケージに LICENSE のファイルは無い
+
+package.json の author: Devon Govett <devongovett@gmail.com>
+package.json の repository: git+ssh://git@github.com/devongovett/dfa.git
+
+パッケージにも上流リポジトリにも、LICENSE ファイル、MIT 部分の著作権表示、MIT の全文は無い。
+
+## License
+
+MIT

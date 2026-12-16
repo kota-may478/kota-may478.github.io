@@ -4,8 +4,9 @@
 // 中身:
 //   保存状態 saveStatus（kind と文言。優先は conflict → saving → failed → unsaved → saved）と、時刻の文言 hhmm
 //   右の作業パネルの開閉 togglePanel（同じタブで閉じ、別のタブで替える）
-//   倍率 ZOOM_CHOICES と zoomScale（合わせるときはキャンバスに収まる倍率）。Ctrl+ホイールの自由倍率（上下限 ZOOM_MIN〜ZOOM_MAX）の
-//   次の倍率 wheelZoom と、カーソルの下の舞台の点を保つスクロール量 anchoredScroll
+//   倍率 ZOOM_CHOICES と zoomScale（合わせるときはキャンバスに収まる倍率）。自由倍率（Ctrl+ホイールと 2 本指）の下限 zoomFloor
+//   （合わせる倍率と ZOOM_MIN の小さい方。上限は ZOOM_MAX）、Ctrl+ホイールの次の倍率 wheelZoom、2 本指の間隔の比からの倍率 pinchZoom と、
+//   カーソル（2 本指では中心）の下の舞台の点を保つスクロール量 anchoredScroll
 //   選択が無いときの上下キーの移り先 stepNeighbor（次・前のステップ。スライドの境目をまたぐ。デッキの両端では動かない）
 //   選択とステップの寄せ settlePosition（deck が変わった後に、スライド・ステップ・選択〔id の配列〕を範囲へ寄せる）と、
 //   外の版との合流の後にスライドを id で探して保つ keepPosition
@@ -66,14 +67,16 @@ export function togglePanel(open                      , tab          )          
 
 /** メニューの倍率の選び方（合わせると、離散の百分率）。 */
                                                            
-/** 倍率の選び方。メニューの選び方か、Ctrl+ホイールで決めた自由倍率（scale は実倍率）。 */
+/** 倍率の選び方。メニューの選び方か、Ctrl+ホイールか 2 本指で決めた自由倍率（scale は実倍率）。 */
                                                       
 export const ZOOM_CHOICES                        = ["fit", 50, 75, 100, 150, 200];
 /** 合わせるときに、キャンバスの縁に残す余白（px、片側）。 */
 export const FIT_MARGIN = 24;
-/** 自由倍率の下限と上限（25%〜400%）。 */
+/** 自由倍率の下限の既定と上限（25% と 400%）。下限は合わせる倍率がこれより小さければその倍率まで下がる（zoomFloor）。 */
 export const ZOOM_MIN = 0.25;
 export const ZOOM_MAX = 4;
+/** 2 本指の間隔として使える最小（px）。始めの間隔がこれ未満なら比を取らない（倍率を変えない）。 */
+export const PINCH_MIN_DIST = 1;
 /** ホイールの量（px）1 あたりの、倍率の対数の変わり方。ホイールの 1 刻み（100px）で約 1.22 倍（e^0.2）。 */
 export const WHEEL_RATE = 0.002;
 
@@ -88,13 +91,33 @@ export function zoomScale(mode          , canvas                          , stag
 /** 倍率の選び方の目印（body[data-zoom-mode]）。自由倍率は custom。 */
 export const zoomModeName = (mode          )         => (typeof mode === "object" ? "custom" : String(mode));
 
-/** Ctrl+ホイールの次の倍率。deltaY（px。正は縮小）に応じて掛け算で滑らかに変え、ZOOM_MIN〜ZOOM_MAX に収める。 */
-export function wheelZoom(scale        , deltaY        )         {
-  return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, scale * Math.exp(-deltaY * WHEEL_RATE)));
+/**
+ * 自由倍率の下限。fit は合わせる倍率（zoomScale("fit", …)）で、それと ZOOM_MIN の小さい方（スマホ幅で合わせた状態から動かしても
+ * 25% へ跳ばず、合わせるより小さくはならない）。fit が有限の正の数でなければ ZOOM_MIN。
+ */
+export function zoomFloor(fit        )         {
+  return Number.isFinite(fit) && fit > 0 ? Math.min(ZOOM_MIN, fit) : ZOOM_MIN;
+}
+
+const clampZoom = (scale        , floor        ) => Math.min(ZOOM_MAX, Math.max(floor, scale));
+
+/** Ctrl+ホイールの次の倍率。deltaY（px。正は縮小）に応じて掛け算で滑らかに変え、floor（既定は ZOOM_MIN）〜ZOOM_MAX に収める。 */
+export function wheelZoom(scale        , deltaY        , floor = ZOOM_MIN)         {
+  return clampZoom(scale * Math.exp(-deltaY * WHEEL_RATE), floor);
 }
 
 /**
- * 倍率を before から after に変えたとき、カーソルの下の舞台の点を動かさないスクロール量（1 つの軸）。
+ * 2 本指の倍率。始めた時点の倍率 startScale に、始めの間隔 startDist に対する今の間隔 dist の比を掛け、floor〜ZOOM_MAX に収める
+ * （増分を掛け重ねないので、同じ間隔に戻せば同じ倍率に戻る）。startDist が有限でないか PINCH_MIN_DIST 未満、dist が有限でないか負なら、
+ * 比を取らずに startScale を範囲に収めた値。dist が 0 なら比 0 として floor。
+ */
+export function pinchZoom(startScale        , startDist        , dist        , floor        )         {
+  if (!Number.isFinite(startDist) || startDist < PINCH_MIN_DIST || !Number.isFinite(dist) || dist < 0) return clampZoom(startScale, floor);
+  return clampZoom(startScale * (dist / startDist), floor);
+}
+
+/**
+ * 倍率を before から after に変えたとき、カーソル（2 本指では中心）の下の舞台の点を動かさないスクロール量（1 つの軸）。
  * scroll は今のスクロール量、cursor はキャンバスの左上からのカーソルの位置、offsetBefore / offsetAfter は変える前と後の
  * 舞台の箱の置き位置（スクロールする中身の左上から）。範囲の外への寄せはブラウザに任せる。
  */
