@@ -1,13 +1,19 @@
 // Ipe 図の実寸を測る純関数。ブラウザの束にも入るので node: は読まない。
+// 実寸は、第 1 ページの図を構成する点の外形（全部の点のいちばん小さい座標からいちばん大きい座標まで、pt）である。
+// どの点が入るかの基準は tools/slide-ipe/README.md の節「点の定義」で、このファイルはそれに従う
+// （Python の点検 tools/slide-ipe/ipe_check.py の figure_pages と同じ定義。違う判定は同じ節の表にある）。
+// 曲線の極値、文字の箱、線の太さ、矢じり、記号の大きさは点に入れない（描かれる形は外形から多少はみ出しうる）。
 
-/** 第 1 ページの全物体の外接矩形（pt）。測れない・読めないときはその旨。 */
+/** 外形を測れた（size）、点がグリッドに乗らない（off-grid）、測れない、読めない。size の値はグリッドにそろえた点の外形（pt）。 */
                        
                                                                                           
+                                                                          
                                             
                            
 
                                                                      
                                     
+                                         
 
                 
                
@@ -21,6 +27,8 @@ const TAU = 2 * Math.PI;
 const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
 // ページ直下で物体でないもの（測らない）
 const IGNORED = new Set(["layer", "view", "notes", "title", "section", "subsection"]);
+/** グリッドに乗っているとみなす幅（座標 ÷ グリッドが整数からこれ未満）。Python の点検の ON_GRID と同じ。 */
+const ON_GRID = 1e-4;
 
 // 測れないと分かった時点で投げ、ipeExtent で受ける
 class Unmeasurable {
@@ -53,8 +61,14 @@ const mul = (p     , c     )      => [
 
 const apply = (m     , [x, y]    )     => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
 
-/** Ipe の XML から第 1 ページの実寸を測る。 */
-export function ipeExtent(xml        )            {
+/** グリッドに乗っていれば、そろえた値（グリッドの整数倍）。乗っていなければ undefined。 */
+function snap(v        , gridPt        )                     {
+  const k = v / gridPt;
+  return Math.abs(k - Math.round(k)) < ON_GRID ? Math.round(k) * gridPt : undefined;
+}
+
+/** Ipe の XML から第 1 ページの実寸（点の外形）を測る。gridPt は点のグリッド（テーマの grid.ipeGridPt）。 */
+export function ipeExtent(xml        , gridPt        )            {
   const open = /<page\b([^>]*)>/.exec(xml);
   if (open === null) return { kind: "unreadable" };
   let body = "";
@@ -64,23 +78,23 @@ export function ipeExtent(xml        )            {
     if (end < 0) return { kind: "unreadable" };
     body = xml.slice(start, end);
   }
-  const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
-  const add = ([x, y]    ) => {
-    box.x0 = Math.min(box.x0, x);
-    box.y0 = Math.min(box.y0, y);
-    box.x1 = Math.max(box.x1, x);
-    box.y1 = Math.max(box.y1, y);
-  };
+  const points                                           = [];
+  const add      = ([x, y], what) => points.push({ what, x, y });
   try {
     const objects = parseBody(body).filter((n) => !IGNORED.has(n.name));
     if (objects.length === 0) fail("ページに物体が無い");
     for (const node of objects) measure(node, IDENTITY, add);
-    if (!(box.x0 <= box.x1 && box.y0 <= box.y1)) fail("ページに測れる点が無い");
+    if (points.length === 0) fail("ページに測れる点が無い");
   } catch (e) {
     if (e instanceof Unmeasurable) return { kind: "unmeasurable", reason: e.reason };
     throw e;
   }
-  return { kind: "size", ...box, w: box.x1 - box.x0, h: box.y1 - box.y0 };
+  const off = points.filter((p) => snap(p.x, gridPt) === undefined || snap(p.y, gridPt) === undefined);
+  if (off.length > 0) return { kind: "off-grid", points: off };
+  const xs = points.map((p) => snap(p.x, gridPt) );
+  const ys = points.map((p) => snap(p.y, gridPt) );
+  const [x0, y0, x1, y1] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  return { kind: "size", x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 };
 }
 
 // ページの中身を要素の木にする（正規表現で読む簡易版）
@@ -109,7 +123,7 @@ function parseBody(body        )         {
   return root.children;
 }
 
-function measure(node      , parent     , add                 )       {
+function measure(node      , parent     , add     )       {
   const m = node.attrs.matrix === undefined ? parent : mul(parent, matOf(node.attrs.matrix, `<${node.name}> の matrix`));
   switch (node.name) {
     case "group":
@@ -123,13 +137,13 @@ function measure(node      , parent     , add                 )       {
     case "image": {
       if (node.attrs.rect === undefined) fail("<image> に rect が無い");
       const [x0, y0, x1, y1] = nums(node.attrs.rect, 4, "<image> の rect");
-      for (const p of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]         ) add(apply(m, p));
+      for (const p of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]         ) add(apply(m, p), "corner");
       return;
     }
     case "use": {
       // 記号の大きさは入れず、置き場所を行列全体で写した 1 点だけ（transformations は記号の形にしか効かない）
       const pos = nums(node.attrs.pos ?? "0 0", 2, "<use> の pos")                 ;
-      add(apply(m, pos));
+      add(apply(m, pos), "position");
       return;
     }
     default:
@@ -137,103 +151,35 @@ function measure(node      , parent     , add                 )       {
   }
 }
 
-// text の箱の座標（pos と同じ座標系）を頁へ写す行列。pos は m の全体で o = m(pos) へ写り、
-// 箱の形には transformations で残す線形部分 L だけが効く（o + L(p − pos)。Ipe の Painter::untransform と同じ）。
-function placement(m     , [px, py]    , transformations                    )      {
-  let l                                           ;
-  switch (transformations ?? "affine") {
-    case "affine":
-      l = [m[0], m[1], m[2], m[3]];
-      break;
-    case "translations":
-      l = [1, 0, 0, 1];
-      break;
-    case "rigid": {
-      const a = Math.atan2(m[1], m[0]);
-      l = [Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a)];
-      break;
-    }
-    default:
-      return fail(`<text> の transformations「${transformations}」が分からない`);
-  }
-  const [ox, oy] = apply(m, [px, py]);
-  return [l[0], l[1], l[2], l[3], ox - (l[0] * px + l[2] * py), oy - (l[1] * px + l[3] * py)];
-}
-
-function textPoints(attrs                        , m     , add                 )       {
+// text は pos を行列全体で写した 1 点だけ（箱の幅・高さ・深さ、halign、valign、transformations は点に入れない）。
+// 属性の値の読めなさは、今までどおり「測れない」とする（測れる図の範囲を変えない）。
+function textPoints(attrs                        , m     , add     )       {
   if (attrs.pos === undefined) fail("<text> に pos が無い");
-  const [px, py] = nums(attrs.pos, 2, "<text> の pos");
-  const place = placement(m, [px, py], attrs.transformations);
-  if (attrs.width === undefined || attrs.height === undefined || attrs.depth === undefined) {
-    add(apply(m, [px, py]));
-    return;
+  const pos = nums(attrs.pos, 2, "<text> の pos")                 ;
+  if (!["affine", "translations", "rigid"].includes(attrs.transformations ?? "affine")) {
+    fail(`<text> の transformations「${attrs.transformations}」が分からない`);
   }
-  const [w] = nums(attrs.width, 1, "<text> の width");
-  const [ht] = nums(attrs.height, 1, "<text> の height");
-  const [dp] = nums(attrs.depth, 1, "<text> の depth");
-  const total = ht + dp;
-  const xs                     = { left: [px, px + w], center: [px - w / 2, px + w / 2], right: [px - w, px] };
-  const ys                     = {
-    baseline: [py - dp, py + ht],
-    bottom: [py, py + total],
-    top: [py - total, py],
-    center: [py - total / 2, py + total / 2],
-  };
-  const halign = attrs.halign ?? "left";
-  const valign = attrs.valign ?? "baseline";
-  if (!Object.hasOwn(xs, halign)) fail(`<text> の halign「${halign}」が分からない`);
-  if (!Object.hasOwn(ys, valign)) fail(`<text> の valign「${valign}」が分からない`);
-  const [x0, x1] = xs[halign];
-  const [y0, y1] = ys[valign];
-  for (const p of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]         ) add(apply(place, p));
-}
-
-// 3 次ベジエの 1 軸の導関数が 0 になる t（0 < t < 1）
-function cubicRoots(p0        , p1        , p2        , p3        )           {
-  const a = -p0 + 3 * p1 - 3 * p2 + p3;
-  const b = 2 * (p0 - 2 * p1 + p2);
-  const c = p1 - p0;
-  const disc = b * b - 4 * a * c;
-  if (disc < 0) return [];
-  // 桁落ちしない解の公式
-  const q = -(b + (b < 0 ? -1 : 1) * Math.sqrt(disc)) / 2;
-  const ts = [];
-  if (a !== 0) ts.push(q / a);
-  if (q !== 0) ts.push(c / q);
-  return ts.filter((t) => t > 0 && t < 1);
-}
-
-// 2 次ベジエの 1 軸の導関数が 0 になる t（0 < t < 1）
-function quadRoots(p0        , p1        , p2        )           {
-  const den = p0 - 2 * p1 + p2;
-  if (den === 0) return [];
-  const t = (p0 - p1) / den;
-  return t > 0 && t < 1 ? [t] : [];
-}
-
-function cubicAt(p               , t        )     {
-  const s = 1 - t;
-  const k = [s * s * s, 3 * s * s * t, 3 * s * t * t, t * t * t];
-  return [0, 1].map((i) => k.reduce((sum, ki, j) => sum + ki * p[j][i], 0))                 ;
-}
-
-function quadAt(p               , t        )     {
-  const s = 1 - t;
-  const k = [s * s, 2 * s * t, t * t];
-  return [0, 1].map((i) => k.reduce((sum, ki, j) => sum + ki * p[j][i], 0))                 ;
-}
-
-// 制御点を先に写し（アフィン写像でベジエはベジエのまま）、写した先で極値を取る
-function bezierPoints(raw               , m     , add                 )       {
-  const p = raw.map((q) => apply(m, q));
-  add(p[p.length - 1]);
-  for (const i of [0, 1]) {
-    const ts = p.length === 4 ? cubicRoots(p[0][i], p[1][i], p[2][i], p[3][i]) : quadRoots(p[0][i], p[1][i], p[2][i]);
-    for (const t of ts) add(p.length === 4 ? cubicAt(p, t) : quadAt(p, t));
+  if (attrs.width !== undefined && attrs.height !== undefined && attrs.depth !== undefined) {
+    nums(attrs.width, 1, "<text> の width");
+    nums(attrs.height, 1, "<text> の height");
+    nums(attrs.depth, 1, "<text> の depth");
+    const halign = attrs.halign ?? "left";
+    const valign = attrs.valign ?? "baseline";
+    if (!["left", "center", "right"].includes(halign)) fail(`<text> の halign「${halign}」が分からない`);
+    if (!["baseline", "bottom", "top", "center"].includes(valign)) fail(`<text> の valign「${valign}」が分からない`);
   }
+  add(apply(m, pos), "position");
 }
 
 const mod = (x        ) => ((x % TAU) + TAU) % TAU;
+
+// 共役直径の端（単位円の上の媒介変数の角 0、π/2、π、3π/2 の点）
+const DIAMETER_ENDS                                     = [
+  [0, [1, 0]],
+  [Math.PI / 2, [0, 1]],
+  [Math.PI, [-1, 0]],
+  [(3 * Math.PI) / 2, [0, -1]],
+];
 
 // 円弧。単位円の上で角 alpha から beta へ反時計回りに進む
 // （行列式が負なら描かれた向きは時計回りになるが、それは行列が勝手に担う）
@@ -243,15 +189,14 @@ const mod = (x        ) => ((x % TAU) + TAU) % TAU;
 //   "-10 0 m 10 0 0 10 0 0 10 0 a" は [-10.75, -10.75, 10.75, 0.75]（逆の端からも反時計回りで y = -10 を通る）
 //   "10 0 m 10 0 0 -10 0 0 -10 0 a" は [-10.75, -10.75, 10.75, 0.75]（行列式が負。描かれた向きは時計回り）
 // Ipe の C++ の Arc の定義そのものは、リポジトリにも手元にも写しが無く読んでいない（取りに行っていない）。
-function arcPoints(from    , to    , ellipse     , m     , add                 )       {
+// 点は、終点と、弧の上にある共役直径の端（始点は前の演算子の点としてもう入っている）。
+function arcPoints(from    , to    , ellipse     , m     , add     )       {
   const e = mul(m, ellipse);
   const [a, b, c, d, tx, ty] = e;
   const det = a * d - b * c;
   if (!(Math.abs(det) > 1e-12 * (a * a + b * b + c * c + d * d))) fail("path の円弧 a の行列が特異（行列式がほぼ 0）で測れない");
   const start = apply(m, from);
   const end = apply(m, to);
-  add(start);
-  add(end);
   // 逆行列で単位円に戻して角を取る
   const angle = ([x, y]    ) => {
     const [dx, dy] = [x - tx, y - ty];
@@ -259,16 +204,13 @@ function arcPoints(from    , to    , ellipse     , m     , add                 )
   };
   const alpha = angle(start);
   const sweep = mod(angle(end) - alpha);
-  if (sweep === 0) return;
-  // 描かれた x が極値になる角と、y が極値になる角
-  const tx0 = Math.atan2(c, a);
-  const ty0 = Math.atan2(d, b);
-  for (const theta of [tx0, tx0 + Math.PI, ty0, ty0 + Math.PI]) {
-    if (mod(theta - alpha) < sweep) add(apply(e, [Math.cos(theta), Math.sin(theta)]));
+  if (sweep !== 0) {
+    for (const [theta, u] of DIAMETER_ENDS) if (mod(theta - alpha) < sweep) add(apply(e, u), "diameter end");
   }
+  add(end, "arc end");
 }
 
-function pathPoints(text        , m     , add                 )       {
+function pathPoints(text        , m     , add     )       {
   let args           = [];
   let cur                ;
   for (const token of text.trim().split(/\s+/).filter((s) => s !== "")) {
@@ -294,14 +236,16 @@ function pathPoints(text        , m     , add                 )       {
         need(2);
         if (token === "l") here();
         cur = [given[0], given[1]];
-        add(apply(m, cur));
+        add(apply(m, cur), "point");
         break;
       case "h":
         need(0);
         break;
       case "q":
         need(4);
-        bezierPoints([here(), ...pts(0)], m, add);
+        here();
+        // 制御点と終点（曲線の極値は入れない）
+        for (const p of pts(0)) add(apply(m, p), "point");
         cur = [given[2], given[3]];
         break;
       case "c":
@@ -309,15 +253,15 @@ function pathPoints(text        , m     , add                 )       {
         if (given.length !== 6 && given.length !== 4) {
           fail(`path の c に数が ${given.length} 個ある（3 点か 2 点でないスプラインは測れない）`);
         }
-        bezierPoints([here(), ...pts(0)], m, add);
+        here();
+        for (const p of pts(0)) add(apply(m, p), "point");
         cur = [given[given.length - 2], given[given.length - 1]];
         break;
       case "e": {
         need(6);
-        const [a, b, c, d, tx, ty] = mul(m, given                  );
-        const [rx, ry] = [Math.hypot(a, c), Math.hypot(b, d)];
-        add([tx - rx, ty - ry]);
-        add([tx + rx, ty + ry]);
+        // 共役直径の端 4 点（中心と曲線の極値は入れない）
+        const e = mul(m, given                  );
+        for (const [, u] of DIAMETER_ENDS) add(apply(e, u), "diameter end");
         break;
       }
       case "a": {

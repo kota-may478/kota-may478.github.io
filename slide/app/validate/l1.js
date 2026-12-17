@@ -2,8 +2,10 @@
 // ここが外部データの境界であり、通ったデータは以降 RawDeck / Theme として信頼する。
 import { readFileSync } from "../web/shim/fs.js";
 import { Ajv2020,                                         } from "../../vendor/ajv2020.js";
+import { gridSteps, rectProblems } from "../model/grid.js";
 import { InputError } from "../model/load.js";
-                                                                                    
+import { anchoredRect } from "../model/resolve.js";
+                                                                                          
                                              
 
 const ajv = new Ajv2020({ allErrors: true, strict: true, strictTypes: false, strictRequired: false });
@@ -33,12 +35,47 @@ function describe(e             )         {
   return `スキーマに合わない: ${where} ${e.message}${allowed}${extra}`;
 }
 
-/** 規則 schema。合格なら json は RawDeck として扱える。 */
+/** 廃止した anchor の値。 */
+const RETIRED_ANCHOR = "baseline-start";
+/** 廃止した anchor の、スキーマに通すための置き換え（入力そのものは変えない）。 */
+const STAND_IN_ANCHOR = "top-left";
+
+/** 規則 baseline-start の文言。 */
+export const BASELINE_START_MESSAGE =
+  "anchor の baseline-start は廃止した。文字ブロックの標準 9 点（top-left、top、top-right、left、center、right、bottom-left、bottom、bottom-right）のどれかに書き換える";
+
+/** anchor に baseline-start を書いた要素の位置（スライドと要素の添字）。 */
+function retiredAnchors(json         )                                       {
+  const slides = (json                               )?.slides;
+  if (!Array.isArray(slides)) return [];
+  return slides.flatMap((slide, i) => {
+    const elements = (slide                                 )?.elements;
+    if (!Array.isArray(elements)) return [];
+    return elements.flatMap((el, j) => ((el                               )?.anchor === RETIRED_ANCHOR ? [{ slide: i, element: j }] : []));
+  });
+}
+
+/**
+ * 規則 schema と baseline-start。合格なら json は RawDeck として扱える。
+ * anchor の baseline-start は、Ajv の enum の誤り（共通と text の 2 か所に掛かる）ではなく、規則 baseline-start の 1 要素 1 件で名指しする。
+ * そのため、baseline-start を標準の値に置き換えた写しをスキーマに通し、ほかのスキーマ違反は今までどおり出す。名指しは一覧の先頭に置く。
+ */
 export function checkDeckSchema(json         )              {
-  if (validateDeckSchema(json)) return [];
-  return (validateDeckSchema.errors ?? [])
+  const retired = retiredAnchors(json);
+  let target = json;
+  if (retired.length > 0) {
+    const copy = structuredClone(json)                                                    ;
+    for (const { slide, element } of retired) copy.slides[slide].elements[element].anchor = STAND_IN_ANCHOR;
+    target = copy;
+  }
+  const named              = retired.map(({ slide, element }) => ({
+    level: "L1", rule: "baseline-start", ...locate(json, `/slides/${slide}/elements/${element}`), message: BASELINE_START_MESSAGE,
+  }));
+  if (validateDeckSchema(target)) return named;
+  const schema = (validateDeckSchema.errors ?? [])
     .filter((e) => e.keyword !== "if")
-    .map((e) => ({ level: "L1", rule: "schema", ...locate(json, e.instancePath), message: describe(e) }));
+    .map((e)            => ({ level: "L1", rule: "schema", ...locate(json, e.instancePath), message: describe(e) }));
+  return [...named, ...schema];
 }
 
 /** theme.json を Theme にする。テーマの誤りはデッキの違反ではなく読めない入力として扱う。 */
@@ -57,7 +94,33 @@ export function parseTheme(json         , path        )        {
   if (missing.length > 0) throw new InputError(`theme が無いトークンを参照している: ${path}: ${missing.join(", ")}`);
   const names = animationNameProblems(theme);
   if (names.length > 0) throw new InputError(`theme の animation が無い名前を参照している: ${path}: ${names.join(", ")}`);
+  const grid = gridProblems(theme);
+  if (grid.length > 0) throw new InputError(`theme がグリッドに乗らない: ${path}: ${grid.join("、")}`);
   return theme;
+}
+
+/**
+ * テーマ自体のグリッドの検査。全レイアウトの全スロットと、ページ番号の枠（anchoredRect の後の矩形）が、
+ * 位置は 1 pt、幅と高さは偶数 pt の刻みに乗ること。grid.pitch が stage.unitsPerPt（1 pt）に等しいこと。
+ * grid.ipeGridPt（Ipe の図の点のグリッド、pt）が、スライドの位置のグリッドと同じ 1 pt であること。
+ * 舞台の寸法、文字の内側余白、表の cellPadding、線の太さは見ない。外れた枠と項目と値の説明を返す。
+ */
+function gridProblems(theme       )           {
+  const { unitsPerPt } = theme.stage;
+  const g = gridSteps(unitsPerPt);
+  const out           = [];
+  const check = (where        , r      ) => {
+    for (const f of rectProblems(r, g)) out.push(`${where} の ${f}=${r[f]}`);
+  };
+  for (const [layout, { slots }] of Object.entries(theme.layouts)) {
+    for (const [name, slot] of Object.entries(slots)) check(`レイアウト ${layout} のスロット ${name}`, slot);
+  }
+  const p = theme.pageNumber;
+  check("ページ番号の枠", anchoredRect(p.anchor, p.x, p.y, p.w, p.h));
+  if (theme.grid.pitch !== unitsPerPt) out.push(`grid.pitch=${theme.grid.pitch}（stage.unitsPerPt=${unitsPerPt} であること）`);
+  // Ipe の図の点のグリッド（pt）は、スライドの位置のグリッド（1 pt）と同じであること
+  if (theme.grid.ipeGridPt !== g.pos / unitsPerPt) out.push(`grid.ipeGridPt=${theme.grid.ipeGridPt}（スライドの位置のグリッドと同じ ${g.pos / unitsPerPt} pt であること）`);
+  return out;
 }
 
 /** animation の easing・stepEasing・defaults が指す名前の実在。無い名前の説明を返す。 */

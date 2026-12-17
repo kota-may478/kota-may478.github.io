@@ -1,5 +1,5 @@
 // デッキのエディタの、スライドと要素の操作（純関数）。ブラウザ（app.ts）と Node（テスト）の両方で動く。
-// core.ts と同じく、値として import するのは ./core.ts、../player/interp.ts、../model/steps.ts だけにする
+// core.ts と同じく、値として import するのは ./core.ts、../player/interp.ts、../model/steps.ts、../model/grid.ts だけにする
 // （node: の module と src/model/resolve.ts は値として読まない）。ブラウザへは型を落として配るので、型は import type の行で読む。
 //
 // 操作はどれも (deck, …) → 新しい deck の純関数で、入力を変えない。変わらないスライドと要素は同じ参照のまま返す。
@@ -13,9 +13,10 @@
 //   要素の削除・複製・コピー・貼り付け（deleteElement / duplicateElement / copyElement / pasteElement）
 //   重ね順 reorderElement、1 つの要素の舞台への整列 alignElement（位置整理で 1 つだけを「スライド」に揃えるとき。複数は select.ts）、
 //   図・画像・動画のファイル setElementSrc、図形の形 setShapeKind、題名 setDeckTitle、
-//   文と書式を 1 回で置く setTextRuns、ipe の図を実寸に戻す setIpeRealSize
+//   文と書式を 1 回で置く setTextRuns、ipe の図を実寸に戻す setIpeRealSize（実寸が偶数 pt でない図の断り ipeRealSizeProblem）
 //   表のセルの文 setTableCell、行と列の追加と削除（addTableRow / deleteTableRow / addTableColumn / deleteTableColumn）、見出しの切り替え toggleTableHeader
-import { assetChoices, canEdit, frameRect, isAssetKind, moveElement, round2, setElementField, updateElement, updateSlide, withKey } from "./core.js";
+import { assetChoices, canEdit, gridOf, isAssetKind, layoutRect, moveElement, offsetElement, round2, setElementField, updateElement, updateSlide, withKey } from "./core.js";
+import { isSize, roundPos } from "../model/grid.js";
 import { stepRangeProblem } from "../model/steps.js";
                                                             
                                                                                                    
@@ -198,7 +199,7 @@ function offsetCopy(deck         , slideIndex        , el            , newId    
   const rects = pel.frames.filter((_, s) => pel.appearAt <= s && s < pel.disappearAt).map((f) => f.rect);
   const fits = (d        ) => rects.every((r) => r.x + d >= 0 && r.y + d >= 0 && r.x + d + r.w <= width && r.y + d + r.h <= height);
   const d = [DUPLICATE_OFFSET, -DUPLICATE_OFFSET].find(fits);
-  return d === undefined ? deck : moveElement(deck, slideIndex, newId, pel, step, [d, d]);
+  return d === undefined ? deck : offsetElement(deck, slideIndex, newId, pel, step, [d, d]);
 }
 
 /** 貼り付け・複製する要素の、新しい id と objectTag を付けた深いコピー。 */
@@ -279,24 +280,25 @@ export function reorderElement(deck         , slideIndex        , id        , wh
 }
 
 /**
- * 要素を舞台に揃える。表示中の矩形（frameRect）を、left: x = 0、center: x = (W − w) / 2、right: x = W − w、
- * top: y = 0、middle: y = (H − h) / 2、bottom: y = H − h へ動かす（1 つの軸だけ）。動かし方は moveElement と同じ。
- * canEdit の move が断る要素は、その理由で断る。動かす量が 0 なら deck そのものを返す。
+ * 要素を舞台に揃える。要素の矩形（layoutRect。系列の path は series.frame）を、left: x = 0、center: x = (W − w) / 2、right: x = W − w、
+ * top: y = 0、middle: y = (H − h) / 2、bottom: y = H − h へ動かす（1 つの軸だけ）。中央の左端・上端が 1 pt に乗らないときは最寄りの 1 pt へ
+ * 丸める（中間は大きい側）。動かし方は moveElement と同じ。canEdit の move が断る要素は、その理由で断る。動かす量が 0 なら deck そのものを返す。
  */
 export function alignElement(deck         , slideIndex        , id        , pel          , step        , theme       , how       )         {
   const el = deck.slides[slideIndex].elements.find((e) => e.id === id);
   if (el === undefined) return refuse(`要素 ${id} が無い`);
   const verdict = canEdit(el, step, "move");
   if (!verdict.ok) return verdict;
-  const r = frameRect(pel, step);
+  const r = layoutRect(el, pel, step);
+  const g = gridOf(theme);
   const { width: W, height: H } = theme.stage;
   const target                        = {
-    left: [0, r.y], center: [(W - r.w) / 2, r.y], right: [W - r.w, r.y],
-    top: [r.x, 0], middle: [r.x, (H - r.h) / 2], bottom: [r.x, H - r.h],
+    left: [0, r.y], center: [roundPos((W - r.w) / 2, g), r.y], right: [W - r.w, r.y],
+    top: [r.x, 0], middle: [r.x, roundPos((H - r.h) / 2, g)], bottom: [r.x, H - r.h],
   };
   const [dx, dy] = [round2(target[how][0] - r.x), round2(target[how][1] - r.y)];
   if (dx === 0 && dy === 0) return { ok: true, deck };
-  return { ok: true, deck: moveElement(deck, slideIndex, id, pel, step, [dx, dy]) };
+  return { ok: true, deck: moveElement(deck, slideIndex, id, pel, step, [dx, dy], theme) };
 }
 
 /** 図（ipe）と画像（image）のファイルを変える。assetChoices の値だけを受け、ほかの種類やほかの値、同じ値なら deck そのものを返す。 */
@@ -318,18 +320,34 @@ export function setTextRuns(deck         , slideIndex        , id        , text 
 }
 
 /**
- * ipe の図を実寸（units の w と h）に戻す。書くのは基本の層の w と h だけで、表示中のステップ step で w か h を編集できない
- * （state が上書きしている、keyframes が動かしている）なら理由つきで断る。同じ大きさなら deck そのもの。
+ * ipe の図の実寸（units の w と h）がスライドに置けない（幅か高さが偶数 pt でない）なら、その文言。置けるなら undefined。
+ * 実寸は図の点の外形で、点はグリッドにそろえてから測る（src/validate/ipe-extent.ts）ので、ここでは丸めも寄せもしない
+ * （丸めた大きさは図の実寸と合わなくなる）。追加と「実寸に戻す」は、この文言で断る。
  */
-export function setIpeRealSize(deck         , slideIndex        , id        , step        , size                          )         {
+export function ipeRealSizeProblem(src        , size                          , theme       )                     {
+  const g = gridOf(theme);
+  if (isSize(size.w, g) && isSize(size.h, g)) return undefined;
+  const u = theme.stage.unitsPerPt;
+  return `図 ${src} の実寸 ${size.w / u}×${size.h / u} pt は偶数 pt でない（スライドに置けるのは幅も高さも偶数 pt の図だけ）`;
+}
+
+/**
+ * ipe の図を実寸（units の w と h）に戻す。書くのは基本の層の w と h だけで、表示中のステップ step で w か h を編集できない
+ * （state が上書きしている、keyframes が動かしている）なら理由つきで断る。実寸が偶数 pt でなければ ipeRealSizeProblem の文言で断る。
+ * 書くのは渡された実寸そのもの。同じ大きさなら deck そのもの。
+ */
+export function setIpeRealSize(deck         , slideIndex        , id        , step        , size                          , theme       )         {
   const el = deck.slides[slideIndex].elements.find((e) => e.id === id);
   if (el?.kind !== "ipe") return { ok: false, reason: "ipe の図でない" };
+  const problem = ipeRealSizeProblem(el.src, size, theme);
+  if (problem !== undefined) return { ok: false, reason: `実寸に戻せない: ${problem}` };
   for (const f of ["w", "h"]         ) {
     const verdict = canEdit(el, step, f);
     if (!verdict.ok) return { ok: false, reason: `実寸に戻せない: ${verdict.reason}` };
   }
-  if (el.w === size.w && el.h === size.h) return { ok: true, deck };
-  return { ok: true, deck: updateElement(deck, slideIndex, id, (e) => ({ ...e, w: size.w, h: size.h })) };
+  const { w, h } = size;
+  if (el.w === w && el.h === h) return { ok: true, deck };
+  return { ok: true, deck: updateElement(deck, slideIndex, id, (e) => ({ ...e, w, h })) };
 }
 
 /** 図形（shape）の形を変える。shape でない要素と、同じ形なら deck そのものを返す。 */

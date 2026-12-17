@@ -1,5 +1,5 @@
 // デッキのエディタの中核（純関数）。ブラウザ（client.ts）と Node（テスト）の両方で動く。
-// そのため、値として import するのは src/player/interp.ts と、DOM に触れない純関数（./text-runs.ts など）だけにする
+// そのため、値として import するのは src/player/interp.ts と、DOM に触れない純関数（./text-runs.ts、../model/grid.ts など）だけにする
 // （node: の module と src/model/resolve.ts は値として読まない）。
 // ブラウザへは型を落として配るので、型は必ず import type の行で読む。
 //
@@ -10,8 +10,9 @@
 //
 // 中身:
 //   編集できる項目の表（種類ごとのインスペクタの欄）と、編集可否の判定 canEdit（理由つき。条件分岐を画面側に散らさない）
-//   項目の設定 setElementField / setSlideField、移動 moveElement、リサイズ resizeElement / resizeRect
-//   スナップ snapPoint / snapTargets（許容差とグリッド間隔はテーマから取る）、要素追加 addElement、当たり判定 hitTest
+//   項目の設定 setElementField / setSlideField、移動 moveElement（複製のずらしは offsetElement）、リサイズ resizeElement / resizeRect / resizeSnap、
+//   数値入力の丸め gridFieldValue、揃える・等間隔の矩形 layoutRect
+//   スナップ snapPoint / snapTargets（許容差はテーマから取り、最終の値は 1 pt グリッドに乗る）、要素追加 addElement、当たり判定 hitTest
 //   履歴（Undo / Redo）と、保存の入口の判定 saveGate（保存待ちの決着を含む）
 //   発表と出力の入口の判定 outputGate と、その断りの文言 figureRefusal、自動保存の判定 autosaveGate
 import { anchorPoint } from "../player/interp.js";
@@ -20,6 +21,7 @@ import { anchorPoint } from "../player/interp.js";
 import { BLANK_LAYOUT } from "../render/pageNumber.js";
 import { followText } from "./text-runs.js";
 import { INSTANT_KINDS } from "../model/instant-kinds.js";
+import { gridSteps, roundField, roundPos, roundRect, roundSize,                } from "../model/grid.js";
                                                 
 
 /** 判定の結果。できないときは画面に出す理由を持つ。 */
@@ -146,7 +148,7 @@ function baseKeyframed(el            , field        )          {
  *   基本の keyframes が持つ項目（x, y, w, h, opacity）は不可。
  *   基本か、効いている state に motion がある要素は、移動とハンドルのリサイズが不可（x, y の欄も不可。w, h の欄は可）。
  *   表示中のステップで見えない要素は、移動とリサイズが不可。
- *   anchor が baseline-start / ipe-origin の要素は、ハンドルのリサイズが不可。
+ *   anchor が ipe-origin の要素は、ハンドルのリサイズが不可。
  *   appear / disappear / morph が { preset, durationMs } の形なら、その項目は不可（v1 では保持だけする）。
  */
 export function canEdit(el            , step        , action        )          {
@@ -165,7 +167,7 @@ export function canEdit(el            , step        , action        )          {
     if (placed && hasMotion(el, step)) return no("motion で位置が決まる要素は、キャンバスで動かせない");
     if (!visibleAt(el, step)) return no("表示中のステップでは見えない要素は、キャンバスで動かせない");
     if (!placed) return OK;
-    if (action === "resize" && (el.anchor === "baseline-start" || el.anchor === "ipe-origin")) {
+    if (action === "resize" && el.anchor === "ipe-origin") {
       return no(`anchor が ${el.anchor} の要素は、ハンドルで大きさを変えられない（w, h の欄で変える）`);
     }
     const fields = action === "move" ? ["x", "y"] : GEOMETRY;
@@ -268,16 +270,17 @@ export function setDeckField(deck         , field           , value        )    
 }
 
 // ---- 位置と大きさ ----
+// 操作は、書く項目だけを 1 pt グリッド（src/model/grid.ts。位置は 1 pt、幅と高さは偶数 pt）にそろえる:
+//   移動（ドラッグ・矢印・複数移動・揃える）は位置の両軸、等間隔は選んだ軸の位置だけ、リサイズは矩形全体、数値入力はその項目だけ。
+//   複製と貼り付けのずらし（offsetElement）は丸めない。触っていない要素と項目は変えない（古いグリッド外の値は検証が名指しする）。
 
 export const round2 = (v        )         => {
   const r = Math.round(v * 100) / 100;
   return r === 0 ? 0 : r;
 };
 
-function onGrid(v        , pitch        )         {
-  const r = Math.round(v / pitch) * pitch;
-  return r === 0 ? 0 : round2(r);
-}
+/** テーマのグリッドの刻み（位置 1 pt、寸法 2 pt。stage.unitsPerPt から導く）。 */
+export const gridOf = (theme       )            => gridSteps(theme.stage.unitsPerPt);
 
 /** 表示中のステップの矩形（プレイヤー用データの静的な状態）。 */
 export function frameRect(pel          , step        )        {
@@ -285,22 +288,55 @@ export function frameRect(pel          , step        )        {
 }
 
 /**
- * 要素を delta だけ動かす。基本の層だけを書く。
- *   位置を持つ種類: 基本の anchor の点（x, y。無ければ表示中の矩形の anchor の点）に delta を足して x, y に書く。
- *   path（点列）と region: 全点の平行移動。系列に結びついた path: series.frame の x, y を動かす。
+ * 揃える・等間隔・複数の吸着で使う要素の矩形。系列に結びついた path は series.frame（移動が書くのもこの枠）、
+ * ほかは表示中の矩形（frameRect）。
  */
-export function moveElement(deck         , slideIndex        , id        , pel          , step        , delta        )          {
+export function layoutRect(el            , pel          , step        )        {
+  return el.kind === "path" && el.series !== undefined ? { ...el.series.frame } : frameRect(pel, step);
+}
+
+/** 位置の軸。移動で書く軸を限るときに渡す。 */
+                                
+
+/**
+ * 要素の位置を delta だけ動かし、書く値を place で整える。基本の層の位置の項目だけを書く。
+ * axis を渡すとその軸だけを書き、もう片方の軸は値も有無も変えない（グリッドから外れた値も丸めない）。省略なら両軸を書く。
+ *   位置を持つ種類: 基本の anchor の点（x, y。無ければ表示中の矩形の anchor の点）に delta を足して x, y に書く。
+ *     axis を渡したときは、その軸のキーがあればその値、無ければ表示中の矩形の anchor の点のその軸を基点にして、そのキーだけを書く。
+ *   path（点列）と region: 全点の平行移動。系列に結びついた path: series.frame の x, y を動かす（axis を渡せばその軸だけ）。
+ */
+function shiftElement(deck         , slideIndex        , id        , pel          , step        , delta        , place                       , axis          )          {
   const [dx, dy] = delta;
-  const shift = (points         )          => points.map(([x, y]) => [round2(x + dx), round2(y + dy)]);
+  const onX = axis !== "y";
+  const onY = axis !== "x";
   return updateElement(deck, slideIndex, id, (el) => {
     if (el.kind === "path" && el.series !== undefined) {
       const f = el.series.frame;
-      return { ...el, series: { ...el.series, frame: { ...f, x: round2(f.x + dx), y: round2(f.y + dy) } } };
+      return { ...el, series: { ...el.series, frame: { ...f, x: onX ? place(f.x + dx) : f.x, y: onY ? place(f.y + dy) : f.y } } };
     }
-    if (el.kind === "path" || el.kind === "region") return { ...el, points: shift(el.points ?? []) };
+    if (el.kind === "path" || el.kind === "region") return { ...el, points: (el.points ?? []).map(([x, y])        => [onX ? place(x + dx) : x, onY ? place(y + dy) : y]) };
+    if (axis !== undefined) {
+      const i = axis === "x" ? 0 : 1;
+      return { ...el, [axis]: place((el[axis] ?? anchorPoint(pel.anchor, frameRect(pel, step))[i]) + delta[i]) };
+    }
     const [bx, by] = el.x !== undefined && el.y !== undefined ? [el.x, el.y] : anchorPoint(pel.anchor, frameRect(pel, step));
-    return { ...el, x: round2(bx + dx), y: round2(by + dy) };
+    return { ...el, x: place(bx + dx), y: place(by + dy) };
   });
+}
+
+/**
+ * 要素を delta だけ動かす（ドラッグ・矢印・複数移動・揃える・等間隔）。足した後の位置を最寄りの 1 pt へ丸めて書く
+ * （中間は大きい側。合格済みの要素は delta だけ動く）。寸法は直さない。
+ * axis を渡すと、その軸だけを書く（等間隔。もう片方の軸は丸めず、省略されていれば書き足さない）。
+ */
+export function moveElement(deck         , slideIndex        , id        , pel          , step        , delta        , theme       , axis          )          {
+  const g = gridOf(theme);
+  return shiftElement(deck, slideIndex, id, pel, step, delta, (v) => roundPos(v, g), axis);
+}
+
+/** 複製と貼り付けのずらし。delta だけ動かし、グリッドへは丸めない（ずらしの量は 1 pt の倍数なので、合格済みの要素はグリッドに乗ったまま）。 */
+export function offsetElement(deck         , slideIndex        , id        , pel          , step        , delta        )          {
+  return shiftElement(deck, slideIndex, id, pel, step, delta, round2);
 }
 
 /** リサイズのハンドル（方角）。 */
@@ -314,25 +350,54 @@ export function handlePoint(r       , h        )         {
   return [r.x + fx * r.w, r.y + fy * r.h];
 }
 
-/** ハンドル h を点 p へ動かしたときの矩形。反対側の辺を固定し、幅と高さは min 以上にする。 */
-export function resizeRect(r       , h        , p        , min        )        {
-  let [x1, y1, x2, y2] = [r.x, r.y, r.x + r.w, r.y + r.h];
-  if (h.includes("w")) x1 = Math.min(p[0], x2 - min);
-  if (h.includes("e")) x2 = Math.max(p[0], x1 + min);
-  if (h.includes("n")) y1 = Math.min(p[1], y2 - min);
-  if (h.includes("s")) y2 = Math.max(p[1], y1 + min);
-  return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+/**
+ * ハンドル h を点 p へ動かしたときの矩形。矩形全体を 1 pt グリッドにそろえる:
+ *   動かす軸: 反対側（固定側）の辺を最寄りの 1 pt へ、寸法をポインタまでの距離から最寄りの偶数 pt へ（最小は偶数 pt 1 つ）。
+ *   動かさない軸: 始端を最寄りの 1 pt へ、寸法を最寄りの偶数 pt へ（寸法 0 の軸は 0 のまま。点列の外接矩形の線）。
+ */
+export function resizeRect(r       , h        , p        , theme       )        {
+  const g = gridOf(theme);
+  const axis = (start        , size        , low         , high         , q        )                   => {
+    if (low) {
+      const end = roundPos(start + size, g);
+      const s = roundSize(end - q, g);
+      return [end - s, s];
+    }
+    if (high) {
+      const from = roundPos(start, g);
+      return [from, roundSize(q - from, g)];
+    }
+    return [roundPos(start, g), size === 0 ? 0 : roundSize(size, g)];
+  };
+  const [x, w] = axis(r.x, r.w, h.includes("w"), h.includes("e"), p[0]);
+  const [y, hh] = axis(r.y, r.h, h.includes("n"), h.includes("s"), p[1]);
+  return { x, y, w, h: hh };
+}
+
+/**
+ * リサイズの 1 回分: 点 p を吸着させ（snapPoint）、resizeRect で矩形をそろえる。動かす辺は寸法の丸めで吸着の対象から 1 pt までずれうるので、
+ * 動かす軸のガイドは最終の辺の位置に出す。
+ */
+export function resizeSnap(r       , h        , p        , targets             , theme       )                                   {
+  const snapped = snapPoint(p, targets, theme);
+  const rect = resizeRect(r, h, snapped.point, theme);
+  const edge = (axis           )                     => {
+    const [low, high] = axis === "x" ? [h.includes("w"), h.includes("e")] : [h.includes("n"), h.includes("s")];
+    const [start, size] = axis === "x" ? [rect.x, rect.w] : [rect.y, rect.h];
+    return low ? start : high ? start + size : undefined;
+  };
+  return { rect, guides: snapped.guides.map((guide) => ({ ...guide, at: edge(guide.axis) ?? guide.at })) };
 }
 
 /**
  * 要素の矩形を rect にする。基本の層だけを書く。
- *   位置を持つ種類: rect の anchor の点を x, y に、大きさを w, h に書く。
- *   path と region: 表示中の外接矩形から rect への写像で点列を拡大縮小し、値をグリッド間隔（theme.grid.pitch）に丸める。
- *   系列に結びついた path: 同じ写像を series.frame にかける。
+ *   位置を持つ種類: rect を 1 pt グリッドにそろえ（x, y は 1 pt、w, h は偶数 pt）、その anchor の点を x, y に、大きさを w, h に書く。
+ *   path と region: 表示中の外接矩形から rect への写像で点列を拡大縮小し、各点を 1 pt へ丸める。
+ *   系列に結びついた path: 同じ写像を series.frame にかけ、x, y を 1 pt、w, h を偶数 pt（最小も同じ）へ丸める。
  * 外接矩形の幅や高さが 0 の軸は、拡大縮小せずに平行移動だけする。
  */
 export function resizeElement(deck         , slideIndex        , id        , pel          , step        , rect       , theme       )          {
-  const pitch = theme.grid.pitch;
+  const g = gridOf(theme);
   const old = frameRect(pel, step);
   const sx = old.w > 0 ? rect.w / old.w : 1;
   const sy = old.h > 0 ? rect.h / old.h : 1;
@@ -341,18 +406,22 @@ export function resizeElement(deck         , slideIndex        , id        , pel
   return updateElement(deck, slideIndex, id, (el) => {
     if (el.kind === "path" && el.series !== undefined) {
       const f = el.series.frame;
-      const frame = {
-        x: onGrid(mapX(f.x), pitch), y: onGrid(mapY(f.y), pitch),
-        w: Math.max(pitch, onGrid(f.w * sx, pitch)), h: Math.max(pitch, onGrid(f.h * sy, pitch)),
-      };
+      const frame = { x: roundPos(mapX(f.x), g), y: roundPos(mapY(f.y), g), w: roundSize(f.w * sx, g), h: roundSize(f.h * sy, g) };
       return { ...el, series: { ...el.series, frame } };
     }
     if (el.kind === "path" || el.kind === "region") {
-      return { ...el, points: (el.points ?? []).map(([x, y])        => [onGrid(mapX(x), pitch), onGrid(mapY(y), pitch)]) };
+      return { ...el, points: (el.points ?? []).map(([x, y])        => [roundPos(mapX(x), g), roundPos(mapY(y), g)]) };
     }
-    const [x, y] = anchorPoint(pel.anchor, rect);
-    return { ...el, x: round2(x), y: round2(y), w: round2(rect.w), h: round2(rect.h) };
+    const r = roundRect(rect, g);
+    const [x, y] = anchorPoint(pel.anchor, r);
+    return { ...el, x: round2(x), y: round2(y), w: r.w, h: r.h };
   });
+}
+
+/** 数値入力の値を項目の刻みへそろえる（x, y は最寄りの 1 pt、w, h は最寄りの偶数 pt で最小も同じ）。ほかの項目と空（undefined）はそのまま。 */
+export function gridFieldValue(field              , value                    , theme       )                     {
+  if (value === undefined || !(field === "x" || field === "y" || field === "w" || field === "h")) return value;
+  return roundField(field, value, gridOf(theme));
 }
 
 // ---- スナップ ----
@@ -365,17 +434,19 @@ export function resizeElement(deck         , slideIndex        , id        , pel
                                                          
 
 /**
- * スライドのステップ step のスナップの対象。theme.snap.targets のうち grid 以外を集める:
+ * スライドのステップ step の吸着の対象。theme.snap.targets のうち次を集め、値を最寄りの 1 pt へ丸める（ガイドも丸めた位置に出る）:
  *   element-anchors: 自分（selfId。複数選択では id の配列）以外の、見えている要素の anchor の点
  *   slot-bounds: レイアウトのスロットの境界、slide-edges: 舞台の端、center-lines: 舞台の中心線
+ * targets の grid は動きを変えない（互換のために残る値。最終の 1 pt への丸めは snapPoint がいつもかける）。
  */
 export function snapTargets(theme       , slide          , pslide        , step        , selfId                                        )              {
+  const g = gridOf(theme);
   const out              = { x: [], y: [] };
   const self = new Set(selfId === undefined ? [] : typeof selfId === "string" ? [selfId] : selfId);
   const want = new Set(theme.snap.targets);
   const add = (x                    , y                    , label        ) => {
-    if (x !== undefined) out.x.push({ at: x, label });
-    if (y !== undefined) out.y.push({ at: y, label });
+    if (x !== undefined) out.x.push({ at: roundPos(x, g), label });
+    if (y !== undefined) out.y.push({ at: roundPos(y, g), label });
   };
   if (want.has("element-anchors")) {
     for (const pe of pslide.elements) {
@@ -400,30 +471,32 @@ export function snapTargets(theme       , slide          , pslide        , step 
 }
 
 /**
- * 点 p をスナップする（軸ごと）。theme.snap.enabled が false なら整数に丸めるだけ。
- * 許容差（theme.snap.tolerance）以内に grid 以外の対象があれば、いちばん近いものに合わせてガイドを返す。
- * 無ければ、targets に grid があればグリッド間隔（theme.grid.pitch）の倍数へ、無ければ整数に丸める。
+ * 点 p を吸着させる（軸ごと）。theme.snap.enabled が true で、許容差（theme.snap.tolerance）以内に対象があれば、いちばん近いものに
+ * 合わせてガイドを返す。無ければ（enabled が false のときも）最寄りの 1 pt へ丸める。最終の値はいつも 1 pt に乗る
+ * （対象の値も 1 pt へ丸める）。画面にこれを切る口は無い。
  */
 export function snapPoint(p        , targets             , theme       )          {
-  if (!theme.snap.enabled) return { point: [Math.round(p[0]), Math.round(p[1])], guides: [] };
-  const grid = theme.snap.targets.includes("grid");
+  const g = gridOf(theme);
   const guides          = [];
   const axis = (v        , name           )         => {
-    let best                        ;
-    for (const t of targets[name]) {
-      const d = Math.abs(t.at - v);
-      if (d <= theme.snap.tolerance && (best === undefined || d < Math.abs(best.at - v))) best = t;
+    if (theme.snap.enabled) {
+      let best                        ;
+      for (const t of targets[name]) {
+        const d = Math.abs(t.at - v);
+        if (d <= theme.snap.tolerance && (best === undefined || d < Math.abs(best.at - v))) best = t;
+      }
+      if (best !== undefined) {
+        const at = roundPos(best.at, g);
+        guides.push({ axis: name, at, label: best.label });
+        return at;
+      }
     }
-    if (best !== undefined) {
-      guides.push({ axis: name, at: best.at, label: best.label });
-      return best.at;
-    }
-    return grid ? onGrid(v, theme.grid.pitch) : Math.round(v);
+    return roundPos(v, g);
   };
   return { point: [axis(p[0], "x"), axis(p[1], "y")], guides };
 }
 
-/** 移動の量 delta を、表示中の anchor の点がスナップする量に直す。 */
+/** 移動の量 delta を、表示中の anchor の点が吸着する量に直す（書くときに moveElement が 1 pt へ丸める）。 */
 export function snapMove(pel          , step        , delta        , targets             , theme       )                                     {
   const [x0, y0] = anchorPoint(pel.anchor, frameRect(pel, step));
   const { point, guides } = snapPoint([x0 + delta[0], y0 + delta[1]], targets, theme);

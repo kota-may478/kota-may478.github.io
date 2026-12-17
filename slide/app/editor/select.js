@@ -1,10 +1,11 @@
 // デッキのエディタの、複数選択と位置整理の操作（純関数）。ブラウザ（app.ts）と Node（テスト）の両方で動く。
-// core.ts・ops.ts と同じく、値として import するのは ./core.ts、./ops.ts、../player/interp.ts、../model/steps.ts だけにする
+// core.ts・ops.ts と同じく、値として import するのは ./core.ts、./ops.ts、../player/interp.ts、../model/steps.ts、../model/grid.ts だけにする
 // （node: の module と src/model/resolve.ts は値として読まない）。ブラウザへは型を落として配るので、型は import type の行で読む。
 //
 // 操作はどれも (deck, …) → 新しい deck の純関数で、入力を変えない。1 回の呼び出しが 1 つの deck を返す（履歴の 1 件）。
 // 選んだ要素のどれか 1 つでもできない操作は、黙って一部だけを変えず、理由つきの { ok: false, reason } で全体を断る（deck は変えない）。
-// 要素の位置と大きさの基準は、ops.ts と同じくプレイヤー用データの表示中の矩形（frameRect）。
+// 要素の位置と大きさの基準は、ops.ts と同じく core.ts の layoutRect（系列の path は series.frame、ほかは表示中の矩形）。
+// 動かす量と置く位置は 1 pt グリッド（src/model/grid.ts）に乗せ、書くのは位置だけ（moveElement）。等間隔は選んだ軸の位置だけを書く。
 //
 // 中身:
 //   枠の当たり marqueeHits、選択の足し引き toggleIds、外接矩形 boundsOf
@@ -12,8 +13,9 @@
 //   複数の削除・複製・コピー・貼り付け・重ね順（deleteElements / duplicateElements / copyElements / pasteElements / reorderElements）
 //   位置整理 arrangeElements（揃える相手は選択範囲かスライド）と等間隔 distributeElements
 //   文字の揃え setTextAlign と、今効いている揃え effectiveTextAlign
-import { canEdit, frameRect, moveElement, round2, updateElement, withKey } from "./core.js";
-                                                                
+import { canEdit, frameRect, gridOf, layoutRect, moveElement, round2, updateElement, withKey } from "./core.js";
+import { roundPos } from "../model/grid.js";
+                                                                         
 import { alignElement, copyElement, duplicateElement, pasteElement, reorderElement } from "./ops.js";
                                                                     
                                                                            
@@ -73,50 +75,54 @@ function moveBlocked(items                 , step        )                     {
   return undefined;
 }
 
-/** 要素ごとの量だけ動かす（量が 0 の要素はそのまま）。全部 0 なら deck そのもの。 */
-function moveEach(deck         , slideIndex        , items                 , step        , deltas                   )          {
+/** 要素ごとの量だけ動かす（量が 0 の要素はそのまま）。全部 0 なら deck そのもの。axis を渡すとその軸だけを書く（moveElement）。 */
+function moveEach(deck         , slideIndex        , items                 , step        , deltas                   , theme       , axis          )          {
   return items.reduce((d, { el, pel }, i) => {
     const [dx, dy] = deltas[i];
-    return dx === 0 && dy === 0 ? d : moveElement(d, slideIndex, el.id, pel, step, [dx, dy]);
+    return dx === 0 && dy === 0 ? d : moveElement(d, slideIndex, el.id, pel, step, [dx, dy], theme, axis);
   }, deck);
+}
+
+/** 要素の矩形（layoutRect）の列。 */
+export function itemRects(items                 , step        )          {
+  return items.map(({ el, pel }) => layoutRect(el, pel, step));
 }
 
 // ---- 移動 ----
 
 /** 選んだ要素の全部を同じ量 delta だけ動かす（位置関係を保つ）。動かせない要素が 1 つでもあれば全体を断る。 */
-export function moveElements(deck         , slideIndex        , items                 , step        , delta        )         {
+export function moveElements(deck         , slideIndex        , items                 , step        , delta        , theme       )         {
   const blocked = moveBlocked(items, step);
   if (blocked !== undefined) return refuse(`動かせない: ${blocked}`);
-  return { ok: true, deck: moveEach(deck, slideIndex, items, step, items.map(() => delta)) };
+  return { ok: true, deck: moveEach(deck, slideIndex, items, step, items.map(() => delta), theme) };
 }
 
 /**
- * 複数の移動の量 delta を、選択全体の外接矩形 bounds がスナップする量に直す（軸ごと）。
- * 外接矩形の始端・中央・終端を grid 以外の対象と比べ、許容差（theme.snap.tolerance）の中でいちばん近い組に合わせてガイドを返す。
- * 無ければ、theme.snap.targets に grid があれば始端をグリッド間隔の倍数へ、無ければ整数へ寄せる。
- * theme.snap.enabled が false なら、始端を整数へ寄せるだけ。targets には選択中の全要素を除いた対象を渡す（core の snapTargets）。
+ * 複数の移動の量 delta を、選択全体の外接矩形 bounds（itemRects の外接）が吸着する量に直す（軸ごと）。
+ * theme.snap.enabled が true なら、外接矩形の始端・中央・終端を対象と比べ、許容差（theme.snap.tolerance）の中でいちばん近い組に合わせる。
+ * 量はいつも 1 pt の倍数に制限する（合格済みの要素どうしの相対位置を保つ。外接の幅が偶数 pt でも中央は奇数 units になりうるので、
+ * 寄せた結果も最寄りの 1 pt へ丸める）。ガイドは、丸めた後の合わせた辺の位置に出す。targets には選択中の全要素を除いた対象を渡す（core の snapTargets）。
  */
 export function snapMoveGroup(bounds       , delta        , targets             , theme       )                                     {
-  const grid = theme.snap.enabled && theme.snap.targets.includes("grid");
-  const pitch = theme.grid.pitch;
+  const g = gridOf(theme);
   const guides          = [];
   const axis = (start        , size        , d        , name           )         => {
     const moved = start + d;
     if (theme.snap.enabled) {
-      let best                                              ;
-      for (const edge of [moved, moved + size / 2, moved + size]) {
+      let best                                                              ;
+      for (const offset of [0, size / 2, size]) {
         for (const t of targets[name]) {
-          const shift = t.at - edge;
-          if (Math.abs(shift) <= theme.snap.tolerance && (best === undefined || Math.abs(shift) < Math.abs(best.shift))) best = { t, shift };
+          const shift = t.at - (moved + offset);
+          if (Math.abs(shift) <= theme.snap.tolerance && (best === undefined || Math.abs(shift) < Math.abs(best.shift))) best = { t, shift, offset };
         }
       }
       if (best !== undefined) {
-        guides.push({ axis: name, at: best.t.at, label: best.t.label });
-        return round2(d + best.shift);
+        const snapped = roundPos(d + best.shift, g);
+        guides.push({ axis: name, at: round2(start + snapped + best.offset), label: best.t.label });
+        return snapped;
       }
     }
-    const to = grid ? Math.round(moved / pitch) * pitch : Math.round(moved);
-    return round2(to - start);
+    return roundPos(d, g);
   };
   return { delta: [axis(bounds.x, bounds.w, delta[0], "x"), axis(bounds.y, bounds.h, delta[1], "y")], guides };
 }
@@ -199,25 +205,27 @@ export function reorderElements(deck         , slideIndex        , ids          
 // ---- 位置整理 ----
 
 /**
- * 位置整理。how は揃え方（ops.ts の Align）、to は揃える相手。
+ * 位置整理。how は揃え方（ops.ts の Align）、to は揃える相手。矩形は layoutRect（系列の path は series.frame）。
  *   selection: 選択全体の外接矩形 B に対して、要素ごとに動かす（left: x = B.x、center: x = B.x + (B.w − w) / 2、right: x = B.x + B.w − w。
  *              top / middle / bottom は y で同じ）。
  *   slide:     要素が複数なら、位置関係を保ったまま B を 1 つの矩形として舞台へ動かす（全要素に同じ量）。
  *              要素が 1 つなら ops.ts の alignElement（今までの舞台への整列と同じ結果）。
- * 量は round2 で丸める。動かせない要素が 1 つでもあれば全体を断る。動かす量が全部 0 なら deck そのもの。
+ * 中央（center / middle）の左端・上端が 1 pt に乗らないときは、最寄りの 1 pt へ丸める（中間は大きい側）。
+ * 動かせない要素が 1 つでもあれば全体を断る。動かす量が全部 0 なら deck そのもの。
  */
 export function arrangeElements(deck         , slideIndex        , items                 , step        , theme       , how       , to           )         {
   const blocked = moveBlocked(items, step);
   if (blocked !== undefined) return refuse(blocked);
   if (items.length === 0) return { ok: true, deck };
   if (items.length === 1 && to === "slide") return alignElement(deck, slideIndex, items[0].el.id, items[0].pel, step, theme, how);
-  const rects = items.map(({ pel }) => frameRect(pel, step));
+  const rects = itemRects(items, step);
   const B = boundsOf(rects);
   const { width: W, height: H } = theme.stage;
+  const g = gridOf(theme);
   /** 矩形 r の、揃えた後の左上（片方の軸だけ動く）。 */
   const place = (r       , box       )         => ({
-    left: [box.x, r.y], center: [box.x + (box.w - r.w) / 2, r.y], right: [box.x + box.w - r.w, r.y],
-    top: [r.x, box.y], middle: [r.x, box.y + (box.h - r.h) / 2], bottom: [r.x, box.y + box.h - r.h],
+    left: [box.x, r.y], center: [roundPos(box.x + (box.w - r.w) / 2, g), r.y], right: [box.x + box.w - r.w, r.y],
+    top: [r.x, box.y], middle: [r.x, roundPos(box.y + (box.h - r.h) / 2, g)], bottom: [r.x, box.y + box.h - r.h],
   }                         )[how];
   const deltas           = to === "selection"
     ? rects.map((r) => {
@@ -229,35 +237,46 @@ export function arrangeElements(deck         , slideIndex        , items        
       const d         = [round2(x - B.x), round2(y - B.y)];
       return rects.map(() => d);
     })();
-  return { ok: true, deck: moveEach(deck, slideIndex, items, step, deltas) };
+  return { ok: true, deck: moveEach(deck, slideIndex, items, step, deltas, theme) };
 }
 
 /**
- * 等間隔。3 つ以上の要素を、その軸の中心の順に並べ、両端の 2 つは動かさずに、間の要素を空きが等しくなるように置く。
- *   空き = (最後の始端 − 最初の終端 − 間の要素の幅（高さ）の和) ÷ (n − 1)。間の要素は、前の要素の終端 + 空きへ順に置く。
+ * 等間隔。3 つ以上の要素を、その軸の中心の順（同点は元の順）に並べ、空きをそろえる。矩形は layoutRect。横は左端、縦は上端を固定する:
+ *   最初の始端 s を最寄りの 1 pt へそろえて固定する。n = 要素数、m = n − 1、D = 寸法の和、G0 = 元の全体（最初の始端から最後の終端まで）− D。
+ *   空き g は 1 pt の倍数で、まず大きい側 g = ceil(G0 ÷ (2m)) × 2（2 は 1 pt の units。最後の要素も動く）。
+ *   s + D + m × g が舞台の軸長を超えるときだけ、g = floor(G0 ÷ (2m)) × 2 へ切り下げる。負の空き（重なり）も式のまま許す。
+ *   切り下げてもはみ出すときと、s が負のときは、何も変えずに理由つきで断る。
+ * 書くのは選んだ軸だけ（横は x、縦は y。点列は全点のその軸、系列の path は series.frame のその軸）。もう片方の軸は、
+ * グリッドから外れた古い値も丸めず、スロットから引き継いで省略されていれば書き足さない。量が 0 の要素は何も書かない。
  * 揃える相手（選択範囲 / スライド）には依らない。3 つ未満と、動かせない要素が混ざるときは全体を断る。
  */
-export function distributeElements(deck         , slideIndex        , items                 , step        , axis      )         {
+export function distributeElements(deck         , slideIndex        , items                 , step        , axis      , theme       )         {
   if (items.length < 3) return refuse("等間隔には 3 つ以上を選ぶ");
   const blocked = moveBlocked(items, step);
   if (blocked !== undefined) return refuse(blocked);
+  const g = gridOf(theme);
   const horizontal = axis === "horizontal";
+  const length = horizontal ? theme.stage.width : theme.stage.height;
   const span = (r       )                   => (horizontal ? [r.x, r.w] : [r.y, r.h]);
-  const order = items.map((item, i) => ({ i, r: frameRect(item.pel, step) }))
+  const order = itemRects(items, step).map((r, i) => ({ i, r }))
     .sort((a, b) => span(a.r)[0] + span(a.r)[1] / 2 - (span(b.r)[0] + span(b.r)[1] / 2) || a.i - b.i);
-  const [firstStart, firstSize] = span(order[0].r);
-  const lastStart = span(order[order.length - 1].r)[0];
-  const middle = order.slice(1, -1);
-  const gap = (lastStart - (firstStart + firstSize) - middle.reduce((s, o) => s + span(o.r)[1], 0)) / (order.length - 1);
+  const s = roundPos(span(order[0].r)[0], g);
+  if (s < 0) return refuse(`始端 ${s} が舞台の外（負）にある`);
+  const m = order.length - 1;
+  const D = order.reduce((sum, o) => sum + span(o.r)[1], 0);
+  const [lastStart, lastSize] = span(order[m].r);
+  const G0 = lastStart + lastSize - span(order[0].r)[0] - D;
+  let gap = Math.ceil(G0 / (g.pos * m)) * g.pos;
+  if (s + D + m * gap > length) gap = Math.floor(G0 / (g.pos * m)) * g.pos;
+  if (s + D + m * gap > length) return refuse(`舞台（${length} units）に収まらない: 始端 ${s}、要素の合計 ${D}、空き ${gap}×${m}`);
   const deltas           = items.map(() => [0, 0]);
-  let end = firstStart + firstSize;
-  for (const o of middle) {
-    const [start, size] = span(o.r);
-    const d = round2(end + gap - start);
+  let start = s;
+  for (const o of order) {
+    const d = round2(start - span(o.r)[0]);
     deltas[o.i] = horizontal ? [d, 0] : [0, d];
-    end += gap + size;
+    start += span(o.r)[1] + gap;
   }
-  return { ok: true, deck: moveEach(deck, slideIndex, items, step, deltas) };
+  return { ok: true, deck: moveEach(deck, slideIndex, items, step, deltas, theme, horizontal ? "x" : "y") };
 }
 
 // ---- 文字の揃え ----

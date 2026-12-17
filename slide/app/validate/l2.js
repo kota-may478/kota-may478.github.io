@@ -8,6 +8,7 @@
 // 点列を使う規則（point-count、data-limit-*、data-x-order）を飛ばす（点列は空なので out-of-stage も出ない）。
 import { existsSync, readFileSync } from "../web/shim/fs.js";
 import katex from "../../vendor/katex.mjs";
+import { figureLimit, fitsFigureLimit, gridSteps, isGridField, isGridPoint, isSize,                } from "../model/grid.js";
 import { isPointKind, seriesStatus, STATUS_FIELD, tableColumns } from "../model/resolve.js";
 import { isVisible, stepRangeProblem } from "../model/steps.js";
              
@@ -159,6 +160,68 @@ export function contrastRatio(hexA        , hexB        )         {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+/** 幾何の項目。 */
+const GEOMETRY = ["x", "y", "w", "h"]         ;
+
+/** 数の表示（計算の端数を 3 桁に丸める）。 */
+const fmtNumber = (n        ) => String(Math.round(n * 1000) / 1000);
+
+/**
+ * 規則 grid の、1 つの要素のグリッドに乗らない項目（「項目=値」。同じ項目と値は 1 度だけ）。見るもの:
+ *   書いた値: 基本の層と各 state の x, y（1 pt）と w, h（偶数 pt）、それぞれの keyframes の各キーの同じ項目（項目単位）、
+ *            path と region の点列の各点（1 pt）、系列の path の series.frame（x, y は 1 pt、w, h は偶数 pt）、ipe の originOffset（1 pt）。
+ *   解決後: 位置を持つ種類の、見えている各ステップの静的な矩形（x, y は 1 pt、w, h は偶数 pt）。位置が motion で決まる軸（frame の motionAxes）の
+ *          x, y は見ない（寸法は見る）。
+ * 見ないもの: アニメーションの途中、motion の軌道（キーフレームの軌道の開始値を含む）、系列のデータから展開した点、点列の外接矩形の幅と高さ、
+ * opacity、表の colWidths、strokeWidth、文字の内側余白、cellPadding、ruleWidth。基準点には刻みを課さない（見るのは矩形の辺）。
+ */
+export function gridProblems(raw            , el                 , g           )           {
+  const out = new Map                ();
+  const add = (key        , label        , value        ) => {
+    if (!out.has(`${key}=${value}`)) out.set(`${key}=${value}`, `${label}=${value}`);
+  };
+  const point = (p                   ) => `[${p.map(fmtNumber).join(", ")}]`;
+  for (const { where, layer } of rawLayers(raw)) {
+    const of = where === "基本" ? "基本の" : `${where} の`;
+    for (const f of GEOMETRY) {
+      const v = layer[f];
+      if (v !== undefined && !isGridField(f, v, g)) add(`${of} ${f}`, `${of} ${f}`, fmtNumber(v));
+    }
+    (layer.keyframes ?? []).forEach((k, i) => {
+      for (const f of GEOMETRY) {
+        const v = k[f];
+        if (v !== undefined && !isGridField(f, v, g)) add(`${of} keyframes[${i}].${f}`, `${of} keyframes[${i}].${f}`, fmtNumber(v));
+      }
+    });
+  }
+  if ((raw.kind === "path" || raw.kind === "region") && raw.points !== undefined) {
+    raw.points.forEach((p, i) => {
+      if (!isGridPoint(p, g)) add(`points[${i}]`, `points[${i}]`, point(p));
+    });
+  }
+  if (raw.kind === "path" && raw.series !== undefined) {
+    const frame = raw.series.frame;
+    for (const f of GEOMETRY) if (!isGridField(f, frame[f], g)) add(`series.frame.${f}`, `series.frame.${f}`, fmtNumber(frame[f]));
+  }
+  if (raw.kind === "ipe" && raw.originOffset !== undefined && !isGridPoint(raw.originOffset, g)) add("originOffset", "originOffset", point(raw.originOffset));
+  if (!isPointKind(raw.kind)) {
+    for (let s = 0; s < el.frames.length; s++) {
+      if (!isVisible(el, s)) continue;
+      const { rect, motionAxes } = el.frames[s];
+      for (const f of GEOMETRY) {
+        if ((f === "x" || f === "y") && motionAxes?.includes(f)) continue;
+        if (!isGridField(f, rect[f], g)) add(`矩形の ${f}`, `ステップ ${s} の矩形の ${f}`, fmtNumber(rect[f]));
+      }
+    }
+  }
+  return [...out.values()];
+}
+
+/** 規則 grid の文言の頭（刻みはテーマの unitsPerPt から作る）。 */
+export function gridRuleHead(g           , unitsPerPt        )         {
+  return `グリッド（位置 ${g.pos / unitsPerPt} pt = ${g.pos} units、大きさ ${g.size / unitsPerPt} pt = ${g.size} units）に乗らない`;
+}
+
 function slotOf(theme       , slide               , el                 ) {
   return el.slot === undefined ? undefined : theme.layouts[slide.layout].slots[el.slot];
 }
@@ -230,18 +293,35 @@ export const L2_RULES                    = [
       }),
   },
   {
+    // 図の大きさの上限は、スロットの幅と高さ（pt）に figureScale を掛けて偶数 pt へ切り捨てた CW × CH（grid.ts の figureLimit）。
+    // 通るのは「幅 = CW かつ 高さ ≤ CH」か「高さ = CH かつ 幅 ≤ CW」だけ（許容差なし）。スロットを持つ ipe と image が対象。
     name: "figure-size",
     check: (deck) =>
       perVisibleFrame(deck, (el, { rect }, slide) => {
         const slot = slotOf(deck.theme, slide, el);
         if ((el.kind !== "ipe" && el.kind !== "image") || slot === undefined) return undefined;
-        const { figureScale: s, figureTolerance: tol } = deck.theme.validation;
-        const [tw, th] = [slot.w * s, slot.h * s];
-        const fmt = (n        ) => String(Math.round(n * 1000) / 1000);
-        return Math.abs(rect.w - tw) <= tol || Math.abs(rect.h - th) <= tol
+        const s = deck.theme.validation.figureScale;
+        const u = deck.theme.stage.unitsPerPt;
+        const limit = figureLimit(slot.w, slot.h, s, u);
+        const [wPt, hPt] = [rect.w / u, rect.h / u];
+        return fitsFigureLimit(wPt, hPt, limit)
           ? undefined
-          : `図の大きさ ${rect.w}×${rect.h} が、スロット ${el.slot} の ${s} 倍（幅 ${fmt(tw)} または高さ ${fmt(th)}、±${tol}）に合わない`;
+          : `図の大きさ ${fmtNumber(rect.w)}×${fmtNumber(rect.h)} units（${fmtNumber(wPt)}×${fmtNumber(hPt)} pt）が、スロット ${el.slot} の ${s} 倍の上限（${limit.cw}×${limit.ch} pt = ${limit.cw * u}×${limit.ch * u} units。幅か高さの片方が上限に等しく、もう片方が上限以下）に合わない`;
       }),
+  },
+  {
+    // 1 pt グリッド。違反は要素ごとに全問題をまとめて 1 件（gridProblems）。
+    name: "grid",
+    check: (deck, raw) => {
+      const u = deck.theme.stage.unitsPerPt;
+      const g = gridSteps(u);
+      return raw.slides.flatMap((rawSlide, i) =>
+        rawSlide.elements.flatMap((rawEl, j) => {
+          const problems = gridProblems(rawEl, deck.slides[i].elements[j], g);
+          return problems.length === 0 ? [] : [{ slide: rawSlide.id, element: rawEl.id, message: `${gridRuleHead(g, u)}: ${problems.join("、")}` }];
+        }),
+      );
+    },
   },
   {
     name: "math-parse",
@@ -330,24 +410,37 @@ export const L2_RULES                    = [
       }),
   },
   {
-    // ipe 図の実寸（.ipe の最初のページのオブジェクトの外接、pt）と要素の w と h の照合。許容差は figure-size と同じ figureTolerance。
+    // ipe 図の実寸（.ipe の第 1 ページの、図を構成する点の外形、pt。点の定義は tools/slide-ipe/README.md の「点の定義」）と
+    // 要素の w と h の照合。要素ごとに 1 件で、順に、測れない、点が grid.ipeGridPt のグリッドに乗らない、外形が偶数 pt でない、
+    // 要素の大きさが外形とちょうど合わない、を見る（外形は整数にそろえた点から測るので許容差は無い）。
     // ファイルが無い図は asset-missing だけ、<page> を読めない図は描画の失敗（図の絵の failed）で分かるので、ここでは何も出さない。
     name: "ipe-real-size",
     check: (deck) => {
       const { unitsPerPt } = deck.theme.stage;
-      const tol = deck.theme.validation.figureTolerance;
+      const gridPt = deck.theme.grid.ipeGridPt;
+      const steps = gridSteps(unitsPerPt);
       const fmt = (n        ) => String(Math.round(n * 1000) / 1000);
       return perElement(deck, (el, slide) => {
         if (el.kind !== "ipe" || !existsSync(el.srcPath)) return undefined;
-        const extent = ipeExtent(readFileSync(el.srcPath, "utf8"));
+        const extent = ipeExtent(readFileSync(el.srcPath, "utf8"), gridPt);
         if (extent.kind === "unreadable") return undefined;
         if (extent.kind === "unmeasurable") return `${el.src}: 実寸を測れない（${extent.reason}）`;
+        if (extent.kind === "off-grid") {
+          // 外れた点の座標は小数 6 桁まで出す（3 桁に丸めると 16.0002 が 16 に見える）
+          const at = (n        ) => String(Math.round(n * 1e6) / 1e6);
+          const shown = extent.points.slice(0, 3).map((p) => `${p.what} (${at(p.x)}, ${at(p.y)})`);
+          const rest = extent.points.length > 3 ? `、ほか ${extent.points.length - 3} 点` : "";
+          return `${el.src}: 図の点が ${fmt(gridPt)} pt のグリッドに乗らない（${shown.join("、")}${rest}）。図を構成する点は全部 ${fmt(gridPt)} pt のグリッドに乗ること`;
+        }
         const [tw, th] = [extent.w * unitsPerPt, extent.h * unitsPerPt];
+        if (!isSize(tw, steps) || !isSize(th, steps)) {
+          return `${el.src}: 図全体の点の外形 ${fmt(extent.w)}×${fmt(extent.h)} pt が偶数 pt でない（外形の幅と高さはどちらも偶数 pt であること）`;
+        }
         for (let s = 0; s < el.frames.length; s++) {
           if (!isVisible(el, s)) continue;
           const { w, h } = el.frames[s].rect;
-          if (Math.abs(w - tw) <= tol && Math.abs(h - th) <= tol) continue;
-          const message = `${el.src}: 要素の大きさ ${fmt(w)}×${fmt(h)} が図の実寸 ${fmt(extent.w)}×${fmt(extent.h)} pt（${fmt(tw)}×${fmt(th)} units、±${tol}）に合わない`;
+          if (w === tw && h === th) continue;
+          const message = `${el.src}: 要素の大きさ ${fmt(w)}×${fmt(h)} が図の実寸 ${fmt(extent.w)}×${fmt(extent.h)} pt（${fmt(tw)}×${fmt(th)} units）に合わない`;
           return slide.stepCount > 1 ? `ステップ ${s} で${message}` : message;
         }
         return undefined;

@@ -3,7 +3,7 @@
 // 測る段（pdf-measure.ts の <img> の一般の扱い）と描く段（pdf-draw.ts の image）がそのまま描く。組み方は page.ts の PRINT_CSS
 // （縦に並べ、静止画が残りの高さを取って contain で収まり、ファイル名の行と下の枠線が下端の帯になる）。
 // 静止画は、出力のために新しく作る文書につながない <video>（muted・playsInline・preload="auto"）で取る。舞台の <video> には触らない。
-// 待ちは出来事（loadedmetadata・seeked・loadeddata・error）で行い、1 件の上限は POSTER_LIMIT_MS。送る位置は pdf-list.ts の posterVerdict。
+// 待ちは出来事（loadedmetadata・seeked と送った位置の絵が出たこと（requestVideoFrameCallback）・loadeddata・error）で行い、1 件の上限は POSTER_LIMIT_MS。送る位置は pdf-list.ts の posterVerdict。
 // 同じ src の動画は、静止画を取るのもバイト列を読むのも 1 回だけ。取れない動画は、その src を使う見えている要素の全部を名指しして断る
 // （その動画だけ枠に落とす逃げ道は無い。含めない出力でも同じ）。読み込み用の <video> は、成功でも失敗でも例外でも放す。
                                                  
@@ -121,10 +121,15 @@ async function grabPoster(url        , size                                     
     const verdict = posterVerdict(video.videoWidth, video.videoHeight, video.duration);
     if (verdict.do === "refuse") return { what: verdict.what };
     if (verdict.do === "seek") {
+      // seeked の時点では、送った位置の絵がまだ出ていないことがある（Chrome では seeked の数 ms 後に出る）。その間に drawImage すると
+      // 何も描かれず、静止画が黒くなる。絵が出たことを requestVideoFrameCallback で待つ。止まった動画は送った後に絵を 1 回しか出さないので、送る前に頼む。
+      const shown = Promise.race([new Promise         ((resolve) => video.requestVideoFrameCallback(() => resolve("shown"))), timeout]);
       const seeked = next(["seeked", "error"]);
       video.currentTime = verdict.at;
       const s = await seeked;
       if (s !== "seeked") return failed(s);
+      const f = await shown;
+      if (f !== "shown") return failed(f);
     } else if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
       const d = await next(["loadeddata", "error"]);
       if (d !== "loadeddata") return failed(d);

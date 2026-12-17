@@ -16,6 +16,8 @@
 //   空き場所からのドラッグは枠（ぶつかった要素を選ぶ。表示中のステップで見えている要素だけ。Ctrl・Cmd なら足し引き）。動きが 4px 未満ならクリックで、
 //   選択を外す（Ctrl・Cmd なら保つ）。
 //   複数の移動（ドラッグと矢印。スナップは外接矩形）・削除・複製・コピーと貼り付け・重ね順・位置整理・等間隔・文字の揃えは select.ts の純関数を通す。
+//   位置と大きさは 1 pt グリッド（src/model/grid.ts）に乗せる: ドラッグは 1 pt 刻み（許容差の内では境界・中心線・他要素の基準点へ寄る）、
+//   リサイズは矩形全体、数値入力の x, y, w, h はその項目だけをそろえて書く（core.ts）。吸着を切る口は無い。
 //   動画（video）: 選んでいない動画の <video> は操作を受けない（1 回目の押下は選択と移動）。動画 1 つだけを選んでいるときだけ、その <video> が
 //   操作部品を使える。そのときも要素の辺から画面上 12px の帯とリサイズのつまみは移動・リサイズで、帯より内側の押下は動画に渡す。
 //   表（table）: 1 回目のクリックは選択と移動（字の上から編集を開く入口は表には広げない）。セルのダブルクリックでそのセルの文を直接編集する。
@@ -169,7 +171,8 @@
 //   .video-box[data-ed-live]                 舞台の、操作部品を使える動画の箱（動画 1 つだけを選んでいるとき）
 //   [data-violations] の li                   違反の 1 件 1 行（検証の CLI と同じ形）
 // キー操作: Ctrl+S（Mac では Cmd+S）で保存、Ctrl+Z で元に戻す、Ctrl+Shift+Z と Ctrl+Y でやり直す、Ctrl+D で複製、
-//   Ctrl+C / Ctrl+V でページ内のコピーと貼り付け、Delete / Backspace で要素の削除、矢印で 1、Shift+矢印で 10 の微移動、
+//   Ctrl+C / Ctrl+V でページ内のコピーと貼り付け、Delete / Backspace で要素の削除、矢印で 1 pt、Shift+矢印で 5 pt の微移動
+//   （足した後の位置を最寄りの 1 pt へそろえる）、
 //   Ctrl+A で表示中のステップで見えている要素を全部選ぶ、
 //   Esc で開いているメニューを閉じ、無ければ（狭い画面でサムネイルを開いていれば）サムネイルを閉じ、無ければ選択を外す、
 //   メニューが開いている間は Esc（閉じる）のほかのエディタのキー操作を扱わず、未保存の確認の層が出ている間は一切扱わない（Esc は層がやめるにする）、
@@ -185,24 +188,25 @@ import { startPresentation } from "./present.js";
                                                                                                            
 import {
   FIELD_SPECS, HANDLES, TOOLBAR_ADD_KINDS, addElement, assetChoices, autosaveGate, canAdd, canEdit, canEditSlide, frameRect, handlePoint,
-  hitTest, inspectorFields, isAssetKind, moveElement, outputGate, presetName, record, redo, resizeElement, resizeRect, saveGate, setDeckField, setElementField, setSlideField,
-  snapMove, snapPoint, snapTargets, startHistory, undo,
+  gridFieldValue, hitTest, inspectorFields, isAssetKind, moveElement, outputGate, presetName, record, redo, resizeElement, resizeSnap, saveGate, setDeckField,
+  setElementField, setSlideField, snapMove, snapTargets, startHistory, undo,
 } from "./core.js";
                                                                                                                               
 import {
   addSlide, addTableColumn, addTableRow, alignElement, copyElement, deleteElement, deleteSlide, deleteTableColumn, deleteTableRow, duplicateElement,
-  duplicateSlide, moveSlide, pasteElement, reorderElement, setDeckTitle, setElementSrc, setIpeRealSize, setShapeKind, setTableCell, setTextRuns,
+  duplicateSlide, ipeRealSizeProblem, moveSlide, pasteElement, reorderElement, setDeckTitle, setElementSrc, setIpeRealSize, setShapeKind, setTableCell, setTextRuns,
   tableColumnCount, toggleTableHeader,
 } from "./ops.js";
                                                            
 import { buildPrintLayer, printReady, removePrintLayer } from "./print.js";
+import { NUDGE_PT } from "../model/grid.js";
 import { measurePdf } from "./pdf-measure.js";
 import { drawPdf } from "./pdf-draw.js";
 import { embedPlan, refusalsText } from "./pdf-list.js";
                                               
 import { addPosters, readVideos } from "./pdf-video.js";
 import {
-  arrangeElements, boundsOf, copyElements, deleteElements, distributeElements, duplicateElements, effectiveTextAlign, marqueeHits, moveElements,
+  arrangeElements, boundsOf, copyElements, deleteElements, distributeElements, duplicateElements, effectiveTextAlign, itemRects, marqueeHits, moveElements,
   pasteElements, reorderElements, setTextAlign, snapMoveGroup, toggleIds,
 } from "./select.js";
                                                                          
@@ -234,8 +238,8 @@ import { openLeaveDialog } from "./leave-dialog.js";
 const CONFLICT_MESSAGE = "deck.json が外で書き換わった。読み込み直すと、ここでの編集は失われる";
 const SYNC_CONFLICT_MESSAGE = "deck.json が外で書き換わっていた。上書きせず、外の版を読んで合流する";
 const ROLES = ["title", "main", "body", "figure"];
-/** 矢印キーの微移動の量（Shift なしと Shift あり、units）。 */
-const NUDGE = { small: 1, large: 10 };
+/** 矢印キーの微移動の量（units）。1 回が 1 pt、Shift ありが 5 pt（grid.ts の NUDGE_PT を unitsPerPt で units にする）。 */
+const nudgeUnits = (shift         )         => (shift ? NUDGE_PT.large : NUDGE_PT.small) * S.theme.stage.unitsPerPt;
 /** 画面でドラッグとみなす動きの下限（px）。これ未満はクリック。 */
 const DRAG_MIN = 4;
 /** 操作部品を使える動画の、移動に使う縁の帯の幅（画面の px）。帯より内側の押下は動画に渡す。 */
@@ -804,10 +808,10 @@ frame.addEventListener("pointerdown", (e) => {
       // 複数選択の中の要素: 全体の移動を始める（動かずに離したら、その 1 つだけを選ぶ）。
       const items = selectedItems(false);
       if (items === undefined) return;
-      const check = moveElements(deck(), S.slide, items, S.step, [0, 0]);
+      const check = moveElements(deck(), S.slide, items, S.step, [0, 0], S.theme);
       const rects = items.map((it) => frameRect(it.pel, S.step));
       S.drag = {
-        pointerId: e.pointerId, type: "group", items, clicked: id, start: p, client, rects, bounds: boundsOf(rects), delta: [0, 0], moved: false,
+        pointerId: e.pointerId, type: "group", items, clicked: id, start: p, client, rects, bounds: boundsOf(itemRects(items, S.step)), delta: [0, 0], moved: false,
         targets: snapTargets(S.theme, rawSlide(), slide, S.step, S.selected), blocked: check.ok ? undefined : check.reason,
       };
     } else {
@@ -872,10 +876,10 @@ frame.addEventListener("pointermove", (e) => {
     previewRect(drag.id, r);
     drawOverlay(new Map([[drag.id, r]]), snapped.guides);
   } else {
-    const snapped = snapPoint(p, drag.targets, S.theme);
-    drag.result = resizeRect(drag.rect, drag.handle, snapped.point, S.theme.grid.pitch);
+    const resized = resizeSnap(drag.rect, drag.handle, p, drag.targets, S.theme);
+    drag.result = resized.rect;
     previewRect(drag.id, drag.result);
-    drawOverlay(new Map([[drag.id, drag.result]]), snapped.guides);
+    drawOverlay(new Map([[drag.id, drag.result]]), resized.guides);
   }
 });
 
@@ -893,7 +897,7 @@ function endDrag(e              )       {
     if (S.stale !== undefined) showCanvas();
     else if (!drag.moved) select([drag.clicked]);
     else if (drag.blocked === undefined && (drag.delta[0] !== 0 || drag.delta[1] !== 0)) {
-      const op = moveElements(deck(), S.slide, drag.items, S.step, drag.delta);
+      const op = moveElements(deck(), S.slide, drag.items, S.step, drag.delta, S.theme);
       if (op.ok) commit(op.deck);
       else refuse(op.reason);
     } else {
@@ -904,7 +908,7 @@ function endDrag(e              )       {
     if (pel === undefined) return;
     if (S.stale !== undefined) showCanvas();
     else if (drag.type === "move" && (drag.delta[0] !== 0 || drag.delta[1] !== 0)) {
-      commit(moveElement(deck(), S.slide, drag.id, pel, S.step, drag.delta));
+      commit(moveElement(deck(), S.slide, drag.id, pel, S.step, drag.delta, S.theme));
     } else if (drag.type === "resize" && JSON.stringify(drag.result) !== JSON.stringify(drag.rect)) {
       commit(resizeElement(deck(), S.slide, drag.id, pel, S.step, drag.result, S.theme));
     } else {
@@ -1371,7 +1375,8 @@ function elementControl(el            , field              )                    
       control.addEventListener("change", () => {
         const n = numberValue(control.value);
         if (n === null) return refreshPanels(true);
-        set(n);
+        // x, y, w, h は 1 pt グリッドへそろえて書く（空はキーを消す）。
+        set(typeof n === "number" ? gridFieldValue(field, n, S.theme) : n);
       });
       return control;
     }
@@ -1398,13 +1403,13 @@ function kindRows(el            )                {
   }
   if (el.kind === "ipe" && canEdit(el, S.step, "w").ok && canEdit(el, S.step, "h").ok) {
     // 「実寸に戻す」: 基本の層の w と h を書けるときだけ置き、出すかどうかと寸法は描画のたびに syncIpeRealSize が合わせる
-    // （実寸が分かっていて、今の描画の w と h が許容差を超えて合わないときだけ出す）。
+    // （実寸が分かっていて、今の描画の w と h が実寸とちょうど合わないときだけ出す）。
     const box = make("div", { className: "ed-element-actions" });
     const button = make("button", { type: "button", hidden: true }, { ipeRealSizeFor: el.id });
     button.addEventListener("click", () => {
       const real = ipeRealSizeOf(el.id);
       if (real === undefined) return;
-      const op = setIpeRealSize(deck(), S.slide, el.id, S.step, real);
+      const op = setIpeRealSize(deck(), S.slide, el.id, S.step, real, S.theme);
       if (!op.ok) return refuse(op.reason);
       commit(op.deck);
     });
@@ -1518,15 +1523,17 @@ function refreshInspector(force         )       {
   syncIpeRealSize();
 }
 
-/** ipe 要素 id の、戻す先の実寸（units）。実寸が分からないか、今の描画の w と h が許容差の内なら undefined。 */
+/**
+ * ipe 要素 id の、戻す先の実寸（units。描画の応答の ipeSizes そのもの。図の点の外形で、整数 pt にそろっている）。
+ * 実寸が分からないか、今の描画の w と h が実寸とちょうど合うなら undefined。表示と書く値は、この 1 つの値から作る。
+ */
 function ipeRealSizeOf(id        )                                       {
   const el = rawElement(id);
   const pel = playerElement(id);
   if (el?.kind !== "ipe" || pel === undefined || !Object.hasOwn(S.ipeSizes, el.src)) return undefined;
   const real = S.ipeSizes[el.src];
   const rect = frameRect(pel, S.step);
-  const tol = S.theme.validation.figureTolerance;
-  return Math.abs(rect.w - real.w) > tol || Math.abs(rect.h - real.h) > tol ? real : undefined;
+  return rect.w !== real.w || rect.h !== real.h ? real : undefined;
 }
 
 /** 「実寸に戻す」のボタンを、今の描画と実寸に合わせる（合わないときだけ出し、data-ipe-real-size に戻す先の WxH を持つ）。 */
@@ -1742,7 +1749,7 @@ function align(how       )       {
 function distribute(axis      )       {
   const items = selectedItems();
   if (items === undefined) return;
-  const op = distributeElements(deck(), S.slide, items, S.step, axis);
+  const op = distributeElements(deck(), S.slide, items, S.step, axis, S.theme);
   if (!op.ok) return refuse(`等間隔にできない: ${op.reason}`);
   commit(op.deck);
 }
@@ -1770,7 +1777,7 @@ function nudge(dx        , dy        )       {
   if (S.selected.length >= 2) {
     const items = selectedItems();
     if (items === undefined) return;
-    const op = moveElements(deck(), S.slide, items, S.step, [dx, dy]);
+    const op = moveElements(deck(), S.slide, items, S.step, [dx, dy], S.theme);
     if (!op.ok) return refuse(op.reason);
     return commit(op.deck);
   }
@@ -1778,7 +1785,7 @@ function nudge(dx        , dy        )       {
   if (pair === undefined) return;
   const verdict = canEdit(pair.el, S.step, "move");
   if (!verdict.ok) return refuse(`動かせない: ${verdict.reason}`);
-  commit(moveElement(deck(), S.slide, pair.el.id, pair.pel, S.step, [dx, dy]));
+  commit(moveElement(deck(), S.slide, pair.el.id, pair.pel, S.step, [dx, dy], S.theme));
 }
 
 const hasSelection = () => selectedElements().length > 0;
@@ -1933,8 +1940,10 @@ function buildAddMenu()       {
 function addKind(kind             , src                    )       {
   if (!canAdd(kind, S.assets).ok || rawSlide() === undefined) return;
   if (isAssetKind(kind) && (src === undefined || src === "")) return;
-  // ipe は実寸が分かれば実寸で置く（分からなければ addElement の既定の大きさ）。
+  // ipe は実寸が分かれば実寸で置く（分からなければ addElement の既定の大きさ）。実寸が偶数 pt でない図は丸めずに断る（何も足さない）。
   const size = kind === "ipe" && src !== undefined && Object.hasOwn(S.ipeSizes, src) ? S.ipeSizes[src] : undefined;
+  const problem = size === undefined || src === undefined ? undefined : ipeRealSizeProblem(src, size, S.theme);
+  if (problem !== undefined) return refuse(`足せない: ${problem}`);
   const added = addElement(deck(), S.slide, kind, S.step, S.theme, src, size);
   setSelected([added.id]);
   commit(added.deck);
@@ -2398,7 +2407,7 @@ document.addEventListener("keydown", (e) => {
   const arrow = ARROWS[e.key];
   if (arrow !== undefined && hasSelection()) {
     e.preventDefault();
-    const n = e.shiftKey ? NUDGE.large : NUDGE.small;
+    const n = nudgeUnits(e.shiftKey);
     nudge(arrow[0] * n, arrow[1] * n);
   } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !e.shiftKey && !ipePanelOpen()) {
     // 選択が無いとき: ステップとスライドを移る（Ipe のパネルを開いている間は移らない）。
