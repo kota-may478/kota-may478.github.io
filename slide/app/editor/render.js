@@ -25,14 +25,15 @@ export function isAssetChoice(rel        )          {
 export const withText = (vs                      )                 => vs.map((v) => ({ ...v, text: formatViolation(v) }));
 
 /**
- * assets の .ipe のうち実寸を測れた図の、実寸の大きさ（units = pt × unitsPerPt）。assets はデッキからの相対パスの一覧で、
- * 読むのは今のファイル（手元版はディスク、Web 版はメモリ上の置き場）。読めない・測れない図は入れない。
+ * assets の .ipe のうち実寸を測れた図の、実寸の大きさ（units = 点の外形の pt × unitsPerPt）。assets はデッキからの相対パスの一覧で、
+ * 読むのは今のファイル（手元版はディスク、Web 版はメモリ上の置き場）。gridPt は図の点のグリッド（テーマの grid.ipeGridPt）。
+ * 読めない・測れない図と、点がグリッドに乗らない図は入れない。外形が偶数 pt でない図は入れる（追加と「実寸に戻す」が名指しで断る）。
  */
-export function ipeSizes(dir        , assets                   , unitsPerPt        )                                           {
+export function ipeSizes(dir        , assets                   , unitsPerPt        , gridPt        )                                           {
   const out                                           = {};
   for (const rel of assets) {
     if (!rel.endsWith(".ipe") || !existsSync(resolve(dir, rel))) continue;
-    const extent = ipeExtent(readFileSync(resolve(dir, rel), "utf8"));
+    const extent = ipeExtent(readFileSync(resolve(dir, rel), "utf8"), gridPt);
     if (extent.kind === "size") out[rel] = { w: extent.w * unitsPerPt, h: extent.h * unitsPerPt };
   }
   return out;
@@ -45,7 +46,7 @@ export function ipeSizes(dir        , assets                   , unitsPerPt     
 export function renderForEditor(json         , dir        , deckPath        , ipe                              , assets                    )                 {
   const { violations, deck } = validateDeckJson(json, dir, deckPath);
   if (deck === undefined) return { violations: withText(violations) };
-  const sizes = assets === undefined ? {} : { ipeSizes: ipeSizes(dir, assets, deck.theme.stage.unitsPerPt) };
+  const sizes = assets === undefined ? {} : { ipeSizes: ipeSizes(dir, assets, deck.theme.stage.unitsPerPt, deck.theme.grid.ipeGridPt) };
   try {
     return { violations: withText(violations), stage: renderStage(deck, ipe).slides, data: playerData(deck), ...sizes };
   } catch (e) {

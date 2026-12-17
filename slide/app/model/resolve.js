@@ -13,14 +13,11 @@ import { expandSeries, shownCount } from "../player/series.js";
 import { effectiveStepCount } from "./steps.js";
 import { INSTANT_KINDS } from "./instant-kinds.js";
              
-                                                                                                                          
+                                                                                                                                
                                                                                                                     
                                                                                                                                   
                     
 import { hasPageNumber } from "../render/pageNumber.js";
-
-/** 文字の上端からベースラインまでの、字面の高さに対する比（欧文と和文の書体の近似）。 */
-const ASCENT_RATIO = 0.88;
 
 /** 標準の 9 点の、矩形の中での相対位置（0 = 左・上、1 = 右・下）。 */
 const STANDARD_FACTORS                                = {
@@ -99,21 +96,21 @@ function textRole(raw            , slot                  )           {
 }
 
 /** anchor の点の、矩形の左上からの位置の表し方。 */
-function anchorOffset(raw            , baseline        )               {
+function anchorOffset(raw            )               {
   const anchor = raw.anchor ?? "top-left";
   if (isStandardAnchor(anchor)) {
     const [fx, fy] = STANDARD_FACTORS[anchor];
     return { fx, fy, cx: 0, cy: 0 };
   }
-  if (anchor === "baseline-start") return { fx: 0, fy: 0, cx: 0, cy: baseline };
   // ipe-origin: 既定は左下 [0, h]。
   if (raw.kind === "ipe" && raw.originOffset) return { fx: 0, fy: 0, cx: raw.originOffset[0], cy: raw.originOffset[1] };
   return { fx: 0, fy: 1, cx: 0, cy: 0 };
 }
 
-/** 重ねている途中の状態。位置は anchor の点（ax, ay）で持つ。xMax は重ねた表示上限の最大値。 */
+/** 重ねている途中の状態。位置は anchor の点（ax, ay）で持つ。xMax は重ねた表示上限の最大値。motion は位置が motion で決まっている軸。 */
             
                                                
+                    
                   
                            
                                                                  
@@ -178,13 +175,20 @@ function overlay(acc     , layer       , ctx              )                   {
   if (ctx.placed) {
     if (layer.w !== undefined) acc.w = layer.w;
     if (layer.h !== undefined) acc.h = layer.h;
-    if (layer.x !== undefined) acc.ax = layer.x;
-    if (layer.y !== undefined) acc.ay = layer.y;
+    if (layer.x !== undefined) {
+      acc.ax = layer.x;
+      acc.motion.delete("x");
+    }
+    if (layer.y !== undefined) {
+      acc.ay = layer.y;
+      acc.motion.delete("y");
+    }
     const points = layer.motion && ctx.pathPoints(layer.motion.path);
     if (layer.motion && points !== undefined && points.length > 0) {
       const clamp = (v        ) => Math.min(1, Math.max(0, v));
       const [from, to] = [clamp(layer.motion.from), clamp(layer.motion.to)];
       [acc.ax, acc.ay] = pointAtFraction(points, to);
+      acc.motion.add("x").add("y");
       motionPlay = { type: "motion", path: layer.motion.path, from, to };
     }
   }
@@ -214,6 +218,7 @@ function overlay(acc     , layer       , ctx              )                   {
       if (track.field === "x") acc.ax = v;
       else if (track.field === "y") acc.ay = v;
       else acc[track.field] = v;
+      if (track.field === "x" || track.field === "y") acc.motion.delete(track.field);
     }
     if (tracks.length > 0) return { type: "keyframes", tracks };
   }
@@ -264,8 +269,7 @@ function resolveElement(
   const base       = slot ?? { x: 0, y: 0, w: 0, h: 0 };
   const w = raw.w ?? base.w;
   const h = raw.h ?? base.h;
-  const sizeUnits = (raw.kind === "text" && raw.size !== undefined ? raw.size : style.sizePt) * theme.stage.unitsPerPt;
-  const anchor = anchorOffset(raw, sizeUnits * ((style.lineHeight - 1) / 2 + ASCENT_RATIO));
+  const anchor = anchorOffset(raw);
   const anchorName = raw.anchor ?? "top-left";
   const [fx, fy] = isStandardAnchor(anchorName) ? STANDARD_FACTORS[anchorName] : [0, 0];
   const left = base.x + fx * (base.w - w);
@@ -274,6 +278,7 @@ function resolveElement(
     ax: raw.x ?? left + anchor.fx * w + anchor.cx,
     ay: raw.y ?? top + anchor.fy * h + anchor.cy,
     w, h,
+    motion: new Set(),
     opacity: 1,
     text: raw.kind === "text" ? raw.text : undefined,
     runs: undefined,
@@ -320,6 +325,7 @@ function resolveElement(
     if (acc.text !== undefined) frame.text = acc.text;
     if (acc.runs !== undefined && acc.runs.length > 0) frame.runs = acc.runs;
     if (play !== undefined) frame.play = play;
+    if (acc.motion.size > 0) frame.motionAxes = (["x", "y"]         ).filter((a) => acc.motion.has(a));
     if (raw.kind === "path") {
       const n = series === undefined ? points.length : shownCount(series.expansion.xs, acc.xMax);
       frame.draw = drawFraction(points, n);
