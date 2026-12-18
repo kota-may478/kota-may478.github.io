@@ -1,8 +1,9 @@
 // Web 版のデッキのページの入口（index.html が読み込む）。流れ:
-//   1. 解錠の入口（unlock.ts）を準備する。ページの前提は URL の ?deck=<ID> で、無くてもよい。形が違うときだけ、入口に理由を出して止まる
-//      （API は呼ばない）。
+//   1. 解錠の入口（unlock.ts）を準備する。ページの前提は URL の ?deck=<ID> で、無くてもよい。ID は decks/ からの相対パス（部分は 1 つか 2 つ。
+//      ?deck=<ディレクトリ>%2F<名前> と手で書いた ?deck=<ディレクトリ>/<名前> のどちらも、URLSearchParams が戻した値は <ディレクトリ>/<名前>）。
+//      形が違うときだけ（3 段以上、.. など）、入口に理由を出して止まる（API は呼ばない）。
 //   2. 解錠できたら、GitHub のクライアントを作る。?deck= が無ければ、decks/ の一覧（deck-list.ts）を出して選ばせる（選ぶと URL に
-//      ?deck=<ID> が付く）。?deck=<ID> があれば一覧は読まずに、そのデッキを開く。続けて、組版の口（config.json に latex があるときだけ。latex-client.ts）、
+//      ?deck=<ID> が付く。/ は %2F）。?deck=<ID> があれば一覧は読まずに、そのデッキを開く。続けて、組版の口（config.json に latex があるときだけ。latex-client.ts）、
 //      Ipe の枠の口の表（ipe-host.ts）、図の絵の置き場（figure-pictures.ts。絵は figure-render.ts の隠した Ipe で作る）、
 //      GitHub API の接続口（backend.ts）を作り、エディタの画面（src/editor/app.ts）をここで初めて読み込んで起こす。
 //      舞台の CSS（テーマの baseCss）は、テーマを読んだ後に <style data-stage-css> へ入れる。

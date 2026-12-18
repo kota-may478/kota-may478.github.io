@@ -47,7 +47,10 @@ async function call   (what        , pending            )             {
   }
 }
 
-/** decks/<deckId>/<figure> を GitHub API で読み書きする置き場。deckId は DECK_ID に、figure は figurePathProblem に合うこと。 */
+/**
+ * decks/<deckId>/<figure> を GitHub API で読み書きする置き場。deckId は DECK_ID（decks/ からの相対パスで、部分は 1 つか 2 つ）に、
+ * figure は figurePathProblem に合うこと。
+ */
 export function gitHubFigureStore(client        , deckId        , figure        )              {
   if (!DECK_ID.test(deckId)) throw new Error(`デッキの ID の形が違う: ${deckId}`);
   const problem = figurePathProblem(figure);

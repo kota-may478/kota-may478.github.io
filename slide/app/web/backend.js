@@ -7,7 +7,7 @@
 //   render  置き場を相手に、手元版と同じ共通部分（src/editor/render.ts）で検証と描画をする。Ipe の図は、図の絵の置き場の絵を
 //           共通部分の ipe の引数へ渡す（ready なら実物、pending なら「準備中」の枠、failed なら理由を書いた枠。placeholder.ts）。
 //           実物で描けなかった図と、文字を組めていない図を figures として返す（export.ts の stagePictures）。
-//   exportHtml  画面の deck から発表用の単一 HTML を作る（export.ts）。保存はしない。ファイル名は <ID>.html。
+//   exportHtml  画面の deck から発表用の単一 HTML を作る（export.ts）。保存はしない。ファイル名は <ID の最後の部分>.html。
 //   pdf     PDF の出力の材料（pdf-source.ts）。module はバンドルの vendor/、書体は pdf-fonts/ から取る。
 //   uploadAsset  写真か動画を decks/<ID>/assets/ の直下に新しく作る（asset-upload.ts の決まり。同名は上書きせず断る）。
 //           deck.json の保存とは別のコミットで、deck を保存しなければ使われないファイルが残る。通ったら置き場と知っている一覧を進める。
@@ -42,7 +42,7 @@ import { checkDeckSchema } from "../validate/l1.js";
 import { webPdfSource } from "./pdf-source.js";
 import { DECK_FILE, listRemote,                             } from "./sync.js";
 
-// デッキの ID の形は deck-id.ts にある（図の置き場 figure-store.ts と共有する）。従来どおりここからも書き出す。
+// デッキの ID の形は deck-id.ts にある（図の置き場 figure-store.ts と一覧 deck-list.ts と共有する）。従来どおりここからも書き出す。
 export { DECK_ID };
 /** 置き場の中の、リポジトリの根。 */
 const ROOT = "/repo";
@@ -94,7 +94,8 @@ async function read   (call            )             {
 }
 
 /**
- * decks/<id>/ のデッキを GitHub API で読み書きする接続口。id は DECK_ID に合うこと。pictures は図の絵の置き場。
+ * decks/<id>/ のデッキを GitHub API で読み書きする接続口。id は DECK_ID に合うこと（decks/ からの相対パスで、部分は 1 つか 2 つ）。
+ * 読み書きのパスはどれも decks/<id>/ の後ろに付けるだけなので、ディレクトリ入りの ID もそのまま使える。pictures は図の絵の置き場。
  * assets は発表用 HTML の材料（ページの KaTeX の CSS とプレイヤーの script）。空なら出力は理由を出して断る。
  * 書体の分割片は、出力のときに fontBase（ページの URL）の隣の fonts/<basename> から読む（src/web/fonts.ts）。
  */
