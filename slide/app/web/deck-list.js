@@ -1,8 +1,18 @@
 // Web 版のデッキの一覧。URL に ?deck= が無いときに解錠の後と、エディタの「デッキ一覧へ戻る」で戻った後に main.ts が使う（ページは読み直さない）。
-// 非公開リポジトリの decks/ の直下を、GitHub の contents API で 1 回だけ読み（github.ts の listDir。下のフォルダはたどらない）、
-// フォルダで、名前がデッキの ID の形（deck-id.ts の DECK_ID）に合うものだけを、名前の順（符号単位の昇順）に出す。
-// 出すのは ID だけ（タイトルと更新日時はデッキごとの追加の読みが要るので出さない）。デッキ名は解錠の前には読まず、バンドルにも置かない。
-// 選ぶと、URL を ?deck=<ID> にして（history.replaceState。ほかの引数と秘密は足さない）、一覧の層を外し、選んだ ID を返す。
+// 非公開リポジトリの decks/ を、GitHub の contents API（github.ts の listDir）で 2 段だけ読む。直下を 1 回読み、フォルダで名前が ID の部分の形
+// （deck-id.ts の DECK_PART）に合うものだけを残し、その各直下を 1 回ずつ並行に読む（呼び出しは 1＋残したフォルダの数。3 段目は読まない）。
+//   - deck.json があるフォルダは、直下のデッキ（ID は <名前>）。
+//   - deck.json が無く、名前が部分の形に合うフォルダがあるフォルダは、ディレクトリ。その下の形に合うフォルダを、デッキ（ID は
+//     <ディレクトリ>/<名前>）として出す（その下の deck.json の有無は見ない。無いフォルダも出て、選べば読み込みが理由を出す）。
+//   - deck.json もフォルダも無いフォルダは、そのフォルダ自体を直下のデッキとして出す。
+// どれか 1 つの読みが失敗したら、一覧全体を失敗として理由を出す（一部だけ黙って落とさない）。
+// 出すのは ID だけ（タイトルと更新日時はデッキごとの追加の読みが要るので出さない）。デッキ名もディレクトリ名も解錠の前には読まず、
+// バンドルにも置かない。
+// 見せ方: 1 枚のカードに、直下のデッキ（見出し無し）を一番上に置き、その下にディレクトリごとの見出し（名前そのもの。押せない）と
+// デッキのボタンを置く。並びは、直下のデッキが名前の順、ディレクトリが名前の順、その中でデッキ名の順（どれも符号単位の昇順）。
+// ボタンの字は ID の最後の部分（deckLeaf）で、data-deck-id は ID 全体。
+// 選ぶと、URL を ?deck=<ID>（encodeURIComponent。/ は %2F）にして（history.replaceState。ほかの引数と秘密は足さない）、一覧の層を外し、
+// 選んだ ID を返す。
 // デッキが無い・読めないときは、理由と「もう一度読む」のボタンを出して待つ。押すと、ページを読み直さず、解錠したまま decks/ を読み直す
 // （何回でも。読み直している間はボタンを押せない）。
 // 見出しは「デッキを選択してください」。一覧を出したときは説明の行（[data-deck-list-message]）を hidden にし、読んでいる間・デッキが無い・
@@ -10,27 +20,41 @@
 // 目印:
 //   body[data-deck-list="ready" | "empty" | "failed" | "reading"]   一覧を出した / デッキが無い / 読めない（理由は [data-deck-list-message]）
 //                                                                    / 再試行で読み直している（最初の読みの間は付けない）
-//   [data-deck-list]（一覧の層）、[data-deck-id="<ID>"]（デッキのボタン）、[data-deck-list-message]、
-//   [data-deck-list-retry]（「もう一度読む」。デッキが無い・読めないときだけ出す。読み直している間は disabled）
+//   [data-deck-list]（一覧の層）、[data-deck-id="<ID>"]（デッキのボタン）、[data-deck-dir="<ディレクトリ>"]（ディレクトリの見出し）、
+//   [data-deck-list-message]、[data-deck-list-retry]（「もう一度読む」。デッキが無い・読めないときだけ出す。読み直している間は disabled）
 import { readFailureMessage } from "./backend.js";
-import { DECK_ID } from "./deck-id.js";
-                                          
+import { DECK_PART, deckLeaf } from "./deck-id.js";
+                                                    
 
 /** 一覧を読む先のフォルダ。 */
 const DECKS = "decks";
 /** 読んでいる間の文言。 */
 const READING = "デッキの一覧を読んでいる…";
 /** デッキが 1 つも無いときの文言。 */
-export const NO_DECKS = "decks/ にデッキが無い（decks/<ID>/deck.json を置く）";
+export const NO_DECKS = "decks/ にデッキが無い（decks/<ディレクトリ>/<デッキ名>/deck.json を置く）";
 
                                                                                    
 
-/** decks/ の直下のフォルダのうち、デッキの ID の形に合うものの名前（名前の順）。読めなければ理由の文言。 */
+/** 符号単位の昇順。 */
+const byCode = (a        , b        ) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** 項目のうち、名前が ID の部分の形に合うフォルダの名前（符号単位の昇順）。 */
+const folders = (entries            ) => entries.filter((e) => e.type === "dir" && DECK_PART.test(e.name)).map((e) => e.name).sort(byCode);
+
+/** decks/ を 2 段読んだデッキの ID（見せる順。直下のデッキの後に、ディレクトリの順にその中のデッキ）。読めなければ理由の文言。 */
 export async function readDeckIds(client                         )                   {
   try {
-    const entries = await client.listDir(DECKS);
-    const ids = entries.filter((e) => e.type === "dir" && DECK_ID.test(e.name)).map((e) => e.name);
-    return { ok: true, ids: ids.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)) };
+    const top = folders(await client.listDir(DECKS));
+    const inside = await Promise.all(top.map((name) => client.listDir(`${DECKS}/${name}`)));
+    const direct           = [];
+    const nested           = [];
+    top.forEach((name, i) => {
+      const entries = inside[i];
+      const children = entries.some((e) => e.type === "file" && e.name === "deck.json") ? [] : folders(entries);
+      if (children.length === 0) direct.push(name);
+      else nested.push(...children.map((child) => `${name}/${child}`));
+    });
+    return { ok: true, ids: [...direct, ...nested] };
   } catch (e) {
     const message = readFailureMessage(e);
     if (message === undefined) throw e;
@@ -56,7 +80,24 @@ export function chooseDeck(client                         )                  {
   layer.append(card);
   body.append(layer);
 
+  /** ディレクトリごとの組（見出しと ul）。読み直しで出し直すときに外す。 */
+  const groups                = [];
+
   return new Promise((done, fail) => {
+    /** デッキのボタンの項目。字は ID の最後の部分、data-deck-id は ID 全体。 */
+    const item = (id        ) => {
+      const button = Object.assign(document.createElement("button"), { type: "button", textContent: deckLeaf(id) });
+      button.dataset.deckId = id;
+      button.addEventListener("click", () => {
+        history.replaceState(null, "", `?deck=${encodeURIComponent(id)}`);
+        layer.remove();
+        delete body.dataset.deckList;
+        done(id);
+      });
+      const li = document.createElement("li");
+      li.append(button);
+      return li;
+    };
     /** 読んだ結果を出す。デッキがあれば一覧、無い・読めなければ理由と再試行のボタン。 */
     const show = (got         ) => {
       if (!got.ok || got.ids.length === 0) {
@@ -71,19 +112,27 @@ export function chooseDeck(client                         )                  {
       // 一覧が出たときは説明の行を出さない（節点は残して隠すだけ。空の行の間隔も残さない）。
       message.textContent = "";
       message.hidden = true;
-      list.replaceChildren(...got.ids.map((id) => {
-        const button = Object.assign(document.createElement("button"), { type: "button", textContent: id });
-        button.dataset.deckId = id;
-        button.addEventListener("click", () => {
-          history.replaceState(null, "", `?deck=${encodeURIComponent(id)}`);
-          layer.remove();
-          delete body.dataset.deckList;
-          done(id);
-        });
-        const item = document.createElement("li");
-        item.append(button);
-        return item;
-      }));
+      // 直下のデッキは最初の ul（見出し無し。無ければ隠して間隔も残さない）、ディレクトリのデッキは、その後ろのディレクトリごとの組に置く。
+      const direct = got.ids.filter((id) => !id.includes("/"));
+      list.replaceChildren(...direct.map(item));
+      list.hidden = direct.length === 0;
+      for (const group of groups.splice(0)) group.remove();
+      let dir                    ;
+      let ul                              ;
+      for (const id of got.ids.filter((id) => id.includes("/"))) {
+        const name = id.slice(0, id.indexOf("/"));
+        if (name !== dir || ul === undefined) {
+          dir = name;
+          ul = document.createElement("ul");
+          const heading = Object.assign(document.createElement("h2"), { textContent: name });
+          heading.dataset.deckDir = name;
+          const group = Object.assign(document.createElement("div"), { className: "ed-decks-group" });
+          group.append(heading, ul);
+          groups.push(group);
+        }
+        ul.append(item(id));
+      }
+      list.after(...groups);
       body.dataset.deckList = "ready";
     };
     retry.addEventListener("click", async () => {

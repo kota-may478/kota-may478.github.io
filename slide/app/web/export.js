@@ -12,6 +12,7 @@ import { figureRefusal } from "../editor/core.js";
 import { deckHtml, renderStage,                                   } from "../render/html.js";
                                                 
 import { validateDeckJson } from "../validate/deck.js";
+import { deckLeaf } from "./deck-id.js";
                                                            
 import { figurePlaceholder } from "./placeholder.js";
 
@@ -48,7 +49,8 @@ export function stagePictures(pictures                               , dir      
 
 /**
  * 画面の deck（json）から発表用の単一 HTML を作る。dir はデッキのフォルダ、deckPath は deck.json のパス（置き場の中）、
- * id はデッキの ID（ファイル名 <ID>.html に使う）。違反、描画の例外、実物でない図、材料の欠けでは断る（理由を返す）。
+ * id はデッキの ID（ファイル名 <ID の最後の部分>.html に使う。deck-id.ts の deckLeaf。違うディレクトリの同名は同じ名前になる）。
+ * 違反、描画の例外、実物でない図、材料の欠けでは断る（理由を返す）。
  */
 export function exportDeckHtml(json         , dir        , deckPath        , pictures                               , assets            , id        )               {
   const refuse = (reason        )               => ({ ok: false, reason });
@@ -64,5 +66,5 @@ export function exportDeckHtml(json         , dir        , deckPath        , pic
   }
   const figures = figureRefusal("export", issues());
   if (figures !== undefined) return refuse(figures);
-  return { ok: true, html: deckHtml(deck, stage, assets), name: `${id}.html` };
+  return { ok: true, html: deckHtml(deck, stage, assets), name: `${deckLeaf(id)}.html` };
 }

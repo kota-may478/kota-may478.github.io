@@ -1,5 +1,6 @@
 // GitHub API のクライアント（contents API と git/blobs）。Web 版の接続口（backend.ts）が、デッキの読み書きに使う。
-// デッキの一覧（deck-list.ts）は、decks/ の直下を listDir で 1 回だけ読む。
+// デッキの一覧（deck-list.ts）は、decks/ を listDir で 2 段だけ読む（直下を 1 回と、その下の形の合うフォルダを 1 回ずつ）。
+// パスは / で分けて部分ごとに符号化するので、ID に / が入る（decks/<ディレクトリ>/<名前>/）ときもそのまま使える。
 // 鍵（token）はこのクライアントを作った関数の中だけに持ち、要求の Authorization にだけ使う。
 // 読みは cache: "no-store"（保存の直後の再読み込みで、古い版を返させない）。fetch は引数で受ける（テストはモックを相手にする）。
 // 保存は contents API の PUT に、読み込み時の blob の SHA（版）を付けて送る。GitHub は SHA が今の版と違えば 409 で断る。

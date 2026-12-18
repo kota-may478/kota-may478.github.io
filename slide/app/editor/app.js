@@ -45,7 +45,7 @@
 // 発表（present.ts）と発表用 HTML の出力（接続口に exportHtml があるときだけ）と PDF の出力（両方の版。ページの中で作る）は、画面の deck
 // （未保存の編集を含む）と、最後の検証が返した舞台・プレイヤー用データ・図の状態を使い、保存しない。可否は core の outputGate で決め
 // （PDF は発表用 HTML の出力と同じ門）、検証待ちなら保存と同じく待ちに入る。PDF は測る層（print.ts）を作り、見えている動画に静止画を置いて
-// （pdf-video.ts）測り（pdf-measure.ts）、層を片付けてから PDFKit で描き（pdf-draw.ts）、<デッキの ID>.pdf をダウンロードさせる。
+// （pdf-video.ts）測り（pdf-measure.ts）、層を片付けてから PDFKit で描き（pdf-draw.ts）、<デッキの ID の最後の部分>.pdf をダウンロードさせる（deckLeaf）。
 // 動画そのもの（Screen 注釈と添付）は、ファイルのメニューの「PDF を出力（動画を含む）」で出したその 1 回だけ含める（上部の PDF 出力のボタンと
 // 「PDF を出力」は含めない。選んだことは保存しない）。エディタの状態（選択・スライド・ステップ・倍率・未保存）は変えない。
 // 発表中・直接テキスト編集中・欄の入力中は、エディタのキー操作を処理しない（Ctrl+S は欄の入力中も保存する）。
@@ -268,6 +268,7 @@ import { leaveGate } from "./leave.js";
 import { openLeaveDialog } from "./leave-dialog.js";
                                                                   
                                                                              
+import { deckLeaf } from "../web/deck-id.js";
 
 const CONFLICT_MESSAGE = "deck.json が外で書き換わった。読み込み直すと、ここでの編集は失われる";
 const SYNC_CONFLICT_MESSAGE = "deck.json が外で書き換わっていた。上書きせず、外の版を読んで合流する";
@@ -466,7 +467,7 @@ const freshState = () => ({
   pdfBusy: false,
   /** 次の PDF の出力で動画そのものを含めるか（PDF の入口を押すたびに上書きする。含めるのは「PDF を出力（動画を含む）」だけ）。 */
   pdfVideo: false,
-  /** 読み込んだデッキの ID（PDF のファイル名 <ID>.pdf に使う）。 */
+  /** 読み込んだデッキの ID（PDF のファイル名は ID の最後の部分 deckLeaf(id) で <ID の最後の部分>.pdf）。 */
   deckId: "",
   /** 選んだ表の対象のセル（最後に押したセル。行と列は 0 始まり）。表を 1 つだけ選んでいる間だけ持つ。 */
   tableCell: undefined                                                        ,
@@ -2745,7 +2746,7 @@ async function runExport()                {
 
 /**
  * PDF の出力: 押した時点の舞台・プレイヤー用データ・deck・ID・動画を含めるか（S.pdfVideo）を写し、測る層を作って見えている動画に静止画を置き
- * （pdf-video.ts）、書体と画像の準備を待ち、測って層を片付け、含めるときだけ動画のバイト列を読んで、接続口の材料で描いて <ID>.pdf を
+ * （pdf-video.ts）、書体と画像の準備を待ち、測って層を片付け、含めるときだけ動画のバイト列を読んで、接続口の材料で描いて <ID の最後の部分>.pdf を
  * ダウンロードさせる。保存はせず、エディタの状態は変えない。生成中は二重に押せない（S.pdfBusy）。
  * デッキを閉じた・開き直した（回の番号が変わった）ら、旗・目印・文言を触らずにやめる（層は自分の節点だけを消す）。
  */
@@ -2789,8 +2790,8 @@ async function runPdf()                {
       : await drawPdf(measured.list, source, snapshot.title, alive, embedPlan(videos, media?.ok === true ? media.media : undefined));
     if (!alive() || drawn === undefined) return;
     if (drawn.ok) {
-      download(`${id}.pdf`, drawn.bytes, "application/pdf");
-      S.message = success(`PDF を出力しました: ${id}.pdf`);
+      download(`${deckLeaf(id)}.pdf`, drawn.bytes, "application/pdf");
+      S.message = success(`PDF を出力しました: ${deckLeaf(id)}.pdf`);
       result = "ok";
     } else {
       S.message = failure(`PDF を出力しなかった: ${refusalsText(drawn.refusals)}`);
