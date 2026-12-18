@@ -13,12 +13,16 @@
 //   項目の設定 setElementField / setSlideField、移動 moveElement（複製のずらしは offsetElement）、リサイズ resizeElement / resizeRect / resizeSnap、
 //   数値入力の丸め gridFieldValue、揃える・等間隔の矩形 layoutRect
 //   スナップ snapPoint / snapTargets（許容差はテーマから取り、最終の値は 1 pt グリッドに乗る）、要素追加 addElement、当たり判定 hitTest
+//   グリッド線を入れたときに出すテンプレート枠 templateFrames（テーマのスロット矩形とページ番号の枠。吸着には使わない）
+//   空の枠 emptySlots（slot の参照と、解決済みの矩形による幾何の判定で、どちらでも占有されていないスロット）、点から引く emptySlotAt、
+//   名前の表示 slotLabel（どれも生きたエディタの入力の入口だけに使い、選択・吸着・検証・出力には加えない）
 //   履歴（Undo / Redo）と、保存の入口の判定 saveGate（保存待ちの決着を含む）
 //   発表と出力の入口の判定 outputGate と、その断りの文言 figureRefusal、自動保存の判定 autosaveGate
 import { anchorPoint } from "../player/interp.js";
                                                                            
-                                                                                                                           
-import { BLANK_LAYOUT } from "../render/pageNumber.js";
+                                                                                                                                                            
+import { BLANK_LAYOUT, hasPageNumber } from "../render/pageNumber.js";
+import { anchoredRect } from "../model/types.js";
 import { followText } from "./text-runs.js";
 import { INSTANT_KINDS } from "../model/instant-kinds.js";
 import { gridSteps, roundField, roundPos, roundRect, roundSize,                } from "../model/grid.js";
@@ -213,13 +217,15 @@ export function withKey                  (obj   , key        , value         )  
 
 /**
  * 要素の基本の層の項目を設定する。value が undefined・空文字・既定値（appearAt 0、display・loop・muted の false）ならキーを消す。
+ * ただし text の必須の文（text）はキーを消さず、空なら text: "" を書く（空にした枠の文字を要素ごと消すかは ops.ts の dropEmptiedSlotText）。
  * appear / disappear / morph が { preset, durationMs } の形なら変えない。ほかの項目と states / keyframes / motion は変えない。
  */
 export function setElementField(deck         , slideIndex        , id        , field              , value       )          {
   return updateElement(deck, slideIndex, id, (el) => {
     if ((field === "appear" || field === "disappear" || field === "morph") && typeof el[field] === "object") return el;
-    const drop = value === undefined || value === "" || (Object.hasOwn(DROPPED, field) && DROPPED[field] === value);
-    const next = withKey(el, field, drop ? undefined : value);
+    const required = field === "text" && el.kind === "text";
+    const drop = !required && (value === undefined || value === "" || (Object.hasOwn(DROPPED, field) && DROPPED[field] === value));
+    const next = withKey(el, field, drop ? undefined : required ? value ?? "" : value);
     // 文を替えたら、基本の層の runs を新しい文に追随させる（空になれば runs のキーを消す）。
     if (field === "text" && el.kind === "text" && el.runs !== undefined && next.kind === "text") {
       const runs = followText(el.runs, el.text, typeof value === "string" ? value : "");
@@ -470,6 +476,139 @@ export function snapTargets(theme       , slide          , pslide        , step 
   return out;
 }
 
+/** テンプレート枠の 1 つ（name はスロット名か page-number、rect はテーマの矩形そのもの。units）。 */
+                                                          
+
+/**
+ * グリッド線を入れたときに出すテンプレート枠。スライドのレイアウトの全スロットの矩形（テーマに書かれた順。スロットの anchor は top-left なので
+ * そのまま）に、ページ番号が出るスライド（hasPageNumber）ではページ番号の枠（Theme.pageNumber を anchoredRect で左上の矩形にしたもの）を足す。
+ * 読むのはテーマとスライドのレイアウト（とページ番号の切り替え）だけで、要素の有無・位置寸法の上書き・ステップ・textInset では変わらない。
+ * 吸着（snapTargets）には使わない（見せるだけ）。
+ */
+export function templateFrames(theme       , slide                                         )                  {
+  const out                  = Object.entries(theme.layouts[slide.layout]?.slots ?? {}).map(([name, s]) => ({ name, rect: { x: s.x, y: s.y, w: s.w, h: s.h } }));
+  if (hasPageNumber(slide, theme)) {
+    const p = theme.pageNumber;
+    out.push({ name: "page-number", rect: anchoredRect(p.anchor, p.x, p.y, p.w, p.h) });
+  }
+  return out;
+}
+
+/**
+ * 空の枠の 1 つ（name はスロット名、rect はテーマの矩形そのもの。role・textInset・textValign はスロットの値で、省略は内側余白 0・上寄せ）。
+ * エディタの生きた重ねる層と要素パネルにだけ出す入力の入口で、deck.json にも舞台の HTML にも書かない。
+ */
+                                                                                                                    
+
+/** 矩形の面積（幅か高さが 0 以下なら 0）。 */
+const area = (r       )         => (r.w > 0 && r.h > 0 ? r.w * r.h : 0);
+
+/** 2 つの矩形の交差（正の面積が無ければ undefined。辺だけの接触は交差にしない）。 */
+function intersect(a       , b       )                    {
+  const x = Math.max(a.x, b.x);
+  const y = Math.max(a.y, b.y);
+  const w = Math.min(a.x + a.w, b.x + b.w) - x;
+  const h = Math.min(a.y + a.h, b.y + b.h) - y;
+  return w > 0 && h > 0 ? { x, y, w, h } : undefined;
+}
+
+/** 矩形の和集合の正確な面積（座標の圧縮。重なりを二重に数えない）。 */
+function unionArea(rects                  )         {
+  const xs = [...new Set(rects.flatMap((r) => [r.x, r.x + r.w]))].sort((a, b) => a - b);
+  let total = 0;
+  for (let i = 0; i + 1 < xs.length; i++) {
+    const [x0, x1] = [xs[i], xs[i + 1]];
+    const spans = rects.filter((r) => r.x <= x0 && x1 <= r.x + r.w).map((r) => [r.y, r.y + r.h]).sort((a, b) => a[0] - b[0]);
+    let covered = 0;
+    let end = -Infinity;
+    for (const [y0, y1] of spans) {
+      if (y1 <= end) continue;
+      covered += y1 - Math.max(y0, end);
+      end = y1;
+    }
+    total += covered * (x1 - x0);
+  }
+  return total;
+}
+
+/**
+ * 要素がステップ step で場所を占める候補なら、その矩形（layoutRect。系列の path は series.frame、ほかは静的な矩形）。候補でなければ undefined。
+ * 候補でないもの: 見える範囲（appearAt <= step < disappearAt）の外、不透明度 0 以下、空白だけの文字（text はそのステップの文字、math は tex）、
+ * draw（省略は 1）が 0 以下の path、そのステップの色に fill も stroke も無い shape、面積 0 の矩形（水平・垂直の線）。空のセルの表は候補のまま。
+ */
+function occupyingRect(el            , pel          , step        )                    {
+  if (!(pel.appearAt <= step && step < pel.disappearAt)) return undefined;
+  const f = pel.frames[Math.max(0, Math.min(step, pel.frames.length - 1))];
+  if (!(f.opacity > 0)) return undefined;
+  if (el.kind === "text" && (f.text ?? el.text ?? "").trim() === "") return undefined;
+  // 型は tex を必須とするが、欄を空にすると setElementField がキーごと消すので、生の deck ではキーが無いことがある（空白だけと同じに除く）。
+  if (el.kind === "math" && (el.tex ?? "").trim() === "") return undefined;
+  if (el.kind === "path" && (f.draw ?? 1) <= 0) return undefined;
+  if (el.kind === "shape" && f.colors.fill === undefined && f.colors.stroke === undefined) return undefined;
+  const r = layoutRect(el, pel, step);
+  return area(r) > 0 ? r : undefined;
+}
+
+/**
+ * スロット rect が、候補の矩形 rects（あるステップの全候補）で置かれているか。S は枠の面積、E は要素の面積、I は枠との交差の面積。
+ *   2I >= min(E, S) の要素を「この枠に属する要素」とし、属する要素と枠との交差の和集合 U1 が 50·U1 >= S（枠の 2% 以上）か、
+ *   候補全部と枠との交差の和集合 U2 が 4·U2 >= S（枠の 25% 以上）なら置かれている（割り算と許容差を使わない整数倍の形）。
+ */
+function placedIn(rect       , rects                  )          {
+  const s = area(rect);
+  const own          = [];
+  const all          = [];
+  for (const r of rects) {
+    const cut = intersect(r, rect);
+    if (cut === undefined) continue;
+    all.push(cut);
+    if (2 * area(cut) >= Math.min(area(r), s)) own.push(cut);
+  }
+  return 50 * unionArea(own) >= s || 4 * unionArea(all) >= s;
+}
+
+/**
+ * スライドの空の枠（テーマに書かれた順）。pslide はそのスライドの解決済みのプレイヤー用データ（生のスライドから矩形を再現しない）。
+ * どちらかの枝で占有された枠は返さない:
+ *   参照の枝: どの要素であれその枠を slot で指していれば占有（種類・位置の上書き・ステップ・見えるかどうか・空文字を問わない）。
+ *   幾何の枝: スライドのどれか 1 つのステップ（0 <= step < stepCount）で、生の要素と id で対応する候補（occupyingRect）の矩形で
+ *            置かれていれば（placedIn）占有。ほかの枠を指す要素も候補にする。判定はスライド全体で 1 つ（表示中のステップによらない）。
+ * 白紙（スロットが無い）は 0 個。ページ番号は対象外。
+ */
+export function emptySlots(theme       , slide          , pslide        )              {
+  const slots = Object.entries(theme.layouts[slide.layout]?.slots ?? {});
+  const referenced = new Set(slide.elements.map((e) => ("slot" in e ? e.slot : undefined)));
+  const raw = new Map(slide.elements.map((e) => [e.id, e]));
+  const steps            = [];
+  for (let step = 0; step < pslide.stepCount; step++) {
+    steps.push(pslide.elements.flatMap((pel) => {
+      const el = raw.get(pel.id);
+      const r = el === undefined ? undefined : occupyingRect(el, pel, step);
+      return r === undefined ? [] : [r];
+    }));
+  }
+  return slots
+    .map(([name, s])            => ({
+      name, rect: { x: s.x, y: s.y, w: s.w, h: s.h }, role: s.role, textInset: s.textInset ?? { x: 0, y: 0 }, textValign: s.textValign ?? "top",
+    }))
+    .filter((slot) => !referenced.has(slot.name) && !steps.some((rects) => placedIn(slot.rect, rects)));
+}
+
+/** 点 p（舞台座標）を含む空の枠。重なる枠ではテーマに書かれた順の後ろの 1 つ。枠の外なら undefined（余白は付けない）。 */
+export function emptySlotAt(slots                      , p        )                        {
+  return slots.filter(({ rect: r }) => r.x <= p[0] && p[0] <= r.x + r.w && r.y <= p[1] && p[1] <= r.y + r.h).at(-1);
+}
+
+/** 空の枠の名前の表示（既知の枠だけ日本語。段が 1 つだけのレイアウトの col1 は「本文」）。names はそのレイアウトのスロット名の全部。 */
+export function slotLabel(names                   , name        )         {
+  if (/^col\d+$/.test(name) && names.filter((n) => /^col\d+$/.test(n)).length === 1) return "本文";
+  return SLOT_LABELS[name] ?? name;
+}
+
+const SLOT_LABELS                                   = {
+  title: "タイトル", lead: "リード", main: "メインセンテンス", col1: "1段目", col2: "2段目", col3: "3段目", band1: "上段", band2: "下段",
+};
+
 /**
  * 点 p を吸着させる（軸ごと）。theme.snap.enabled が true で、許容差（theme.snap.tolerance）以内に対象があれば、いちばん近いものに
  * 合わせてガイドを返す。無ければ（enabled が false のときも）最寄りの 1 pt へ丸める。最終の値はいつも 1 pt に乗る
@@ -501,6 +640,24 @@ export function snapMove(pel          , step        , delta        , targets    
   const [x0, y0] = anchorPoint(pel.anchor, frameRect(pel, step));
   const { point, guides } = snapPoint([x0 + delta[0], y0 + delta[1]], targets, theme);
   return { delta: [round2(point[0] - x0), round2(point[1] - y0)], guides };
+}
+
+/**
+ * Shift ドラッグの軸。押した点からの生の差 raw（吸着の前）の絶対値の大きい方。同じなら横（x）、差が 0 なら軸は無い（undefined）。
+ * 動きのたびに選び直す（しきい値で固定せず、履歴も持たない）。
+ */
+export function dragAxis(raw        )                      {
+  const [ax, ay] = [Math.abs(raw[0]), Math.abs(raw[1])];
+  if (ax === 0 && ay === 0) return undefined;
+  return ax >= ay ? "x" : "y";
+}
+
+/**
+ * 吸着の結果（snapMove・snapMoveGroup）を軸 axis に限る。固定する軸の量は 0（吸着も 1 pt への丸めもしない）、ガイドは動かす軸のものだけ。
+ * 動かす軸の量とガイドは限らないときと同じ。書くときは moveElement の axis で固定する軸のキーに触らない。
+ */
+export function limitToAxis(snapped                                    , axis         )                                     {
+  return { delta: axis === "x" ? [snapped.delta[0], 0] : [0, snapped.delta[1]], guides: snapped.guides.filter((g) => g.axis === axis) };
 }
 
 // ---- 要素追加 ----

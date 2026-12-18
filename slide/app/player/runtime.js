@@ -6,6 +6,10 @@
 // エディタの発表表示（src/editor/present.ts）も mountPlayer を呼び、終わるときに stop() で聞き手とアニメーションを片付ける。
 // 再生の中身（補間）は interp.ts の純関数が受け持つ。URL の ?animation=off で、すべて即時の切り替えになる。
 // 動画（<video>）の上のクリックは次へ進めない（操作部品を使えるように）。見えなくなった動画（隠れた要素と、隠れたスライドの中）は止める。
+// ページ指定: 数字を画面に出さずに溜め、Enter で通し番号（1 始まり。表紙が 1、Appendix も続けて数える）のスライドの step 0 へ即時に移る。
+// 溜めた数字は 3 秒で失効し、Delete で全部消え、Backspace で最後の 1 文字が消える。キー 1 つ分の判定は純関数 judgeKey、
+// 移動は純関数 jumpPlayer で、溜めは mountPlayer の閉包にある（タイマーは使わず、キーの時刻で比べる）。
+// Esc はここでは扱わない（動作も preventDefault も無く、溜めた数字も基準時刻も変えない）。エディタ内発表の Esc は present.ts が聞く。
 import { buildTransition, polylineLength, sceneAt, staticScene, staticVisuals } from "./interp.js";
                                                                                                      
 import { expandSeries } from "./series.js";
@@ -48,6 +52,7 @@ export const INITIAL_MACHINE                = { pos: INITIAL_STATE, transition: 
  *   T5 遷移あり・次へ / 前へ → 遷移の最終状態へ跳んで遷移なしにし、同じ入力を T1〜T4 で 1 回だけ処理する
  *   T6 遷移あり・時刻（経過 ≥ 全長）→ 遷移なし（行き先の静的な状態）
  *   T7 遷移あり・時刻（経過 < 全長）→ そのまま（その時点の補間値を描く）
+ *   T8 ページ指定（jumpPlayer）→ 遷移の有無によらず、指定のスライドの step 0 へ即時、遷移なし（範囲の外は何も変わらない）
  */
 export function reducePlayer(m               , input             , data            , animate         )                {
   if (input.type === "tick") {
@@ -65,6 +70,82 @@ export function reducePlayer(m               , input             , data         
   if (!animate) return { pos: to, transition: null };
   const transition = buildTransition(data, m.pos, to, input.now);
   return { pos: to, transition: transition.total > 0 ? transition : null };
+}
+
+/**
+ * 遷移表 T8: 指定のスライド（0 始まり）の step 0 へ即時に移る。走っている遷移は捨て、新しい遷移は作らない
+ * （?animation=off でも同じ。step 0 の再生アニメーションは、前へで着いたときと同じく再生しない）。
+ * 今と同じスライドでも step 0 へ戻す。範囲の外なら m をそのまま返す。
+ */
+export function jumpPlayer(m               , slide        , data            )                {
+  if (!Number.isInteger(slide) || slide < 0 || slide >= data.slides.length) return m;
+  return { pos: { slide, step: 0 }, transition: null };
+}
+
+/** 溜めた数字（ページ指定の打ちかけ）。digits は打った順の数字、at は最後に数え直した時刻（ミリ秒）。 */
+                                                         
+
+/** 何も溜まっていない状態。 */
+export const NO_DIGITS              = { digits: "", at: 0 };
+
+/** 溜めた数字が失効するまでの時間（ミリ秒）。最後に数え直した時刻からこの時間が経った（ちょうどを含む）次のキーで消える。 */
+export const DIGIT_EXPIRY_MS = 3000;
+
+/**
+ * キー 1 つ分の事実。key は KeyboardEvent.key（テンキーも同じ値なので code では分けない）。
+ * editable は、キーの対象が入力欄（input・textarea・select）か contentEditable か。
+ */
+                                                                                                                                          
+
+/** キー 1 つ分の動作。jump の slide は 0 始まり。 */
+                                                                                                                 
+
+/** judgeKey の答え: 新しい溜め、動作、preventDefault するか。 */
+                                                                                      
+
+/** 修飾キーそのもの。押しても溜めた数字を捨てない。 */
+const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph"]);
+
+/**
+ * キー 1 つ分の判定（純関数）。buffer は今の溜め、now はキーの時刻、slideCount はスライドの枚数。
+ *   Esc: 扱わない。失効も適用せず、buffer をそのまま返し、動作も preventDefault も無い。
+ *   それ以外のキーは、まず失効（now − at ≥ DIGIT_EXPIRY_MS なら数字を捨てる）を適用してから、次のとおりに判定する。
+ *   修飾キーそのもの（Shift 等）: 溜めを変えずに素通し。
+ *   →・Space: 数字を捨てて次へ。←: 数字を捨てて前へ。どちらも preventDefault する（修飾キー等の条件は今までどおり見ない）。
+ *   数字・Enter・Delete・Backspace は、Ctrl／Cmd／Alt 付き、IME 変換中、押し続けの繰り返し、入力欄が対象のときは、溜めを変えずに素通し。
+ *   0〜9 の 1 文字: 末尾に足して時刻を数え直す。Enter: 数字が無ければ素通し。あれば数字を捨て、1〜枚数なら
+ *   そのスライドへ（先頭の 0 は許す。範囲の外は動かない）。Delete: 数字があれば全部消す（時刻は延ばさない）。
+ *   Backspace: 数字があれば最後の 1 文字を消して時刻を数え直す。数字が無いときの Delete・Backspace は素通し。
+ *   数字の受け付けと、数字があるときの Enter・Delete・Backspace は preventDefault する。
+ *   その他のキー（文字、PageDown 等）: 数字を捨てて素通し。
+ */
+export function judgeKey(buffer             , fact         , now        , slideCount        )             {
+  const none            = { type: "none" };
+  if (fact.key === "Escape") return { buffer, action: none, prevent: false };
+  const live = buffer.digits !== "" && now - buffer.at >= DIGIT_EXPIRY_MS ? { digits: "", at: buffer.at } : buffer;
+  const cleared              = live.digits === "" ? live : { digits: "", at: live.at };
+  if (MODIFIER_KEYS.has(fact.key)) return { buffer: live, action: none, prevent: false };
+  if (fact.key === "ArrowRight" || fact.key === " ") return { buffer: cleared, action: { type: "next" }, prevent: true };
+  if (fact.key === "ArrowLeft") return { buffer: cleared, action: { type: "prev" }, prevent: true };
+  const isDigit = /^[0-9]$/.test(fact.key);
+  const isNew = isDigit || fact.key === "Enter" || fact.key === "Delete" || fact.key === "Backspace";
+  if (!isNew) return { buffer: cleared, action: none, prevent: false };
+  if (fact.ctrl || fact.meta || fact.alt || fact.composing || fact.repeat || fact.editable) return { buffer: live, action: none, prevent: false };
+  if (isDigit) return { buffer: { digits: live.digits + fact.key, at: now }, action: none, prevent: true };
+  if (live.digits === "") return { buffer: live, action: none, prevent: false };
+  if (fact.key === "Delete") return { buffer: cleared, action: none, prevent: true };
+  if (fact.key === "Backspace") return { buffer: { digits: live.digits.slice(0, -1), at: now }, action: none, prevent: true };
+  const n = Number(live.digits);
+  const action            = Number.isSafeInteger(n) && n >= 1 && n <= slideCount ? { type: "jump", slide: n - 1 } : none;
+  return { buffer: cleared, action, prevent: true };
+}
+
+/** キーの対象が入力欄（tagName が INPUT・TEXTAREA・SELECT）か contentEditable か。DOM の型名は参照しない（Node でも動く）。 */
+export function isTypingTarget(target         )          {
+  if (typeof target !== "object" || target === null) return false;
+  const t = target                                                      ;
+  const tag = typeof t.tagName === "string" ? t.tagName.toUpperCase() : "";
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || t.isContentEditable === true;
 }
 
 /**
@@ -256,6 +337,8 @@ export function applyStaticStep(doc          , section             , slide      
 
 /**
  * プレイヤーを起こす。キー（→・Space で次へ、← で前へ）とクリックで reducePlayer を回し、舞台に描く。
+ * キーは judgeKey で判定し、溜めた数字（ページ指定の打ちかけ）はこの閉包の digits に持つ。数字+Enter は jumpPlayer で移る。
+ * クリックは溜めた数字を捨ててから今までどおり動く。
  * 返す stop() は、keydown・click・resize の聞き手を外し、予約済みの requestAnimationFrame を取り消す。stop() の後は DOM を触らない。
  */
 export function mountPlayer(doc          , opts              )                   {
@@ -269,6 +352,7 @@ export function mountPlayer(doc          , opts              )                  
   let machine                = { pos: { slide, step: Math.max(0, Math.min(start.step, (counts[slide] ?? 1) - 1)) }, transition: null };
   let frame                    ;
   let stopped = false;
+  let digits              = NO_DIGITS;
 
   const draw = (scene             ) => {
     const shown = new Set(scene.map((v) => v.slide));
@@ -299,8 +383,7 @@ export function mountPlayer(doc          , opts              )                  
   const request = () => {
     if (frame === undefined) frame = view.requestAnimationFrame(tick);
   };
-  const input = (type                 ) => {
-    const now = view.performance.now();
+  const input = (type                 , now = view.performance.now()) => {
     machine = reducePlayer(machine, { type, now }, data, animate);
     render(now);
     if (machine.transition !== null) request();
@@ -315,14 +398,30 @@ export function mountPlayer(doc          , opts              )                  
     stage.style.transform = `translate(${left}px, ${top}px) scale(${scale})`;
   };
   const onKey = (e       ) => {
-    const key = (e                 ).key;
-    if (key === "ArrowRight" || key === " ") input("next");
-    else if (key === "ArrowLeft") input("prev");
-    else return;
-    e.preventDefault();
+    const k = e                 ;
+    const now = view.performance.now();
+    const fact          = {
+      key: k.key,
+      ctrl: k.ctrlKey === true,
+      meta: k.metaKey === true,
+      alt: k.altKey === true,
+      composing: k.isComposing === true,
+      repeat: k.repeat === true,
+      editable: isTypingTarget(k.target),
+    };
+    const verdict = judgeKey(digits, fact, now, counts.length);
+    digits = verdict.buffer;
+    const action = verdict.action;
+    if (action.type === "next" || action.type === "prev") input(action.type, now);
+    else if (action.type === "jump") {
+      machine = jumpPlayer(machine, action.slide, data);
+      render(now);
+    }
+    if (verdict.prevent) e.preventDefault();
   };
-  // 動画の上のクリック（操作部品を含む）では次へ進まない。
+  // クリックは溜めた数字を捨てる。動画の上のクリック（操作部品を含む）では次へ進まない。
   const onClick = (e       ) => {
+    digits = NO_DIGITS;
     if ((e.target                  )?.closest?.("video") != null) return;
     input("next");
   };

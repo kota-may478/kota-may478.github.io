@@ -3,10 +3,11 @@
 //
 // 中身:
 //   保存状態 saveStatus（kind と文言。優先は conflict → saving → failed → unsaved → saved）と、時刻の文言 hhmm
-//   右の作業パネルの開閉 togglePanel（同じタブで閉じ、別のタブで替える）
+//   右の作業パネルの開閉 togglePanel（同じタブで閉じ、別のタブで替える）と、パネルの名前 PANEL_TITLES（表示メニューの項目・パネル上部の見出し・
+//   レールのツールチップと読み上げ名の 3 か所が同じ定数を使う。page.ts も読む）
 //   倍率 ZOOM_CHOICES と zoomScale（合わせるときはキャンバスに収まる倍率）。自由倍率（Ctrl+ホイールと 2 本指）の下限 zoomFloor
 //   （合わせる倍率と ZOOM_MIN の小さい方。上限は ZOOM_MAX）、Ctrl+ホイールの次の倍率 wheelZoom、2 本指の間隔の比からの倍率 pinchZoom と、
-//   カーソル（2 本指では中心）の下の舞台の点を保つスクロール量 anchoredScroll
+//   カーソル（2 本指では中心）の下の舞台の点を保つスクロール量 anchoredScroll。グリッド線の見える段階 gridLineSteps（実倍率と unitsPerPt から）
 //   選択が無いときの上下キーの移り先 stepNeighbor（次・前のステップ。スライドの境目をまたぐ。デッキの両端では動かない）
 //   選択とステップの寄せ settlePosition（deck が変わった後に、スライド・ステップ・選択〔id の配列〕を範囲へ寄せる）と、
 //   外の版との合流の後にスライドを id で探して保つ keepPosition
@@ -57,6 +58,8 @@ export function hhmm(d      )         {
 
                                                                         
 export const PANEL_TABS                      = ["format", "elements", "figures", "violations"];
+/** パネルの名前。表示メニューの項目、パネル上部の見出し、レールのツールチップと読み上げ名に、この字をそのまま出す（付け足しをしない）。 */
+export const PANEL_TITLES                                     = { format: "書式パネル", elements: "要素パネル", figures: "Ipeパネル", violations: "違反（L1・L2）パネル" };
 
 /** レールのタブを押したときの、次に開いているタブ（undefined は閉じる）。同じタブなら閉じ、別のタブならそのタブを開く。 */
 export function togglePanel(open                      , tab          )                       {
@@ -124,6 +127,22 @@ export function pinchZoom(startScale        , startDist        , dist        , f
 export function anchoredScroll(scroll        , cursor        , offsetBefore        , offsetAfter        , before        , after        )         {
   const point = (scroll + cursor - offsetBefore) / before;
   return offsetAfter + point * after - cursor;
+}
+
+/**
+ * グリッド線の段階（間隔 pt と、その線を足す画面上の間隔の下限 CSS px）。太い順。50 pt は常に出す（下限 0）。
+ * 10 pt は画面上 6px 以上、5 pt は 10px 以上、1 pt は 4px 以上で足す（線が詰まって地を塗りつぶさない間だけ）。
+ */
+export const GRID_LINE_STEPS                                           = [
+  { pt: 50, minPx: 0 }, { pt: 10, minPx: 6 }, { pt: 5, minPx: 10 }, { pt: 1, minPx: 4 },
+];
+
+/**
+ * 実倍率 scale のときに見せるグリッド線の間隔（pt。太い順）。画面上の間隔は「間隔(pt) × unitsPerPt × scale」CSS px で、
+ * それが段階の下限以上の間隔だけを返す（ちょうど下限なら出す）。見える線だけの話で、吸着と検証の 1 pt は倍率によらない。
+ */
+export function gridLineSteps(scale        , unitsPerPt        )           {
+  return GRID_LINE_STEPS.filter((s) => s.pt * unitsPerPt * scale >= s.minPx).map((s) => s.pt);
 }
 
 /** 倍率の表示（百分率、整数）。 */

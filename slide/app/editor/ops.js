@@ -10,14 +10,18 @@
 //
 // 中身:
 //   位置直し renumberPages、スライドの追加・複製・削除・移動（addSlide / duplicateSlide / deleteSlide / moveSlide）
-//   要素の削除・複製・コピー・貼り付け（deleteElement / duplicateElement / copyElement / pasteElement）
+//   要素の削除・複製・コピー・貼り付け（deleteElement / duplicateElement / copyElement / pasteElement）、写しのドラッグ dragCopyElement
 //   重ね順 reorderElement、1 つの要素の舞台への整列 alignElement（位置整理で 1 つだけを「スライド」に揃えるとき。複数は select.ts）、
 //   図・画像・動画のファイル setElementSrc、図形の形 setShapeKind、題名 setDeckTitle、
-//   文と書式を 1 回で置く setTextRuns、ipe の図を実寸に戻す setIpeRealSize（実寸が偶数 pt でない図の断り ipeRealSizeProblem）
-//   表のセルの文 setTableCell、行と列の追加と削除（addTableRow / deleteTableRow / addTableColumn / deleteTableColumn）、見出しの切り替え toggleTableHeader
+//   文と書式を 1 回で置く setTextRuns、空の枠に文字を入れる fillSlot、文を空にした枠の文字を消す dropEmptiedSlotText、
+//   ipe の図を実寸に戻す setIpeRealSize（実寸が偶数 pt でない図の断り ipeRealSizeProblem）
+//   表のセルの文 setTableCell、行と列の追加と削除（addTableRow / deleteTableRow / addTableColumn / deleteTableColumn）、見出しの切り替え toggleTableHeader、
+//   列の境目のドラッグ（帯を出せる表か canResizeTableColumns、1 pt の列幅の並び tableColumnWidths、境目を動かす moveTableColumnBoundary、
+//   書く setTableColumnWidths、最小幅 TABLE_COLUMN_MIN_PT）
 import { assetChoices, canEdit, gridOf, isAssetKind, layoutRect, moveElement, offsetElement, round2, setElementField, updateElement, updateSlide, withKey } from "./core.js";
-import { isSize, roundPos } from "../model/grid.js";
+import { gridSteps, isSize, roundPos } from "../model/grid.js";
 import { stepRangeProblem } from "../model/steps.js";
+                                         
                                                             
                                                                                                    
 
@@ -210,17 +214,45 @@ function renamedCopy(deck         , slideIndex        , el            )         
 }
 
 /**
+ * 要素の写し（renamedCopy）を、配列の元の要素の直後に置く（ずらさない）。複製（duplicateElement）と写しのドラッグ（dragCopyElement）の共通の部分。
+ * orig は元の要素、id は写しの id。元が無ければ断る。
+ */
+function placeCopy(deck         , slideIndex        , id        )                                                                      {
+  const orig = deck.slides[slideIndex].elements.find((e) => e.id === id);
+  if (orig === undefined) return refuse(`要素 ${id} が無い`);
+  const copy = renamedCopy(deck, slideIndex, orig);
+  const placed = updateSlide(deck, slideIndex, (s) => ({ ...s, elements: s.elements.flatMap((e) => (e.id === id ? [e, copy] : [e])) }));
+  return { ok: true, deck: placed, orig, id: copy.id };
+}
+
+/**
  * 要素を複製して、配列の元の要素の直後に置く。
  *   id: <スライドの id>-<kind>-<n>（addElement と同じ規則）。objectTag: nextTag の規則（元に無ければ無し）。
  *   ずらし: offsetCopy の規則（motion・keyframes・state の上書き・見えないなどで動かせない要素は、同じ位置に置く）。
  * pel は元の要素のプレイヤー用データ（複製にはまだプレイヤー用データが無い）。
  */
 export function duplicateElement(deck         , slideIndex        , id        , pel          , step        , theme       )            {
+  const placed = placeCopy(deck, slideIndex, id);
+  if (!placed.ok) return placed;
+  return { ok: true, deck: offsetCopy(placed.deck, slideIndex, placed.orig, placed.id, pel, step, theme), id: placed.id };
+}
+
+/**
+ * 写しのドラッグ（Ctrl・Cmd のドラッグ）。複製と同じ規則（id・objectTag・中身・元の直後）で写しを置き、表示中のステップの位置を delta だけ運ぶ
+ * （moveElement。置いた位置を最寄りの 1 pt へ丸める）。axis を渡すとその軸だけを書き、もう片方の軸は値も有無も元のまま。
+ * 複製のずらし（+16 と、はみ出すなら −16）はかけない。舞台の外へ運ぶことも止めない。運ぶのは基本の層の位置だけで、
+ * states・keyframes・motion は平行移動せず、motion.path も付け替えない。delta が 0 なら同じ位置の写し。
+ * 表示中のステップで動かせない要素（canEdit の move）は、理由つきで断る（deck は変えない）。
+ */
+export function dragCopyElement(deck         , slideIndex        , id        , pel          , step        , delta        , theme       , axis          )            {
   const orig = deck.slides[slideIndex].elements.find((e) => e.id === id);
   if (orig === undefined) return refuse(`要素 ${id} が無い`);
-  const copy = renamedCopy(deck, slideIndex, orig);
-  const placed = updateSlide(deck, slideIndex, (s) => ({ ...s, elements: s.elements.flatMap((e) => (e.id === id ? [e, copy] : [e])) }));
-  return { ok: true, deck: offsetCopy(placed, slideIndex, orig, copy.id, pel, step, theme), id: copy.id };
+  const verdict = canEdit(orig, step, "move");
+  if (!verdict.ok) return refuse(`動かせない: ${id}: ${verdict.reason}`);
+  const placed = placeCopy(deck, slideIndex, id);
+  if (!placed.ok) return placed;
+  const moved = delta[0] === 0 && delta[1] === 0 ? placed.deck : moveElement(placed.deck, slideIndex, placed.id, pel, step, delta, theme, axis);
+  return { ok: true, deck: moved, id: placed.id };
 }
 
 /** 要素をコピーする（深いコピー）。無ければ undefined。 */
@@ -317,6 +349,35 @@ export function setTextRuns(deck         , slideIndex        , id        , text 
   if (el?.kind !== "text") return deck;
   const next = setElementField(deck, slideIndex, id, "text", text);
   return updateElement(next, slideIndex, id, (e) => withKey(e, "runs", runs.length === 0 ? undefined : [...runs]));
+}
+
+/**
+ * 空の枠に文字を入れる（エディタの空の枠の入力の確定。履歴の 1 件）。足す要素は { id, kind: "text", text, （runs が空でなければ runs）, slot } だけで、
+ * 位置・大きさ・役割・色・appearAt・objectTag は書かない（枠から継承し、最初のステップから見える）。
+ *   id: <スライドの id>-<枠の名前>。デッキ全体のスライドと要素の id で使われていれば -2、-3 と足す（両側が同じ枠を埋めれば同じ id になる）。
+ * そのスライドにその枠を slot で指す要素が既にあれば、理由つきで断る（断りは slot の参照だけで決め、幾何の占有は見ない）。空の文字も断る。
+ */
+export function fillSlot(deck         , slideIndex        , slot        , text        , runs                     = [])            {
+  const slide = deck.slides[slideIndex];
+  if (text === "") return refuse("空の文字では要素を作らない");
+  const holder = slide.elements.find((e) => "slot" in e && e.slot === slot);
+  if (holder !== undefined) return refuse(`枠 ${slot} には要素 ${holder.id} が既にある（入れた文字は使わない）`);
+  const used = usedIds(deck);
+  const base = `${slide.id}-${slot}`;
+  const id = used.has(base) ? freshId(used, `${base}-`, 2) : base;
+  const el             = { id, kind: "text", text, ...(runs.length === 0 ? {} : { runs: [...runs] }), slot };
+  return { ok: true, deck: updateSlide(deck, slideIndex, (s) => ({ ...s, elements: [...s.elements, el] })), id };
+}
+
+/**
+ * 文を空にした枠の文字を要素ごと消す（直接編集と書式パネルの文の確定の後にかける）。要素 id が、slot を持ち、states・keyframes・motion の
+ * どれも無い text で、文が空文字なら、その要素を消した deck を返す（空の枠に戻る）。それ以外（states などを持つ文字、枠なしの文字、
+ * 空でない文）は deck そのもの（text: "" のまま残る）。
+ */
+export function dropEmptiedSlotText(deck         , slideIndex        , id        )          {
+  const el = deck.slides[slideIndex].elements.find((e) => e.id === id);
+  if (el?.kind !== "text" || el.text !== "" || el.slot === undefined || el.states !== undefined || el.keyframes !== undefined || el.motion !== undefined) return deck;
+  return updateSlide(deck, slideIndex, (s) => ({ ...s, elements: s.elements.filter((e) => e.id !== id) }));
 }
 
 /**
@@ -459,4 +520,71 @@ export function toggleTableHeader(deck         , slideIndex        , id        )
   const el = tableOf(deck, slideIndex, id);
   if (el === undefined) return deck;
   return updateElement(deck, slideIndex, id, (e) => withKey(e, "header", el.header === true ? undefined : true));
+}
+
+// ---- 表の列の境目のドラッグ ----
+// 列幅のモデルは比（colWidths）のまま。境目を引くと表全体の幅は変えず、境目の両側の 2 列で取り合う。
+// 1 pt は引いた時点の吸着であって、表の中の枠線がいつも 1 pt に乗る決まりではない（colWidths の検証は足さない）。
+// 列幅の並びは units の配列で、合計は表示中の幅を 1 pt へ丸めた値。
+
+/**
+ * 列の最小幅（pt）。ドラッグの下限であり deck の決まりではない（手で書いた細い列は通り、勝手に広げない）。
+ * 根拠: color-my のセルの内側余白が左右 14 units ずつ、罫線が 2 units で合わせて 15 pt。16 pt は中身の幅が 1 pt 残る下限。
+ */
+export const TABLE_COLUMN_MIN_PT = 16;
+
+/**
+ * 列の境目のドラッグの帯を出せる表か。列が 2 つ以上、行の列数がそろう、colWidths が無いか長さが列数と同じ、の 3 つだけを見る
+ * （行の列数がそろわない表と colWidths の長さが違う表は、引いた結果と書かれる値の関係が説明できないので出さない）。
+ * align の長さは見ない。align の長さだけが違う表も table-shape の違反だが、列幅の描画は比のままなので帯は出て、引いて確定しても違反は残る。
+ */
+export function canResizeTableColumns(rows                                , colWidths                               )          {
+  const columns = tableColumnCount(rows);
+  return columns >= 2 && rows.every((r) => r.length === columns) && (colWidths === undefined || colWidths.length === columns);
+}
+
+/**
+ * 今の比（colWidths。無ければ等分）と表示中の幅 w（units）から、1 pt の列幅の並び（units）を作る。
+ * 合計は w を 1 pt へ丸めた値（w 自体は直さない）。全ての境目を最寄りの 1 pt へ丸め、各列が 1 pt 以上になるよう左から詰める。
+ */
+export function tableColumnWidths(colWidths                               , columns        , w        , unitsPerPt        )           {
+  const g = gridSteps(unitsPerPt);
+  const ratios = colWidths ?? Array.from({ length: columns }, () => 1);
+  const sum = ratios.reduce((a, b) => a + b, 0);
+  const total = roundPos(w, g);
+  const edges = [0];
+  let acc = 0;
+  for (let i = 0; i < columns - 1; i++) {
+    acc += ratios[i];
+    const at = roundPos((total * acc) / sum, g);
+    edges.push(Math.min(Math.max(at, edges[i] + g.pos), total - (columns - 1 - i) * g.pos));
+  }
+  edges.push(total);
+  return edges.slice(1).map((e, i) => e - edges[i]);
+}
+
+/**
+ * 列幅の並び widths（units）の境目 index（0 始まり。index 列と次の列の境目）を、表の左端からの距離 at（units）へ動かす。
+ * at は 1 pt へ丸め、両側の列が最小幅（TABLE_COLUMN_MIN_PT）を下回らない範囲に切り詰める。押した時点の境目がその範囲の外にあれば、
+ * その位置までを範囲に含める（細い列を悪くはできないが、戻すことはできる）。余地が無ければ動かない。変わるのは境目の両側の 2 列だけ。
+ */
+export function moveTableColumnBoundary(widths                   , index        , at        , unitsPerPt        )           {
+  const g = gridSteps(unitsPerPt);
+  const min = TABLE_COLUMN_MIN_PT * unitsPerPt;
+  const left = widths.slice(0, index).reduce((a, b) => a + b, 0);
+  const now = left + widths[index];
+  const right = now + widths[index + 1];
+  const lo = Math.min(left + min, now);
+  const hi = Math.max(right - min, now);
+  const to = Math.min(Math.max(roundPos(at, g), lo), hi);
+  return widths.map((v, i) => (i === index ? to - left : i === index + 1 ? right - to : v));
+}
+
+/**
+ * 表 id の colWidths を、列幅の並び after（units）にした新しい deck を返す。押した時点の並び before と同じなら deck そのもの
+ * （省略していた表は省略のまま）。書くのは colWidths だけ。
+ */
+export function setTableColumnWidths(deck         , slideIndex        , id        , before                   , after                   )          {
+  if (tableOf(deck, slideIndex, id) === undefined || (before.length === after.length && before.every((v, i) => v === after[i]))) return deck;
+  return updateElement(deck, slideIndex, id, (e) => ({ ...e, colWidths: [...after] })              );
 }

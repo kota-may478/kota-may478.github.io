@@ -5,6 +5,7 @@
 //      （状態と題名は渡す）。パスが同じ書き換えと、URL の無い呼び出しは、元の関数へそのまま渡す。
 //   4. window.ipeui（Ipe が自分で置く IpeUi）の代入を見張り、置かれたら（quiet なら文言のダイアログを記録に替え、ほかのダイアログはすぐ閉じて）、
 //      同じ同期の処理の中の openFile が済んだ後で、口の opened を呼ぶ。
+//      あわせて Ipe の setTitle（未保存か、題名、ファイル名）を包み、元の処理を呼んだ後で、未保存かどうかを口の modified へ知らせる。
 //   5. その後で ipe/assets/index.js を読む（Ipe の入口は ?figure= の図を橋で読み、開く）。
 // 鍵と合言葉はこの枠には来ない（親のクライアントが持つ）。URL・DOM・保存領域・ログにも書かない。
 import { HOST_KEY,                                } from "./ipe-host.js";
@@ -43,6 +44,12 @@ if (spec === undefined) {
           return shown;
         };
       }
+      // 題名を付ける口を包み、元の処理をそのまま呼んだ後で、未保存かどうかを親へ知らせる（知らせ先が無い隠した枠でも元の処理は呼ぶ）。
+      const setTitle = value.setTitle.bind(value);
+      value.setTitle = (modified, title, filename) => {
+        setTitle(modified, title, filename);
+        spec.modified?.(Boolean(modified));
+      };
       // Ipe の入口は IpeUi を作った同じ同期の処理の中で startIpe と openFile を呼ぶので、次の macrotask では開き終わっている。
       setTimeout(() => spec.opened(value, messages), 0);
     },

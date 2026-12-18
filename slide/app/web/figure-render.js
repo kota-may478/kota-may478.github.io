@@ -6,6 +6,7 @@
 //   3. 図を開いたときに文言が出ていれば（Ipe が開けない）、failed とその文言。
 //   4. 文字があり、組版の口があれば run_latex を走らせ、済むか、組版が失敗して Ipe が文言を出すまで待つ。
 //      組版できなかったとき（口が無い、サービスが断った、届かない）は、文字の字形を外した線と形の絵と、理由（untypeset）にする。
+//      文字が無ければ組版せず、文字の結果は「文字なし」（none）にする。
 //   5. export_svg のファイル名のダイアログに、その場で /home/ipe/images/figure.svg と答え、書き出した SVG を WASM のファイルから読む。
 // 費用（図 1 つあたり）: Ipe の起動（index.js 約 200KB と ipe.wasm 約 4MB の読み込み。同じ URL なのでブラウザのキャッシュが効けば 2 回目からは軽い）、
 // 図を開く数百 ms、組版サービスの往復（手元の xelatex で約 1 秒）。同時に起こす枠は 1 つ（figure-pictures.ts が 1 つずつ順に呼ぶ）。
@@ -138,7 +139,8 @@ export function ipeRenderer(opts                 )                              
       const { ui, messages } = await within(timeoutMs, "Ipe の起動", ready);
       if (messages.length > 0) return { kind: "failed", reason: `Ipe が図を開けない: ${messages[0]}` };
 
-      let text            = "typeset";
+      // 事前確認で文字の要素が無ければ「文字なし」（組版しない）。あれば、組めたか、組めなかった理由。
+      let text            = checked.hasText ? "typeset" : "none";
       if (checked.hasText && latex === undefined) text = { untypeset: opts.unconfigured };
       else if (checked.hasText) {
         const before = messages.length;
@@ -169,7 +171,8 @@ export function ipeRenderer(opts                 )                              
       } catch {
         return { kind: "failed", reason: `Ipe が SVG を書き出さなかった${messages.length > 0 ? `: ${messages[messages.length - 1]}` : ""}` };
       }
-      if (text !== "typeset") svg = withoutGlyphs(svg);
+      // 字形を外すのは、組めなかった理由を持つときだけ（文字の無い図には外す字形が無い）。
+      if (typeof text === "object") svg = withoutGlyphs(svg);
       const picture          = { mime: "image/svg+xml", data: new Bytes(new TextEncoder().encode(svg))                      };
       return { kind: "ready", picture, text };
     } catch (e) {
