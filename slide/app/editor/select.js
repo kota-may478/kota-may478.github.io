@@ -10,13 +10,14 @@
 // 中身:
 //   枠の当たり marqueeHits、選択の足し引き toggleIds、外接矩形 boundsOf
 //   複数の移動 moveElements と、外接矩形でのスナップ snapMoveGroup
-//   複数の削除・複製・コピー・貼り付け・重ね順（deleteElements / duplicateElements / copyElements / pasteElements / reorderElements）
+//   複数の削除・複製・コピー・貼り付け・重ね順（deleteElements / duplicateElements / copyElements / pasteElements / reorderElements）、
+//   複数の写しのドラッグ dragCopyElements
 //   位置整理 arrangeElements（揃える相手は選択範囲かスライド）と等間隔 distributeElements
 //   文字の揃え setTextAlign と、今効いている揃え effectiveTextAlign
 import { canEdit, frameRect, gridOf, layoutRect, moveElement, round2, updateElement, withKey } from "./core.js";
 import { roundPos } from "../model/grid.js";
                                                                          
-import { alignElement, copyElement, duplicateElement, pasteElement, reorderElement } from "./ops.js";
+import { alignElement, copyElement, dragCopyElement, duplicateElement, pasteElement, reorderElement } from "./ops.js";
                                                                     
                                                                            
                                                                                                               
@@ -90,11 +91,14 @@ export function itemRects(items                 , step        )          {
 
 // ---- 移動 ----
 
-/** 選んだ要素の全部を同じ量 delta だけ動かす（位置関係を保つ）。動かせない要素が 1 つでもあれば全体を断る。 */
-export function moveElements(deck         , slideIndex        , items                 , step        , delta        , theme       )         {
+/**
+ * 選んだ要素の全部を同じ量 delta だけ動かす（位置関係を保つ）。動かせない要素が 1 つでもあれば全体を断る。
+ * axis を渡すとその軸だけを書く（Shift ドラッグ。もう片方の軸は値も有無も変えない。moveElement）。
+ */
+export function moveElements(deck         , slideIndex        , items                 , step        , delta        , theme       , axis          )         {
   const blocked = moveBlocked(items, step);
   if (blocked !== undefined) return refuse(`動かせない: ${blocked}`);
-  return { ok: true, deck: moveEach(deck, slideIndex, items, step, items.map(() => delta), theme) };
+  return { ok: true, deck: moveEach(deck, slideIndex, items, step, items.map(() => delta), theme, axis) };
 }
 
 /**
@@ -150,6 +154,25 @@ export function duplicateElements(deck         , slideIndex        , items      
   const ids           = [];
   for (const { el, pel } of items) {
     const op = duplicateElement(out, slideIndex, el.id, pel, step, theme);
+    if (!op.ok) return op;
+    out = op.deck;
+    ids.push(op.id);
+  }
+  return { ok: true, deck: out, ids };
+}
+
+/**
+ * 複数の写しのドラッグ（Ctrl・Cmd のドラッグ）。先に全部が表示中のステップで動かせるかを見て（1 つでも動かせなければ全体を断り、deck は変えない）、
+ * 各要素に ops.ts の dragCopyElement（複製と同じ id・objectTag・元の直後、ずらさずに delta だけ運ぶ。axis があればその軸だけ）を
+ * items の順に 1 つずつかける。ids は写しの id（items の順）。
+ */
+export function dragCopyElements(deck         , slideIndex        , items                 , step        , delta        , theme       , axis          )             {
+  const blocked = moveBlocked(items, step);
+  if (blocked !== undefined) return refuse(`動かせない: ${blocked}`);
+  let out = deck;
+  const ids           = [];
+  for (const { el, pel } of items) {
+    const op = dragCopyElement(out, slideIndex, el.id, pel, step, delta, theme, axis);
     if (!op.ok) return op;
     out = op.deck;
     ids.push(op.id);

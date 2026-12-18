@@ -12,6 +12,15 @@
 //   （Shift を併用していても Ctrl か Cmd があれば足し引き。Shift だけのクリックと枠は修飾なしと同じ）。修飾キー付きのダブルクリックでは編集を開かない。
 //   ただし文章（text）の描かれた字の行の塊の上（舞台の .text の文字の Range の矩形。要素の辺から画面上 4px より内側）を Ctrl・Cmd なしで押すと、
 //   その要素だけを選んで、その時点から直接テキスト編集を開き、カーソルを押した字の位置に置く（押したまま動かせば文字の選択。要素は動かない）。
+//   Shift の押下では、動かせる文章の字の上は保留にし、画面上 4px 未満で離せば押した字の位置から直接テキスト編集、超えれば一方向の移動にする。
+//   要素のドラッグの修飾キー（判定は要素の枝の中だけ。ハンドルと列の境目の帯は修飾キーによらずリサイズと列幅のまま）:
+//     Shift: 押した点を通る縦か横の一方向だけに動かす。軸は押した点からの生の差の絶対値の大きい方（同じなら横）で、動きのたびにその出来事の
+//            shiftKey を見て選び直す。動かす軸は今までの吸着とガイド、固定する軸は開始位置のまま（丸めず、そのキーに触らない）。
+//     Ctrl・Cmd: 押下では足し引きをせず保留にし、画面上 4px 未満で離せば足し引き、超えれば原本を残して写しを運ぶ（押下で決まり、途中で変わらない）。
+//            写すのは、複数選択の一員なら選択の全部、そうでなければ押した要素 1 つ。写しの中身・id・objectTag・置く位置は複製（Ctrl+D）の規則で、
+//            運ぶ量だけが違う（+16 のずらしはかけない）。仮置きは複製した節点 [data-drag-copy="<原本の id>"]。離した後は写しを選ぶ。
+//            量が 0 なら写しを作らず、選択を押す前に戻す。動かせない要素（が混ざる）なら、4px を超えた時点で理由を 1 回出して何もしない。
+//     Shift と Ctrl・Cmd を合わせると、写しを一方向に運ぶ。ドラッグの間の Esc はドラッグを確定せずに捨てる（abortDrag）。
 //   枠の空き部分と縁、編集できない文章、数式、2 つ以上の選択の一員は今までどおりオブジェクトとして扱う。数式はダブルクリックだけで開く。
 //   空き場所からのドラッグは枠（ぶつかった要素を選ぶ。表示中のステップで見えている要素だけ。Ctrl・Cmd なら足し引き）。動きが 4px 未満ならクリックで、
 //   選択を外す（Ctrl・Cmd なら保つ）。
@@ -51,7 +60,8 @@
 // ipe を 1 つ選び、実寸が分かっていて w と h が合わないときだけ、インスペクタに「実寸に戻す」を出す（基本の層の w と h。履歴の 1 件）。
 // ボタン [data-ipe-real-size-for="<要素の id>"] は基本の層の w と h を書けるときだけ置き、描画のたびに出すかどうかを合わせる
 // （出ている間だけ data-ipe-real-size="<W>x<H>" を持つ）。
-// ドラッグ中は DOM の矩形（要素の箱と選択枠）だけを動かし、離したときに core の操作で deck を変える（1 回のドラッグが履歴の 1 件）。
+// ドラッグ中は DOM の矩形（要素の箱と選択枠。写しのドラッグでは複製した節点）だけを動かし、離したときに、動いたドラッグは離しの位置と修飾キーで
+// 量を計算し直してから core・ops・select の操作で deck を変える（1 回のドラッグが履歴の 1 件。写しを複数運んでも 1 件）。
 // 右の作業パネルは、レールのタブを押したときだけ開閉する（要素の選択、スライドの切り替え、違反の発生では開かない）。
 // 狭い画面（幅 < 960px。判定は narrow.ts の NARROW_QUERY の媒体クエリだけ）では、サムネイルの列を既定で閉じ、レールの先頭の
 // 「スライド」のボタンで重ねて開閉する。スライドかステップのサムネイルを選ぶ、Esc、パネルを開くと閉じる（並べ替えのドラッグでは閉じない）。
@@ -68,6 +78,22 @@
 // 全部離すまで何も始めない（wait）。未保存の確認の層・素材のアップロードの画面・メニューが開いている間と発表中は始めない（1 本目の押下の時点で
 // 開いていたら、その押下でメニューが閉じても始めない。それでも 2 本目でドラッグと灰色の部分の記録は捨て、wait にする）。
 // 拡大・縮小は見るための操作で、deck・履歴・保存の要否・選択・スライドとステップを変えない。
+// グリッド線（表示のメニューの「グリッド線」1 つで入り切りする。既定は切、状態は画面のメモリだけ。デッキを閉じると切に戻る）: 入れると、
+// 舞台の最初の子（白地の上、スライドと要素の下）に節点 1 つを置き、CSS の背景で線を描く。見える間隔は view.ts の gridLineSteps
+// （50 pt は常に、10・5・1 pt は画面上の間隔で足す）で、倍率が変わる layout の終わりで書き直す。あわせて、そのスライドのレイアウトの
+// テンプレート枠（core.ts の templateFrames。テーマのスロット矩形とページ番号の枠）を重ねる層の先頭（要素の上・ほかの重ね表示の下）に描く。
+// 線も枠も舞台の HTML の文字列（S.stageHtml）には入れないので、発表・発表用 HTML・PDF・サムネイルに出ない。吸着と検証には加わらない。
+// 入り切りでは deck・履歴・保存の要否・選択・倍率・検証の要求を変えない。
+// 空の枠（core.ts の emptySlots。slot の参照の枝と、解決済みの矩形による幾何の枝のどちらでも占有されていないスロット。判定はスライド全体で 1 つ）:
+// 舞台が古くなく、表示中のスライドに対応するプレイヤー用データがあるときだけ、重ねる層のテンプレート枠の後ろ（ほかの重ね表示の前）に薄い
+// 灰色の破線と名前 1 行で描き、要素パネルの
+// 要素の後ろに「<名前>（空）」の項目を出す。選べる物にはしない（選択・ハンドル・移動・Delete・Ctrl+A・枠ドラッグの当たり・吸着に入らない）。
+// 舞台の空き場所の押下で、要素に当たらなかった点が空の枠の中なら、枠ドラッグの記録にその名前を持たせ、動かさずに離したとき（pointerup。
+// Ctrl・Cmd なし）だけ、選択を外す代わりに、その枠の矩形に直接テキスト編集を開く（要素はまだ作らない）。確定の値が空でなければ ops.ts の
+// fillSlot で { id, kind: "text", text, （runs）, slot } を 1 つ足す（履歴の 1 件）。空のまま・Esc では何も変えない。ほかに占有の無い枠の
+// 文字を全部消して確定すると（直接編集と書式パネルの文）、ops.ts の dropEmptiedSlotText で要素ごと消え、空の枠に戻る。
+// グリッド線が入っている間は、空の枠の灰色の破線だけを消し（名前は残す）、テンプレート枠の緑の破線が全部の枠に出る。
+// 空の枠も舞台の HTML の文字列（S.stageHtml）には入れないので、発表・発表用 HTML・PDF・サムネイル・L3 に出ない。
 // 選択した Ipe の図を開く口は、startEditor の引数 openFigure があるとき（Web 版）だけ出す。手元版は figure コマンドの案内だけを出す。
 // 共同編集の口（Web 版の src/web/sync.ts だけが使う。手元版は呼ばず、動きは今と同じ）:
 //   EditorHandle の snapshot（今の deck、最後に読んだ・保存した deck、版、操作中か）、adopt（外の版と合流した deck を履歴の始めにし、
@@ -97,6 +123,9 @@
 //   body[data-thumbs="open" | "closed"]      狭い画面でサムネイルの列を重ねて開いているか。[data-thumbs-toggle] がその開閉のボタン（aria-pressed）
 //   body[data-zoom-mode="fit" | "50" | … | "custom"]
 //                                            倍率の選び方（custom は Ctrl+ホイールか 2 本指の自由倍率）。[data-zoom-label] が実倍率の表示、[data-frame] の data-scale が実倍率
+//   body[data-gridlines="1" | "0"]           表示のメニューの「グリッド線」が入っているか（[data-menu-item="gridlines"] の aria-checked も同じ）。
+//                                            入っていて舞台が古くない間だけ、舞台の最初の子に線の節点 [data-grid-layer]（data-steps に今出している
+//                                            間隔の pt。太い順に空白区切り）を置き、重ねる層の先頭にテンプレート枠 [data-template-frame="<スロット名>" | "page-number"] を描く
 //   body[data-clipboard="1" | "0"]           ページ内のコピーがあるか
 //   body[data-text-editing="1" | "0"]        直接テキスト編集中か
 //   body[data-touch-phase="idle" | "pinch" | "wait"]
@@ -105,7 +134,7 @@
 //   body[data-current-step] と body[data-step-count]
 //                                            表示中のステップと、表示中のスライドのステップの数（ステップが 1 つのスライドでも 0 と 1）
 //   body[data-arrange-to="selection" | "slide"]
-//                                            配置のメニューの「揃える」の、今効いている揃える相手
+//                                            配置のメニューの「整列」の、今効いている揃える相手
 //   body[data-leave-confirm="open" | "closed"]
 //                                            デッキ一覧へ戻るときの未保存の確認の層（[data-leave-dialog]）が出ているか（Web 版。出したことが無ければ無い）
 //   body[data-op-refused]                    操作が断られた回数（理由は [data-message]）
@@ -124,7 +153,7 @@
 //                                            出力の答えが出た回数と、最後の答え（ok ならダウンロードした）
 //   body[data-pdf-count] と body[data-pdf-result="ok" | "refused" | "failed"]
 //                                            PDF の出力の答えが出た回数と、最後の答え（ok ならダウンロードした）。測る層は body の直下の [data-print-layer]
-//   body[data-pdf-busy="1"]                  PDF を作っている間だけ付く（その間は PDF の入口を押せない）
+//   body[data-pdf-busy="1"]                  PDF を出力している間だけ付く（その間は PDF の入口を押せない）
 //   body[data-autosave-count] と body[data-autosave-result="saved" | "unchanged" | "blocked" | "conflict" | "failed"]
 //                                            自動保存の口が呼ばれて答えが出た回数と、最後の答え
 //   body[data-sync-state="idle" | "merged" | "conflict" | "error"]、body[data-sync-checks]、body[data-sync-merges]
@@ -141,12 +170,14 @@
 //   [data-slide-index="<i>"]（data-thumb-rev に作り直した回数）、[data-thumb-picture]   サムネイルの枚と絵
 //   [data-step-list] の [data-step="<s>"]     選んでいるスライドのサムネイルの下のステップの一覧（ステップが 2 つ以上のときだけ）のボタン
 //   [data-element-id="<id>"]                 要素の一覧のボタン（選んでいる全部に aria-current="true"）
+//   [data-empty-slot-item="<枠の名前>"]        要素の一覧の、空の枠の項目（要素の後ろ、テーマの順。「<名前>（空）」。押すとその枠の入力を開く）
+//   [data-empty-slot="<枠の名前>"]             重ねる層の空の枠（ポインタは受けない。当たりは座標で決める）。中の .text が名前（直接テキスト編集の書式の写し元）
 //   .ed-sel[data-sel-id="<id>"]、[data-selection-bounds]
 //                                            選んでいる要素ごとの選択の枠と、2 つ以上のときの全体の外接矩形（直接テキスト編集中は出さない）
 //   [data-marquee]、[data-marquee-hit="<id>"]  枠ドラッグの途中の枠と、今ぶつかっている要素の印
 //   [data-submenu="order" | "align" | "distribute"]、[data-submenu-list="<名前>"]
-//                                            メニュー「配置」の親の項目（重ね順・揃える・等間隔。aria-expanded）と、その子の入れ物（menus.ts）
-//   [data-arrange-to="selection" | "slide"]  メニュー「配置」の「揃える」の揃える相手（効いている側に aria-checked="true"）
+//                                            メニュー「配置」の親の項目（重なり・整列・等間隔。aria-expanded）と、その子の入れ物（menus.ts）
+//   [data-arrange-to="selection" | "slide"]  メニュー「配置」の「整列」の揃える相手（効いている側に aria-checked="true"）
 //   [data-back-to-decks]                     デッキ一覧へ戻るボタンを兼ねるいるかの印（Web 版だけ。role="button"。手元版は role="img" のまま無い）
 //   [data-leave-dialog]、[data-leave="save" | "discard" | "cancel"]、[data-leave-reason]
 //                                            未保存の確認の層、その 3 つのボタン（保存して戻る・保存せずに戻る・やめる）、保存できない理由（leave-dialog.ts）
@@ -168,6 +199,9 @@
 //   [data-table-op="add-row" | "add-column" | "delete-row" | "delete-column" | "header"]
 //                                            書式パネルの表の操作のボタン（見出しは aria-pressed。最後の 1 行・1 列では削除が disabled）
 //   [data-table-cell="<行>,<列>"]             重ねる層の、選んだ表の対象のセルの枠（0 始まり）
+//   [data-table-column="<境目の番号>"]         重ねる層の、選んだ表の列の境目の帯（0 始まりで、その番号の列と次の列の境目。内側の境目だけ）。
+//                                            引くと隣の 2 列で幅を取り合い、colWidths だけを書く（境目は引いた時点で 1 pt に吸着、最小幅は ops.ts）。
+//                                            ふだんは見えず、ポインタが乗ったときと引いている間（.ed-active）だけ境目に線を出す
 //   .video-box[data-ed-live]                 舞台の、操作部品を使える動画の箱（動画 1 つだけを選んでいるとき）
 //   [data-violations] の li                   違反の 1 件 1 行（検証の CLI と同じ形）
 // キー操作: Ctrl+S（Mac では Cmd+S）で保存、Ctrl+Z で元に戻す、Ctrl+Shift+Z と Ctrl+Y でやり直す、Ctrl+D で複製、
@@ -184,18 +218,18 @@
 import { applyStaticStep, expandPlayerSeries, pauseVideos } from "../player/runtime.js";
 import { startPresentation } from "./present.js";
                                                                              
-                                                                                                                             
+                                                                                                                                       
                                                                                                            
 import {
-  FIELD_SPECS, HANDLES, TOOLBAR_ADD_KINDS, addElement, assetChoices, autosaveGate, canAdd, canEdit, canEditSlide, frameRect, handlePoint,
-  gridFieldValue, hitTest, inspectorFields, isAssetKind, moveElement, outputGate, presetName, record, redo, resizeElement, resizeSnap, saveGate, setDeckField,
-  setElementField, setSlideField, snapMove, snapTargets, startHistory, undo,
+  FIELD_SPECS, HANDLES, TOOLBAR_ADD_KINDS, addElement, assetChoices, autosaveGate, canAdd, canEdit, canEditSlide, dragAxis, frameRect, handlePoint,
+  gridFieldValue, hitTest, limitToAxis, inspectorFields, isAssetKind, moveElement, outputGate, presetName, record, redo, resizeElement, resizeSnap, saveGate, setDeckField,
+  setElementField, setSlideField, snapMove, snapPoint, snapTargets, startHistory, templateFrames, undo, emptySlotAt, emptySlots, slotLabel,
 } from "./core.js";
-                                                                                                                              
+                                                                                                                                                  
 import {
-  addSlide, addTableColumn, addTableRow, alignElement, copyElement, deleteElement, deleteSlide, deleteTableColumn, deleteTableRow, duplicateElement,
+  addSlide, addTableColumn, addTableRow, alignElement, copyElement, deleteElement, deleteSlide, deleteTableColumn, deleteTableRow, dragCopyElement, duplicateElement,
   duplicateSlide, ipeRealSizeProblem, moveSlide, pasteElement, reorderElement, setDeckTitle, setElementSrc, setIpeRealSize, setShapeKind, setTableCell, setTextRuns,
-  tableColumnCount, toggleTableHeader,
+  canResizeTableColumns, moveTableColumnBoundary, setTableColumnWidths, tableColumnCount, tableColumnWidths, toggleTableHeader, dropEmptiedSlotText, fillSlot,
 } from "./ops.js";
                                                            
 import { buildPrintLayer, printReady, removePrintLayer } from "./print.js";
@@ -206,12 +240,12 @@ import { embedPlan, refusalsText } from "./pdf-list.js";
                                               
 import { addPosters, readVideos } from "./pdf-video.js";
 import {
-  arrangeElements, boundsOf, copyElements, deleteElements, distributeElements, duplicateElements, effectiveTextAlign, itemRects, marqueeHits, moveElements,
+  arrangeElements, boundsOf, copyElements, deleteElements, distributeElements, dragCopyElements, duplicateElements, effectiveTextAlign, itemRects, marqueeHits, moveElements,
   pasteElements, reorderElements, setTextAlign, snapMoveGroup, toggleIds,
 } from "./select.js";
                                                                          
 import {
-  FIT_MARGIN, PANEL_TABS, ZOOM_CHOICES, anchoredScroll, hhmm, keepPosition, pinchZoom, saveStatus, settlePosition, stepNeighbor, togglePanel, wheelZoom,
+  FIT_MARGIN, PANEL_TABS, PANEL_TITLES, ZOOM_CHOICES, anchoredScroll, gridLineSteps, hhmm, keepPosition, pinchZoom, saveStatus, settlePosition, stepNeighbor, togglePanel, wheelZoom,
   zoomFloor, zoomLabel, zoomModeName, zoomScale,
 } from "./view.js";
                                                     
@@ -246,10 +280,15 @@ const DRAG_MIN = 4;
 const VIDEO_BAND = 12;
 /** 文字と数式の、出現・消失・モーフの欄の代わりに出す 1 行。 */
 const INSTANT_NOTE = "出現・消失・モーフ: 即時（文字と数式は固定）";
-const PANEL_TITLES                                     = { format: "書式", elements: "要素の一覧", figures: "Ipe の図", violations: "違反（L1・L2）" };
+/**
+ * 挿入の文言（挿入のメニューの項目、追加のボタンのツールチップと読み上げ名、ファイルの選択のツールチップ）。
+ * ツールチップは「<文言>（<種類名>）を足す」で、文言を小文字にしたものが種類名と同じとき（ipe の「Ipe」）は括弧を付けない（addTitle）。
+ */
 const ADD_LABELS                                        = {
-  text: "テキスト", math: "数式", shape: "図形", path: "線", region: "領域", ipe: "Ipe の図", image: "画像", video: "動画", table: "表",
+  text: "テキスト", math: "数式", shape: "図形", path: "線", region: "領域", ipe: "Ipe", image: "画像", video: "動画", table: "表",
 };
+/** 追加のボタンのツールチップ。文言が種類名を小文字にしただけのものなら、同じ名前を括弧で重ねない。 */
+const addTitle = (kind             )         => (ADD_LABELS[kind].toLowerCase() === kind ? `${ADD_LABELS[kind]}を足す` : `${ADD_LABELS[kind]}（${kind}）を足す`);
 const ADD_ICONS                                        = {
   text: ICONS.text, math: ICONS.math, shape: ICONS.shape, path: ICONS.path, region: ICONS.region, ipe: ICONS.ipe, image: ICONS.image,
   video: ICONS.video, table: ICONS.table,
@@ -308,21 +347,45 @@ function mark(key        , value        )       {
 
 /**
  * キャンバスのドラッグ。
- *   move:    1 つの要素の移動（今までどおり。anchor の点でスナップ）
- *   group:   複数選択の移動（外接矩形でスナップ）。動かずに離したら、押した要素 1 つだけを選ぶ。blocked は動かせない理由
+ *   move:    1 つの要素の移動（anchor の点でスナップ）。素の押下は最初の動きから動かし、保留の形（Ctrl・Cmd の写し、Shift の字の上の押下。
+ *            caret は押した字の位置で、4px 未満で離せばそこから直接テキスト編集を開く）は DRAG_MIN を超えてから動かす。blocked は写しを断る理由
+ *   group:   複数選択の移動（外接矩形でスナップ）。動かずに離したら、押した要素 1 つだけを選ぶ（写しなら足し引き）。blocked は動かせない理由
+ *   move と group の axis は Shift で限った軸（動きのたびに選び直す。無ければ両軸）、copy は写しを運ぶ印（CopyMark。押下の Ctrl・Cmd で決まる）。
+ *   moved は動いたか（素の move は最初の動き、ほかは DRAG_MIN を超えたら真）。動いたドラッグだけ、離しの位置と修飾キーで量を計算し直して確定する。
  *   resize:  1 つの要素のハンドルのリサイズ
- *   marquee: 空き場所からの枠ドラッグ。multi は Ctrl か Cmd を押して始めたか、base は始める前の選択（multi のときだけ）、hits は今ぶつかっている要素
+ *   marquee: 空き場所からの枠ドラッグ。multi は Ctrl か Cmd を押して始めたか、base は始める前の選択（multi のときだけ）、hits は今ぶつかっている要素。
+ *            slot は押した点の空の枠の名前（舞台の空き場所の押下だけが持つ。灰色の部分の押下は undefined）。動かずに離せば、その枠の入力を開く
  *   text:    文章の字の上から始めた文字の選択（直接テキスト編集の中。要素は動かさず、deck も変えない）
+ *   column:  選んだ表の列の境目の帯のドラッグ。index は境目の番号、start は押した点、left は表示中の表の左端（舞台座標）、
+ *            ratio は表示中の幅 ÷ 列幅の並びの合計（w がグリッドに乗っていれば 1）、before は押した時点の 1 pt の列幅の並び（units）、
+ *            widths は今の並び、cols は各 <col> の元の style.width（捨てる・変わらない・舞台が古い経路で戻す。showCanvas は戻さない）
  * pointerId は押したポインタの番号。動きと離しは同じ番号のものだけを受ける（別のポインタが同じドラッグに流れ込まない）。
  * client は押した点の画面座標（DRAG_MIN の判定）、moved はその下限を超えたか。
  */
                                      
-                                                                                                 
-                                                                                                                                                                                                     
+     
+                                                                                                                                                         
+                                                                                       
+   
+     
+                                                                                                                                                                     
+                                                                                       
+   
                                                                                                     
-                                                                                                                                            
+                                                                                                                                                                      
                     
+                                                                                                                                                                       
   
+/** 要素を運ぶドラッグ（移動と写し）。 */
+                                                       
+/** 表の対象のセル。 */
+                                                          
+/**
+ * 写しを運ぶ印（要素の上の Ctrl・Cmd の押下で決まり、途中でキーを離しても変わらない）。base と baseCell は押す前の選択と対象のセル
+ * （捨てる・量が 0・舞台が古いときに戻す）、cell は 1 つの表の写しで写しの対象のセルにする押したセル、nodes は DRAG_MIN を超えてから
+ * 舞台に仮置きする複製した節点（原本の id ごと。[data-drag-copy="<原本の id>"]、原本の直後）。
+ */
+                                                                                                                                                              
 
 /** 文言の種類（成功・失敗・その他）。[data-message] の data-message-kind に出し、色を決める。 */
                                                    
@@ -371,6 +434,8 @@ const freshState = () => ({
   /** 舞台の寸法の箱の、スクロールする中身の中での置き位置（px。layout が決める）。 */
   offset: [0, 0]          ,
   zoom: "fit"            ,
+  /** 表示のメニューの「グリッド線」（線とテンプレート枠）が入っているか。画面のメモリだけに持つ（deck.json にも保存領域にも書かない）。 */
+  gridlines: false,
   /** 殻の開閉（狭い画面か、サムネイルを重ねて開いているか、開いている作業パネルのタブ）。変えるのは dispatchShell だけ。 */
   shell: { narrow: matchMedia(NARROW_QUERY).matches, thumbs: false, panel: undefined }         ,
   /** ページ内のコピー（複数選択では複数）。 */
@@ -397,7 +462,7 @@ const freshState = () => ({
   outputRefused: 0,
   exports: 0,
   pdfs: 0,
-  /** PDF を作っている（二重に押せない）。デッキを閉じると freshState で戻る。 */
+  /** PDF を出力している（二重に押せない）。デッキを閉じると freshState で戻る。 */
   pdfBusy: false,
   /** 次の PDF の出力で動画そのものを含めるか（PDF の入口を押すたびに上書きする。含めるのは「PDF を出力（動画を含む）」だけ）。 */
   pdfVideo: false,
@@ -549,6 +614,8 @@ function layout()       {
   mark("zoomMode", zoomModeName(S.zoom));
   for (const label of document.querySelectorAll("[data-zoom-label]")) label.textContent = zoomLabel(S.scale);
   for (const item of document.querySelectorAll             ("[data-zoom-choice]")) item.setAttribute("aria-checked", String(item.dataset.zoomChoice === String(S.zoom)));
+  // 倍率が変わると見える線の段階が変わるので、ここで書き直す。
+  placeGrid();
 }
 
 /** メニューの倍率の入口（舞台を中央に置き直す）。自由倍率は zoomAround（Ctrl+ホイールと 2 本指）が変える。 */
@@ -621,7 +688,91 @@ function showCanvas()       {
     if (section.hidden) pauseVideos(section);
     if (i === S.slide && slide !== undefined) applyStaticStep(document, section, slide, Math.min(S.step, slide.stepCount - 1));
   });
+  placeGrid();
   drawOverlay();
+}
+
+/**
+ * グリッド線の節点（エディタの生きた舞台だけに置く。S.stageHtml には入れない）。線は CSS の背景で、段階ごとに縦と横の linear-gradient を
+ * 1 組ずつ、太い段階を手前（背景の並びの先）に置く。線の太さは画面上 1px（calc(1px / var(--ed-scale))）で、線の左端・上端が座標に合う。
+ */
+const gridLayer = make("div", { className: "ed-grid" }, { gridLayer: "" });
+
+/**
+ * グリッド線の節点を置き直す。入っていて舞台が古くなければ、見える段階（gridLineSteps）を data-steps と背景に書き、舞台の最初の子へ戻す
+ * （描画の応答で舞台の中身が置き替わった後も、ここで戻る）。切っているか舞台が古い間は節点を置かない（入っている状態は S に残る）。
+ * ドラッグの動きでは呼ばない（showCanvas・layout・入り切りだけ）。
+ */
+function placeGrid()       {
+  if (!S.gridlines || S.stale !== undefined || S.theme === undefined) {
+    gridLayer.remove();
+    return;
+  }
+  const upp = S.theme.stage.unitsPerPt;
+  const steps = gridLineSteps(S.scale, upp);
+  const images           = [];
+  const sizes           = [];
+  for (const pt of steps) {
+    const stop = `var(--ab-grid-${pt}) 0 calc(1px / var(--ed-scale, 1)), transparent 0`;
+    images.push(`linear-gradient(to right, ${stop})`, `linear-gradient(to bottom, ${stop})`);
+    sizes.push(`${pt * upp}px ${pt * upp}px`, `${pt * upp}px ${pt * upp}px`);
+  }
+  const key = steps.join(" ");
+  if (gridLayer.dataset.steps !== key || gridLayer.style.backgroundSize !== sizes.join(", ")) {
+    gridLayer.dataset.steps = key;
+    gridLayer.style.backgroundImage = images.join(", ");
+    gridLayer.style.backgroundSize = sizes.join(", ");
+  }
+  if (stageEl.firstChild !== gridLayer) stageEl.prepend(gridLayer);
+}
+
+/** 表示のメニューの「グリッド線」の入り切り。線とテンプレート枠を一緒に出し入れするだけで、deck・履歴・選択・倍率・検証には触れない。 */
+function toggleGridlines()       {
+  S.gridlines = !S.gridlines;
+  mark("gridlines", S.gridlines ? "1" : "0");
+  document.querySelector('[data-menu-item="gridlines"]')?.setAttribute("aria-checked", String(S.gridlines));
+  placeGrid();
+  drawOverlay();
+}
+
+/** 空の枠の判定の覚え（同じ生のスライド・プレイヤー用データ・テーマの参照なら計算し直さない）。 */
+let slotMemo                                                                                   ;
+
+/**
+ * 表示中のスライドの空の枠（core.ts の emptySlots。スライド全体で 1 つの判定）。キャンバスの重ねる層・押下の候補・要素パネルが同じ結果を使う。
+ * 舞台が古い間と、表示中のスライドに id で対応するプレイヤー用データが無い間は undefined（幾何を推測して出さない）。
+ * ドラッグ中の仮の矩形では判定し直さない（確定して描き直しが返った時点で変わる）。
+ */
+function currentEmptySlots()                          {
+  const slide = rawSlide();
+  const ps = pslide();
+  if (S.stale !== undefined || S.theme === undefined || slide === undefined || ps === undefined || ps.id !== slide.id) return undefined;
+  if (slotMemo?.slide !== slide || slotMemo.pslide !== ps || slotMemo.theme !== S.theme) slotMemo = { slide, pslide: ps, theme: S.theme, slots: emptySlots(S.theme, slide, ps) };
+  return slotMemo.slots;
+}
+
+/**
+ * 空の枠の節点 [data-empty-slot="<名前>"]。外箱は枠の矩形ちょうどで、薄い灰色の破線を outline で内側へ引く（文字の始まる位置をずらさない。
+ * グリッド線が入っている間は CSS で破線だけを消す）。その中に内側余白と上下寄せの置き方の節点（直接テキスト編集が padding と justify-content を
+ * 写す親）、その子に舞台と同じ .text role-<役割> と、解決後の文字と同じ大きさ・太さ・行間・揃え・書体の inline style の名前を置く
+ * （作る前の直接テキスト編集の書式の写し元）。薄さは置き方の節点の不透明度で付け、名前の節点そのものは薄くしない。言語は外箱の lang。
+ */
+function emptySlotNode(slot           , names                   )              {
+  const { rect: r, textInset: inset, textValign: valign } = slot;
+  const lang = deck().lang ?? "ja";
+  const node = make("div", { className: "ed-empty-slot", lang }, { emptySlot: slot.name });
+  Object.assign(node.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
+  const place = make("div", { className: "ed-empty-slot-place" });
+  Object.assign(place.style, { padding: `${inset.y}px ${inset.x}px`, justifyContent: valign === "center" ? "center" : valign === "bottom" ? "flex-end" : "flex-start" });
+  // src/render/html.ts の文字の式と同じ（大きさは sizePt × unitsPerPt、英語のデッキの両端揃えは左揃え）。
+  const style = S.theme.textStyles[slot.role];
+  const align = lang === "en" && style.align === "justify" ? "left" : style.align;
+  const label = make("div", { className: `text role-${slot.role}`, textContent: slotLabel(names, slot.name) });
+  label.style.cssText = `font-size:${style.sizePt * S.theme.stage.unitsPerPt}px;font-weight:${style.weight};line-height:${style.lineHeight};text-align:${align};`
+    + `${align === "justify" ? "text-align-last:left;" : ""}font-family:"${S.theme.fonts.latin}","${S.theme.fonts.japanese}",sans-serif`;
+  place.append(label);
+  node.append(place);
+  return node;
 }
 
 function stageNode(id        )                     {
@@ -633,6 +784,8 @@ function stageNode(id        )                     {
  * 重ねる層を描き直す。preview はドラッグ中の仮の矩形（要素の id ごと）、guides はガイド、marquee は枠ドラッグの枠と当たり。
  * 選んでいる要素ごとに選択の枠（.ed-sel）を、2 つ以上なら全体の外接矩形も描く。ハンドルは 1 つだけ選んでいるときだけ。
  * 直接テキスト編集の間は、選択の枠とハンドルを描かない（見える枠は編集用の枠 1 つ）。
+ * グリッド線が入っていて舞台が古くなければ、先頭にそのスライドのテンプレート枠（[data-template-frame]）を描く。
+ * その後ろ（ほかの重ね表示の前）に、舞台が古くなく対応するプレイヤー用データがあれば、空の枠（[data-empty-slot]。emptySlotNode）を描く（直接テキスト編集の間も残す）。
  */
 function drawOverlay(preview                             , guides          = [], marquee                                           )       {
   const nodes                = [];
@@ -642,9 +795,32 @@ function drawOverlay(preview                             , guides          = [],
     nodes.push(node);
   };
   markLiveVideo();
+  // テンプレート枠（グリッド線と一緒に入り切りする）。ほかの重ね表示より先に置くので、それらが手前に来る。直接テキスト編集の間も残す。
+  const templateSlide = rawSlide();
+  if (S.gridlines && S.stale === undefined && templateSlide !== undefined) {
+    for (const t of templateFrames(S.theme, templateSlide)) box("ed-template", t.rect, { templateFrame: t.name });
+  }
+  // 空の枠（入力の入口）。舞台が古くなく、対応するプレイヤー用データがあるときだけ。テンプレート枠の後ろ、ほかの重ね表示より先に置く
+  // （テンプレート枠は層の先頭のまま、選択の枠・ハンドル・ガイドが手前に来る）。
+  const slots = currentEmptySlots();
+  if (slots !== undefined) {
+    const names = Object.keys(S.theme.layouts[rawSlide().layout]?.slots ?? {});
+    for (const slot of slots) nodes.push(emptySlotNode(slot, names));
+  }
   if (S.stale === undefined && S.textEdit === undefined) {
-    const cell = tableCellRect();
+    // 写しを運んでいる間は、表の対象のセルの枠も列の境目の帯も出さない（原本の表のものなので）。
+    const copying = copyingNow();
+    const cell = copying ? undefined : tableCellRect();
     if (cell !== undefined) box("ed-table-cell", cell.rect, { tableCell: `${cell.row},${cell.col}` });
+    // 列の境目の帯（ハンドルより前に置くので、重なればハンドルが上に来る）。
+    const bands = copying ? undefined : columnBands();
+    if (bands !== undefined) {
+      const active = S.drag?.type === "column" ? S.drag.index : undefined;
+      const w = VIDEO_BAND / S.scale;
+      bands.edges.forEach((x, i) => {
+        box(i === active ? "ed-col-band ed-active" : "ed-col-band", { x: x - w / 2, y: bands.table.y, w, h: bands.table.h }, { tableColumn: String(i) });
+      });
+    }
     const rects          = [];
     for (const id of S.selected) {
       const el = rawElement(id);
@@ -746,6 +922,72 @@ function tableCellRect()                                                        
   return node === undefined ? undefined : { row: t.row, col: t.col, rect: stageRect(node) };
 }
 
+/** 表 id の舞台の <col> の節点（列の比の百分率を style.width に持つ）。 */
+function colNodes(id        )                {
+  return [...(stageNode(id)?.querySelectorAll             (":scope > table > colgroup > col") ?? [])];
+}
+
+/** 列の境目のドラッグの、並び widths の内側の境目の舞台座標の x。 */
+function columnEdgesOf(drag                                   , widths                   )           {
+  let acc = 0;
+  return widths.slice(0, -1).map((w) => drag.left + (acc += w) * drag.ratio);
+}
+
+/**
+ * 列の境目の帯を出す表の、描かれた <table> の矩形と内側の境目の x（舞台座標）。表を 1 つだけ選んでいて、表示中のステップで見えていて、
+ * 帯を出せる形（ops.ts の canResizeTableColumns）のときだけ。canEdit は通さない（セルの編集と同じ）。
+ * 境目は、引いている間はドラッグの結果から、ふだんは描かれた 1 行目の隣り合うセルの間から出す。
+ */
+function columnBands()                                                {
+  const id = single();
+  const el = rawElement(id);
+  const pel = playerElement(id);
+  if (id === undefined || el?.kind !== "table" || pel === undefined || !(pel.appearAt <= S.step && S.step < pel.disappearAt)) return undefined;
+  if (!canResizeTableColumns(el.rows, el.colWidths)) return undefined;
+  const table = stageNode(id)?.querySelector(":scope > table");
+  if (table === null || table === undefined) return undefined;
+  const drag = S.drag;
+  if (drag?.type === "column" && drag.id === id) return { table: stageRect(table), edges: columnEdgesOf(drag, drag.widths) };
+  const cells = [...(table.querySelector(":scope > tbody > tr")?.children ?? [])].map(stageRect);
+  if (cells.length !== tableColumnCount(el.rows)) return undefined;
+  return { table: stageRect(table), edges: cells.slice(1).map((c, i) => (cells[i].x + cells[i].w + c.x) / 2) };
+}
+
+/**
+ * 表 id の境目 index の帯の押下から、列の境目のドラッグを作る。押した時点の比と表示中の幅から 1 pt の列幅の並びを作り
+ * （全ての境目を 1 pt へ丸める）、各 <col> の元の style を控える。
+ */
+function columnDrag(pointerId        , id        , index        , p        )                   {
+  const el = rawElement(id);
+  const pel = playerElement(id);
+  const slide = pslide();
+  if (el?.kind !== "table" || pel === undefined || slide === undefined) return undefined;
+  const columns = tableColumnCount(el.rows);
+  if (!canResizeTableColumns(el.rows, el.colWidths) || !(index >= 0 && index < columns - 1)) return undefined;
+  const r = frameRect(pel, S.step);
+  const before = tableColumnWidths(el.colWidths, columns, r.w, S.theme.stage.unitsPerPt);
+  const total = before.reduce((a, b) => a + b, 0);
+  return {
+    pointerId, type: "column", id, index, start: p, left: r.x, ratio: r.w / total, before, widths: before,
+    targets: snapTargets(S.theme, rawSlide(), slide, S.step, id), cols: colNodes(id).map((c) => c.style.width),
+  };
+}
+
+/** 列幅の並びを <col> の style に仮置きする（レンダラと同じ百分率の形。文字の折り返しまでその場で変わる。deck は変えない）。 */
+function previewColumns(drag                                   )       {
+  const total = drag.widths.reduce((a, b) => a + b, 0);
+  colNodes(drag.id).forEach((col, i) => {
+    if (i < drag.widths.length) col.style.width = `${Math.round((drag.widths[i] / total) * 1e6) / 1e4}%`;
+  });
+}
+
+/** 列の境目のドラッグの仮置きを、押した時点の <col> の style に戻す。 */
+function restoreColumns(drag                                   )       {
+  colNodes(drag.id).forEach((col, i) => {
+    if (i < drag.cols.length) col.style.width = drag.cols[i];
+  });
+}
+
 function toStage(e                           )         {
   const box = frame.getBoundingClientRect();
   return [(e.clientX - box.left) / S.scale, (e.clientY - box.top) / S.scale];
@@ -775,30 +1017,47 @@ frame.addEventListener("pointerdown", (e) => {
   const p = toStage(e);
   const client         = [e.clientX, e.clientY];
   const handle = (e.target               ).closest             ("[data-handle]")?.dataset.handle                      ;
+  // ハンドルの次に、列の境目の帯を見る。対象のセルと選択は変えない。
+  const column = handle === undefined ? (e.target               ).closest             ("[data-table-column]")?.dataset.tableColumn : undefined;
   const one = single();
   // 操作部品を使える動画の内側の押下は、動画に渡す（押下の既定の動きとポインタの捕まえをしない）。
-  // Ctrl・Cmd 付きの押下は動画に渡さず、複数選択の足し引きにする。
+  // Ctrl・Cmd 付きの押下は動画に渡さず保留にする。画面上 4px 未満で離せば複数選択の足し引き、超えれば写しを運ぶ。
   if (handle === undefined && one !== undefined && !(e.ctrlKey || e.metaKey) && liveVideoPress(one, e, p)) return;
-  if (handle !== undefined && one !== undefined) {
+  if (column !== undefined && one !== undefined) {
+    const drag = columnDrag(e.pointerId, one, Number(column), p);
+    if (drag === undefined) return;
+    S.drag = drag;
+  } else if (handle !== undefined && one !== undefined) {
     const pel = playerElement(one);
     if (pel === undefined) return;
     const rect = frameRect(pel, S.step);
     S.drag = { pointerId: e.pointerId, type: "resize", id: one, handle, rect, targets: snapTargets(S.theme, rawSlide(), slide, S.step, one), result: rect };
   } else {
     const id = hitTest(rawSlide(), slide, S.step, p, 4 / S.scale);
-    // 複数選択の修飾は Ctrl（Mac では Cmd も）。Shift だけは修飾なしと同じに扱う。
+    // 修飾キーを見るのはこの要素の枝の中だけ（ハンドルと列の境目の帯は修飾キーによらず今までのまま）。
+    // Ctrl（Mac では Cmd も）は押下で決まる写しと足し引き、Shift は一方向の移動（動きのたびにその出来事の shiftKey を見る）。
     const multi = e.ctrlKey || e.metaKey;
     const member = id !== undefined && S.selected.length >= 2 && S.selected.includes(id);
     const caret = id === undefined || multi || member ? undefined : glyphCaret(id, e, p);
+    const movable = (target        ) => {
+      const el = rawElement(target);
+      return el !== undefined && canEdit(el, S.step, "move").ok;
+    };
     if (id === undefined) {
       // 空き場所: 枠ドラッグを始める（動きが小さければ、離したときにクリックとして扱う）。
+      // 押した点が空の枠の中なら、その名前を覚える（動かずに離したときだけ入力を開く。押下では開かない）。
       const base = multi ? S.selected : [];
-      S.drag = { pointerId: e.pointerId, type: "marquee", start: p, client, multi, base, rect: spanRect(p, p), hits: [], moved: false };
+      const slot = emptySlotAt(currentEmptySlots() ?? [], p)?.name;
+      S.drag = { pointerId: e.pointerId, type: "marquee", start: p, client, multi, base, rect: spanRect(p, p), hits: [], moved: false, slot };
     } else if (multi) {
-      // Ctrl・Cmd のクリックは選択の足し引きだけ（ドラッグは始めない）。
-      select(toggleIds(S.selected, [id]));
-      return;
-    } else if (caret !== undefined) {
+      // Ctrl・Cmd の要素の上の押下は保留（足し引きはまだしない）: 4px 未満で離せば足し引き、超えれば写しを運ぶ。
+      const drag = copyDrag(e.pointerId, id, member, p, client);
+      if (drag === undefined) {
+        select(toggleIds(S.selected, [id]));
+        return;
+      }
+      S.drag = drag;
+    } else if (caret !== undefined && !(e.shiftKey && movable(id))) {
       // 文章の字の上: その要素だけを選び、押した字の位置から直接テキスト編集を開く。押したまま動かせば文字の選択。
       select([id]);
       openDirect(id, caret);
@@ -812,17 +1071,20 @@ frame.addEventListener("pointerdown", (e) => {
       const rects = items.map((it) => frameRect(it.pel, S.step));
       S.drag = {
         pointerId: e.pointerId, type: "group", items, clicked: id, start: p, client, rects, bounds: boundsOf(itemRects(items, S.step)), delta: [0, 0], moved: false,
-        targets: snapTargets(S.theme, rawSlide(), slide, S.step, S.selected), blocked: check.ok ? undefined : check.reason,
+        targets: snapTargets(S.theme, rawSlide(), slide, S.step, S.selected), blocked: check.ok ? undefined : check.reason, axis: undefined, copy: undefined,
       };
     } else {
       // 表のセルの上なら、そのセルを対象のセルにする（選択の後も保つ）。
       const cell = rawElement(id)?.kind === "table" ? tableCellAt(id, e.clientX, e.clientY) : undefined;
       S.tableCell = cell === undefined ? (S.tableCell?.id === id ? S.tableCell : undefined) : { id, ...cell };
       select([id]);
-      const el = rawElement(id);
       const pel = playerElement(id);
-      if (el === undefined || pel === undefined || !canEdit(el, S.step, "move").ok) return;
-      S.drag = { pointerId: e.pointerId, type: "move", id, start: p, rect: frameRect(pel, S.step), targets: snapTargets(S.theme, rawSlide(), slide, S.step, id), delta: [0, 0] };
+      if (pel === undefined || !movable(id)) return;
+      // Shift の字の上の押下は保留: 押した字の位置を覚え、4px 未満で離せばそこから直接テキスト編集を開き、超えれば一方向の移動。
+      S.drag = {
+        pointerId: e.pointerId, type: "move", id, start: p, client, rect: frameRect(pel, S.step), targets: snapTargets(S.theme, rawSlide(), slide, S.step, id),
+        delta: [0, 0], moved: false, axis: undefined, caret, copy: undefined, blocked: undefined,
+      };
     }
   }
   frame.setPointerCapture(e.pointerId);
@@ -842,6 +1104,19 @@ frame.addEventListener("pointermove", (e) => {
     return;
   }
   const p = toStage(e);
+  if (drag.type === "column") {
+    // 押した時点の境目に押した点からの差を足し（つかんだ位置のずれを保つ）、x の軸だけ吸着させてから、表の左端からの距離で 1 pt にそろえ、
+    // 最小幅で切り詰める。ガイドは最終の境目の位置に出す（下限で切られて対象から離れたら出さない）。
+    const x = columnEdgesOf(drag, drag.before)[drag.index] + p[0] - drag.start[0];
+    const snapped = snapPoint([x, 0], { x: drag.targets.x, y: [] }, S.theme);
+    drag.widths = moveTableColumnBoundary(drag.before, drag.index, (snapped.point[0] - drag.left) / drag.ratio, S.theme.stage.unitsPerPt);
+    previewColumns(drag);
+    const at = columnEdgesOf(drag, drag.widths)[drag.index];
+    const half = (S.theme.stage.unitsPerPt * drag.ratio) / 2;
+    const guides = snapped.guides.filter((g) => g.axis === "x" && Math.abs(at - g.at) <= half).map((g) => ({ ...g, at }));
+    drawOverlay(undefined, guides);
+    return;
+  }
   if (drag.type === "marquee") {
     if (!drag.moved && !beyond(e, drag.client)) return;
     drag.moved = true;
@@ -851,37 +1126,192 @@ frame.addEventListener("pointermove", (e) => {
     drawOverlay(undefined, [], drag);
     return;
   }
-  if (drag.type === "group") {
-    if (!drag.moved && !beyond(e, drag.client)) return;
-    if (!drag.moved && drag.blocked !== undefined) refuse(drag.blocked);
-    drag.moved = true;
+  if (drag.type === "move" || drag.type === "group") {
+    if (!drag.moved) {
+      // 保留の形（複数、写し、Shift の字の上）は画面で DRAG_MIN を超えるまで動かさない。素の 1 つの移動は最初の動きから動かす。
+      if ((drag.type === "group" || drag.copy !== undefined || drag.caret !== undefined) && !beyond(e, drag.client)) return;
+      drag.moved = true;
+      // 動かせない要素（が混ざる）なら、ここで理由を 1 回出して何もしない（離しても足し引きしない）。
+      if (drag.blocked !== undefined) refuse(drag.blocked);
+      else if (drag.copy !== undefined) startCopy(drag);
+    }
     if (drag.blocked !== undefined) return;
-    const snapped = snapMoveGroup(drag.bounds, [p[0] - drag.start[0], p[1] - drag.start[1]], drag.targets, S.theme);
-    drag.delta = snapped.delta;
-    const preview = new Map               ();
-    drag.items.forEach((it, i) => {
-      const r = { ...drag.rects[i], x: drag.rects[i].x + drag.delta[0], y: drag.rects[i].y + drag.delta[1] };
-      preview.set(it.el.id, r);
-      previewRect(it.el.id, r);
-    });
-    drawOverlay(preview, snapped.guides);
+    const guides = carryTo(drag, p, e.shiftKey);
+    if (guides !== undefined) previewCarry(drag, guides);
     return;
   }
   const pel = playerElement(drag.id);
   if (pel === undefined) return;
-  if (drag.type === "move") {
-    const snapped = snapMove(pel, S.step, [p[0] - drag.start[0], p[1] - drag.start[1]], drag.targets, S.theme);
-    drag.delta = snapped.delta;
-    const r = { ...drag.rect, x: drag.rect.x + drag.delta[0], y: drag.rect.y + drag.delta[1] };
-    previewRect(drag.id, r);
-    drawOverlay(new Map([[drag.id, r]]), snapped.guides);
-  } else {
-    const resized = resizeSnap(drag.rect, drag.handle, p, drag.targets, S.theme);
-    drag.result = resized.rect;
-    previewRect(drag.id, drag.result);
-    drawOverlay(new Map([[drag.id, drag.result]]), resized.guides);
-  }
+  const resized = resizeSnap(drag.rect, drag.handle, p, drag.targets, S.theme);
+  drag.result = resized.rect;
+  previewRect(drag.id, drag.result);
+  drawOverlay(new Map([[drag.id, drag.result]]), resized.guides);
 });
+
+/**
+ * 要素の上の Ctrl・Cmd の押下から、写しを運ぶ保留のドラッグを作る（押す前の選択と対象のセルを覚える）。写すのは、複数選択の一員なら
+ * 選択の全部（group。外接矩形で吸着）、そうでなければ押した要素 1 つ（move。選んでいない要素なら複数を選んでいても、その 1 つだけ）。
+ * 吸着の対象からは写す要素そのものを除く。表 1 つの写しなら、押したセルを写しの対象のセルにする。動かせないものは blocked に理由を持つ
+ * （DRAG_MIN を超えた時点で 1 回出す）。作れなければ undefined（呼ぶ側がその場で足し引きする）。
+ */
+function copyDrag(pointerId        , id        , member         , p        , client        )                    {
+  const slide = pslide();
+  if (slide === undefined) return undefined;
+  const copy           = { base: S.selected, baseCell: S.tableCell, cell: undefined, nodes: new Map() };
+  if (member) {
+    const items = selectedItems(false);
+    if (items === undefined) return undefined;
+    const check = dragCopyElements(deck(), S.slide, items, S.step, [0, 0], S.theme);
+    return {
+      pointerId, type: "group", items, clicked: id, start: p, client, rects: items.map((it) => frameRect(it.pel, S.step)), bounds: boundsOf(itemRects(items, S.step)),
+      delta: [0, 0], moved: false, targets: snapTargets(S.theme, rawSlide(), slide, S.step, S.selected), blocked: check.ok ? undefined : check.reason, axis: undefined, copy,
+    };
+  }
+  const pel = playerElement(id);
+  if (pel === undefined) return undefined;
+  const check = dragCopyElement(deck(), S.slide, id, pel, S.step, [0, 0], S.theme);
+  copy.cell = rawElement(id)?.kind === "table" ? tableCellAt(id, client[0], client[1]) : undefined;
+  return {
+    pointerId, type: "move", id, start: p, client, rect: frameRect(pel, S.step), targets: snapTargets(S.theme, rawSlide(), slide, S.step, id),
+    delta: [0, 0], moved: false, axis: undefined, caret: undefined, copy, blocked: check.ok ? undefined : check.reason,
+  };
+}
+
+/** 写しのドラッグが DRAG_MIN を超えた: 選んでいない要素の写しなら原本を選んだ状態にして枠を出す（押す前の選択は copy.base に残る）。 */
+function startCopy(drag       )       {
+  if (drag.type === "move" && !(S.selected.length === 1 && S.selected[0] === drag.id)) select([drag.id]);
+}
+
+/** 写しのドラッグの間か（DRAG_MIN を超えていて、断っていない）。重ねる層は、その間は表の対象のセルの枠と列の境目の帯を出さない。 */
+function copyingNow()          {
+  const drag = S.drag;
+  return (drag?.type === "move" || drag?.type === "group") && drag.copy !== undefined && drag.moved && drag.blocked === undefined;
+}
+
+/**
+ * 移動と写しのドラッグの量を、舞台の点 p とその出来事の Shift（shift）から決めて drag に書き、ガイドを返す（動きと離しで同じ関数）。
+ * 量は押した点からの差を、1 つなら anchor の点（core の snapMove）、複数なら外接矩形（select の snapMoveGroup）で吸着させたもの。
+ * Shift なら、生の差（吸着の前）から軸を選び直し（dragAxis。しきい値も履歴も無い）、吸着の結果をその軸に限る（limitToAxis。
+ * 固定する軸の量は 0 で、ガイドは動かす軸のものだけ）。差が 0 なら軸は無く、量も 0。要素のデータが無ければ undefined（何もしない）。
+ */
+function carryTo(drag       , p        , shift         )                      {
+  const raw         = [p[0] - drag.start[0], p[1] - drag.start[1]];
+  let snapped                                    ;
+  if (drag.type === "group") snapped = snapMoveGroup(drag.bounds, raw, drag.targets, S.theme);
+  else {
+    const pel = playerElement(drag.id);
+    if (pel === undefined) return undefined;
+    snapped = snapMove(pel, S.step, raw, drag.targets, S.theme);
+  }
+  const axis = shift ? dragAxis(raw) : undefined;
+  const limited = !shift ? snapped : axis === undefined ? { delta: [0, 0]          , guides: [] } : limitToAxis(snapped, axis);
+  drag.axis = axis;
+  drag.delta = limited.delta;
+  return limited.guides;
+}
+
+/**
+ * 移動と写しのドラッグの仮置き（deck は変えない）。移動は原本の舞台の節点を、写しは複製した節点（copyNode）を動かす（原本は触らない）。
+ * 選択の枠・ハンドル・外接矩形は運んだ先（写しなら写しの上）に描く。
+ */
+function previewCarry(drag       , guides         )       {
+  const preview = new Map               ();
+  const list                    = drag.type === "group" ? drag.items.map((it, i) => [it.el.id, drag.rects[i]]) : [[drag.id, drag.rect]];
+  for (const [id, r0] of list) {
+    const r = { ...r0, x: r0.x + drag.delta[0], y: r0.y + drag.delta[1] };
+    preview.set(id, r);
+    const node = drag.copy === undefined ? stageNode(id) : copyNode(drag.copy, id);
+    if (node !== null) Object.assign(node.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
+  }
+  drawOverlay(preview, guides);
+}
+
+/**
+ * 写しの仮置きの節点。原本の舞台の節点を複製して id と data-ed-live を外し、[data-drag-copy="<原本の id>"] を付けて原本の直後に置く
+ * （ポインタは受けない。page.ts）。描画の応答で舞台が置き換わって外れていたら、今の原本から置き直す。原本が無ければ null。
+ */
+function copyNode(mark          , id        )                     {
+  const orig = stageNode(id);
+  if (orig === null) return null;
+  let node = mark.nodes.get(id);
+  if (node === undefined || !node.isConnected || node.previousElementSibling !== orig) {
+    node?.remove();
+    node = orig.cloneNode(true)               ;
+    node.removeAttribute("id");
+    node.removeAttribute("data-ed-live");
+    node.dataset.dragCopy = id;
+    for (const video of node.querySelectorAll("video")) video.removeAttribute("autoplay");
+    orig.after(node);
+    mark.nodes.set(id, node);
+  }
+  return node;
+}
+
+/**
+ * 写しのドラッグの片付け（abortDrag と endDrag の共通の通り道。どの枝でも通す）。複製した節点を舞台から外し、restore なら選択と
+ * 対象のセルを押す前へ戻す（捨てる・量が 0・舞台が古い・断られた）。写しでないドラッグには何もしない。
+ */
+function settleCopy(drag      , restore         )       {
+  if ((drag.type !== "move" && drag.type !== "group") || drag.copy === undefined) return;
+  for (const node of drag.copy.nodes.values()) node.remove();
+  drag.copy.nodes.clear();
+  if (!restore) return;
+  setSelected(drag.copy.base);
+  S.tableCell = drag.copy.baseCell;
+  refreshPanels();
+}
+
+/**
+ * 移動と写しのドラッグの離し。
+ *   動いていない: 写しの保留なら押す前の選択に押した要素を足し引き（toggleIds）、Shift の字の上なら覚えた字の位置から直接テキスト編集、
+ *                 複数なら押した要素 1 つだけを選ぶ。素の 1 つは何もしない（吸着で動かさない）。
+ *   動いた: 断った（blocked）なら何もしない。舞台が古ければ確定せずに戻す。そうでなければ離しの位置と修飾キーで量を計算し直し（carryTo。
+ *           マウスとペンの pointercancel は最後の動きの量のまま）、量が 0 なら何も変えず（写しなら選択を押す前へ戻す）、0 でなければ
+ *           commit 1 回（移動は moveElement / moveElements、写しは dragCopyElement / dragCopyElements。Shift の軸があればその軸だけを書く）。
+ *           写しの後は写しを選び、表 1 つの写しなら押したセルを写しの対象のセルにする。複製した節点は commit の前に外す。
+ */
+function finishCarry(drag       , e              )       {
+  if (!drag.moved && drag.copy !== undefined) return select(toggleIds(drag.copy.base, [drag.type === "group" ? drag.clicked : drag.id]));
+  if (S.stale !== undefined) {
+    settleCopy(drag, true);
+    return showCanvas();
+  }
+  if (!drag.moved) {
+    if (drag.type === "group") select([drag.clicked]);
+    else if (drag.caret !== undefined) openDirect(drag.id, drag.caret);
+    return;
+  }
+  if (drag.blocked !== undefined) return showCanvas();
+  if (e.type === "pointerup") carryTo(drag, toStage(e), e.shiftKey);
+  if (drag.delta[0] === 0 && drag.delta[1] === 0) {
+    settleCopy(drag, true);
+    return showCanvas();
+  }
+  settleCopy(drag, false);
+  if (drag.copy !== undefined) {
+    const pel = drag.type === "move" ? playerElement(drag.id) : undefined;
+    const op = drag.type === "group" ? dragCopyElements(deck(), S.slide, drag.items, S.step, drag.delta, S.theme, drag.axis)
+      : pel === undefined ? undefined : dragCopyElement(deck(), S.slide, drag.id, pel, S.step, drag.delta, S.theme, drag.axis);
+    if (op === undefined || !op.ok) {
+      settleCopy(drag, true);
+      if (op !== undefined && !op.ok) refuse(op.reason);
+      return showCanvas();
+    }
+    const ids = "ids" in op ? op.ids : [op.id];
+    setSelected(ids);
+    if (drag.type === "move" && drag.copy.cell !== undefined) S.tableCell = { id: ids[0], ...drag.copy.cell };
+    return commit(op.deck);
+  }
+  if (drag.type === "group") {
+    const op = moveElements(deck(), S.slide, drag.items, S.step, drag.delta, S.theme, drag.axis);
+    if (op.ok) commit(op.deck);
+    else refuse(op.reason);
+    return;
+  }
+  const pel = playerElement(drag.id);
+  if (pel === undefined) return;
+  commit(moveElement(deck(), S.slide, drag.id, pel, S.step, drag.delta, S.theme, drag.axis));
+}
 
 /** ポインタ e の離しで、そのポインタのドラッグを確定する（番号が違う離しは何もしない）。 */
 function endDrag(e              )       {
@@ -890,26 +1320,26 @@ function endDrag(e              )       {
   S.drag = undefined;
   if (drag.type === "text") return;
   if (drag.type === "marquee") {
-    // 動きが小さければクリック: 選択を外す（Ctrl・Cmd なら保つ）。
-    if (!drag.moved) select(drag.multi ? S.selected : []);
+    // 動きが小さければクリック: 空の枠の中の離し（Ctrl・Cmd なし。マウスとペンの pointercancel は除く）なら、選択を外す代わりにその枠の入力を開く。
+    // ほかは選択を外す（Ctrl・Cmd なら保つ）。
+    if (!drag.moved && !drag.multi && drag.slot !== undefined && e.type === "pointerup") openSlotEdit(drag.slot);
+    else if (!drag.moved) select(drag.multi ? S.selected : []);
     else select(drag.multi ? toggleIds(drag.base, drag.hits) : drag.hits);
-  } else if (drag.type === "group") {
-    if (S.stale !== undefined) showCanvas();
-    else if (!drag.moved) select([drag.clicked]);
-    else if (drag.blocked === undefined && (drag.delta[0] !== 0 || drag.delta[1] !== 0)) {
-      const op = moveElements(deck(), S.slide, drag.items, S.step, drag.delta, S.theme);
-      if (op.ok) commit(op.deck);
-      else refuse(op.reason);
-    } else {
+  } else if (drag.type === "move" || drag.type === "group") {
+    finishCarry(drag, e);
+  } else if (drag.type === "column") {
+    // 並びが押した時点と違えば colWidths を書いて commit 1 回。同じか舞台が古ければ <col> を戻すだけ（履歴も未保存も増えない）。
+    const next = S.stale === undefined ? setTableColumnWidths(deck(), S.slide, drag.id, drag.before, drag.widths) : deck();
+    if (next !== deck()) commit(next);
+    else {
+      restoreColumns(drag);
       showCanvas();
     }
   } else {
     const pel = playerElement(drag.id);
     if (pel === undefined) return;
     if (S.stale !== undefined) showCanvas();
-    else if (drag.type === "move" && (drag.delta[0] !== 0 || drag.delta[1] !== 0)) {
-      commit(moveElement(deck(), S.slide, drag.id, pel, S.step, drag.delta, S.theme));
-    } else if (drag.type === "resize" && JSON.stringify(drag.result) !== JSON.stringify(drag.rect)) {
+    else if (JSON.stringify(drag.result) !== JSON.stringify(drag.rect)) {
       commit(resizeElement(deck(), S.slide, drag.id, pel, S.step, drag.result, S.theme));
     } else {
       showCanvas();
@@ -918,8 +1348,9 @@ function endDrag(e              )       {
   idle();
 }
 /**
- * 進行中のドラッグを確定せずに捨てる（2 本目の指、指の pointercancel、別のポインタの押下）。捕まえを放し、仮置きと枠・ガイドを元へ戻す
- * （endDrag の「変わらなかった」枝と同じ showCanvas の経路）。deck・履歴・選択は変えない（commit・select・refuse を呼ばない）。
+ * 進行中のドラッグを確定せずに捨てる（2 本目の指、指の pointercancel、別のポインタの押下、ドラッグの間の Esc）。捕まえを放し、仮置きと枠・ガイドを
+ * 元へ戻す（endDrag の「変わらなかった」枝と同じ showCanvas の経路。列幅は <col> の style を戻す）。deck・履歴は変えない（commit・refuse を
+ * 呼ばない）。選択は変えない（写しのドラッグだけは、endDrag と共通の settleCopy で複製した節点を外し、押す前の選択へ戻す）。
  * 操作が終わったことは共同編集へ知らせる（endDrag と同じく idle）。
  */
 function abortDrag()       {
@@ -927,6 +1358,8 @@ function abortDrag()       {
   if (drag === undefined) return;
   S.drag = undefined;
   if (frame.hasPointerCapture(drag.pointerId)) frame.releasePointerCapture(drag.pointerId);
+  if (drag.type === "column") restoreColumns(drag);
+  settleCopy(drag, true);
   showCanvas();
   idle();
 }
@@ -968,7 +1401,10 @@ canvas.addEventListener("pointerdown", (e) => {
   if (S.drag !== undefined && S.drag.pointerId !== e.pointerId) abortDrag();
   const p = toStage(e);
   const multi = e.ctrlKey || e.metaKey;
-  S.drag = { pointerId: e.pointerId, type: "marquee", start: p, client: [e.clientX, e.clientY], multi, base: multi ? S.selected : [], rect: spanRect(p, p), hits: [], moved: false };
+  S.drag = {
+    pointerId: e.pointerId, type: "marquee", start: p, client: [e.clientX, e.clientY], multi, base: multi ? S.selected : [], rect: spanRect(p, p), hits: [], moved: false,
+    slot: undefined,
+  };
   frame.setPointerCapture(e.pointerId);
   e.preventDefault();
 });
@@ -1111,8 +1547,8 @@ function openDirect(id        , caret         )       {
       S.textEdit = undefined;
       mark("textEditing", "0");
       if (value === undefined) drawOverlay();
-      else if (el.kind === "text" && runs !== undefined && !sameRuns(runs, originalRuns)) commit(setTextRuns(deck(), slideIndex, id, value, runs));
-      else if (value !== original) commit(setElementField(deck(), slideIndex, id, field, value));
+      else if (el.kind === "text" && runs !== undefined && !sameRuns(runs, originalRuns)) commit(dropEmptiedSlotText(setTextRuns(deck(), slideIndex, id, value, runs), slideIndex, id));
+      else if (value !== original) commit(dropEmptiedSlotText(setElementField(deck(), slideIndex, id, field, value), slideIndex, id));
       else drawOverlay();
       syncRunButtons();
       idle();
@@ -1124,11 +1560,49 @@ function openDirect(id        , caret         )       {
   drawOverlay();
 }
 
+/**
+ * 空の枠 name の入力を、枠の矩形に重ねた直接テキスト編集で開く（要素はまだ作らない）。値は空、カーソルは先頭、書式の写し元は重ねる層の
+ * 空の枠の名前の節点で、書式（runs）の口も渡す。開くのは、舞台が古くなく、対応するプレイヤー用データがあり、その枠がその時点で空のときだけ。
+ * 確定の値が空でなければ fillSlot で要素を 1 つ足して commit 1 回にし、足した要素を選ぶ（fillSlot が断れば理由を出す）。
+ * 値が空か Esc の取消なら、deck・履歴・未保存・検証の要求を変えない。
+ */
+function openSlotEdit(name        )       {
+  const slot = currentEmptySlots()?.find((s) => s.name === name);
+  if (slot === undefined || S.textEdit !== undefined) return;
+  const slideIndex = S.slide;
+  const colors = S.theme.colors;
+  S.textEdit = openDirectEdit({
+    host: frame, id: `empty-slot:${name}`, rect: slot.rect, value: "", stage: stageEl, tex: false, markers: S.theme.bullet.markers, caret: 0,
+    source: overlay.querySelector             (`[data-empty-slot="${CSS.escape(name)}"] .text`),
+    runs: [], runColor: (t        ) => (Object.hasOwn(colors, t) ? colors[t].hex : undefined), onChange: syncRunButtons,
+    done: (value, runs) => {
+      S.textEdit = undefined;
+      mark("textEditing", "0");
+      const op = value === undefined || value === "" ? undefined : fillSlot(deck(), slideIndex, name, value, runs);
+      if (op === undefined) drawOverlay();
+      else if (!op.ok) {
+        refuse(op.reason);
+        drawOverlay();
+      } else {
+        commit(op.deck);
+        select([op.id]);
+      }
+      syncRunButtons();
+      idle();
+    },
+  });
+  mark("textEditing", "1");
+  syncRunButtons();
+  drawOverlay();
+}
+
 frame.addEventListener("dblclick", (e) => {
   const slide = pslide();
   if (slide === undefined || S.stale !== undefined || S.textEdit !== undefined) return;
   // 修飾キー（Ctrl・Cmd）付きのダブルクリックは足し引きのクリックの続きなので、編集を開かない。
   if (e.ctrlKey || e.metaKey) return;
+  // 列の境目の帯の上のダブルクリックでは、セルの編集を開かない（捕まえで的が枠に移る場合があるので、点の上の節点も見る）。
+  if ((e.target               ).closest("[data-table-column]") !== null || document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-table-column]")) return;
   const id = hitTest(rawSlide(), slide, S.step, toStage(e), 4 / S.scale);
   if (id === undefined) return;
   // 複数選択の中の要素なら、その 1 つを選んでから開く。
@@ -1228,7 +1702,7 @@ function refreshLists()       {
     const visible = (el.appearAt ?? 0) <= S.step && (el.disappearAt === undefined || S.step < el.disappearAt);
     const pick = (e            ) => select(e.ctrlKey || e.metaKey ? toggleIds(S.selected, [el.id]) : [el.id]);
     return listButton(`${el.id}（${el.kind}）`, S.selected.includes(el.id), { elementId: el.id }, pick, !visible);
-  }));
+  }), ...emptySlotItems());
   part("violations").replaceChildren(
     ...(S.renderError === undefined ? [] : [make("li", { textContent: S.renderError })]),
     ...(S.violations.length === 0 && S.renderError === undefined ? [make("li", { className: "ed-ok", textContent: "違反なし" }, { none: "" })] : []),
@@ -1238,6 +1712,27 @@ function refreshLists()       {
   mark("violationCount", String(problems));
   railBadge.hidden = problems === 0;
   railBadge.textContent = problems === 0 ? "" : String(problems);
+}
+
+/**
+ * 要素パネルの空の項目（キャンバスと同じ currentEmptySlots の結果。テーマの順で、既存の要素の後ろ）。「<名前>（空）」で、目印は
+ * [data-empty-slot-item="<名前>"]（[data-element-id] は付けない）。押すと、その枠がまだ空ならキャンバスに入力を開く。狭い画面では、
+ * キャンバスに重なる作業パネルを先に閉じる（広い画面では開いたまま）。
+ */
+function emptySlotItems()                  {
+  const slide = rawSlide();
+  const slots = currentEmptySlots();
+  if (slide === undefined || slots === undefined) return [];
+  const names = Object.keys(S.theme.layouts[slide.layout]?.slots ?? {});
+  return slots.map((slot) => {
+    const item = listButton(`${slotLabel(names, slot.name)}（空）`, false, { emptySlotItem: slot.name }, () => {
+      if (currentEmptySlots()?.some((s) => s.name === slot.name) !== true) return;
+      if (S.shell.narrow) setPanel(undefined);
+      openSlotEdit(slot.name);
+    });
+    item.firstElementChild .classList.add("ed-empty-item");
+    return item;
+  });
 }
 
 // ---- 右の作業パネル ----
@@ -1334,7 +1829,11 @@ function presetKindOf(field              )             {
 function elementControl(el            , field              )                                                             {
   const spec = FIELD_SPECS[field];
   const raw = (el                           )[field];
-  const set = (value                                       ) => commit(setElementField(deck(), S.slide, el.id, field, value));
+  // 文（text）を空にした枠の文字は要素ごと消す（dropEmptiedSlotText。ほかの項目と残す形の文字では deck はそのまま）。
+  const set = (value                                       ) => {
+    const next = setElementField(deck(), S.slide, el.id, field, value);
+    commit(field === "text" ? dropEmptiedSlotText(next, S.slide, el.id) : next);
+  };
   const data = { field };
   switch (spec.input) {
     case "text":
@@ -1822,6 +2321,7 @@ const COMMANDS                                                                = 
   "slide-delete": { run: () => slideOp(deleteSlide(deck(), S.slide)), enabled: () => deck().slides.length > 1 },
   "slide-up": { run: () => slideOp(moveSlide(deck(), S.slide, S.slide - 1)), enabled: () => S.slide > 0 },
   "slide-down": { run: () => slideOp(moveSlide(deck(), S.slide, S.slide + 1)), enabled: () => S.slide < deck().slides.length - 1 },
+  gridlines: { run: toggleGridlines, enabled: ready },
   ...Object.fromEntries(PANEL_TABS.map((t) => [`panel-${t}`, { run: () => setPanel(togglePanel(S.shell.panel, t)), enabled: () => t !== "figures" || editorOptions.openFigure !== undefined }])),
   ...Object.fromEntries(TOOLBAR_ADD_KINDS.map((k) => [`add-${k}`, { run: () => addKind(k, addSource(k)), enabled: () => canAdd(k, S.assets).ok && ready() }])),
   upload: { run: openUpload, enabled: () => backend.uploadAsset !== undefined && !S.uploading && !S.saving },
@@ -1863,7 +2363,11 @@ function buildMenus()       {
       cmd("copy", "コピー", "Ctrl+C"), cmd("paste", "貼り付け", "Ctrl+V"), cmd("duplicate", "複製", "Ctrl+D"), cmd("delete", "削除", "Delete"), "sep",
       cmd("select-all", "すべて選択", "Ctrl+A"), cmd("deselect", "選択を解除", "Esc"),
     ] },
-    { name: "view", label: "表示", items: PANEL_TABS.filter((t) => t !== "figures" || editorOptions.openFigure !== undefined).map((t) => cmd(`panel-${t}`, `${PANEL_TITLES[t]}のパネル`)) },
+    // 表示: 先頭にグリッド線（入っている印は aria-checked）、区切り線の下にパネル（項目の字はパネル上部の見出しと同じ PANEL_TITLES）。
+    { name: "view", label: "表示", items: [
+      { label: "グリッド線", data: { menuItem: "gridlines" }, checked: S.gridlines }, "sep",
+      ...PANEL_TABS.filter((t) => t !== "figures" || editorOptions.openFigure !== undefined).map((t) => cmd(`panel-${t}`, PANEL_TITLES[t])),
+    ] },
     { name: "insert", label: "挿入", items: [
       ...TOOLBAR_ADD_KINDS.map((k) => cmd(`add-${k}`, ADD_LABELS[k])),
       ...(backend.uploadAsset !== undefined ? ["sep"         , cmd("upload", "素材をアップロード…")] : []),
@@ -1874,8 +2378,8 @@ function buildMenus()       {
       "sep", cmd("slide-duplicate", "スライドを複製"), cmd("slide-delete", "スライドを削除"), cmd("slide-up", "スライドを上へ"), cmd("slide-down", "スライドを下へ"),
     ] },
     { name: "arrange", label: "配置", items: [
-      { label: "重ね順", submenu: "order", items: [cmd("front", "最前面へ"), cmd("forward", "前へ"), cmd("backward", "後ろへ"), cmd("back", "最背面へ")] },
-      { label: "揃える", submenu: "align", items: [
+      { label: "重なり", submenu: "order", items: [cmd("front", "最前面へ"), cmd("forward", "前へ"), cmd("backward", "後ろへ"), cmd("back", "最背面へ")] },
+      { label: "整列", submenu: "align", items: [
         { label: "選択範囲", data: { arrangeTo: "selection" }, checked: false }, { label: "スライド", data: { arrangeTo: "slide" }, checked: true }, "sep",
         cmd("align-left", "左"), cmd("align-center", "左右中央"), cmd("align-right", "右"), cmd("align-top", "上"), cmd("align-middle", "上下中央"), cmd("align-bottom", "下"),
       ] },
@@ -1922,7 +2426,7 @@ function buildAddMenu()       {
   const items                = [];
   for (const kind of TOOLBAR_ADD_KINDS) {
     const verdict = canAdd(kind, S.assets);
-    const button = make("button", { type: "button", className: "ed-tool", disabled: !verdict.ok, title: verdict.ok ? `${ADD_LABELS[kind]}（${kind}）を足す` : verdict.reason }, { addKind: kind });
+    const button = make("button", { type: "button", className: "ed-tool", disabled: !verdict.ok, title: verdict.ok ? addTitle(kind) : verdict.reason }, { addKind: kind });
     button.innerHTML = ADD_ICONS[kind];
     button.setAttribute("aria-label", `${ADD_LABELS[kind]}を足す`);
     let source                               ;
@@ -2259,7 +2763,7 @@ async function runPdf()                {
   const video = S.pdfVideo;
   S.pdfBusy = true;
   body.dataset.pdfBusy = "1";
-  S.message = other("PDF を作っている…");
+  S.message = other("PDF を出力中…");
   refreshSave();
   let result                             ;
   try {
@@ -2361,6 +2865,12 @@ document.addEventListener("keydown", (e) => {
   // （画面の中のキーは画面が受けて止める。Esc で閉じる。upload-dialog.ts）。
   if (uploadDialogOpen()) return;
   if (S.presentation !== undefined || S.textEdit !== undefined || body.dataset.loaded !== "1") return;
+  // ドラッグの間（移動・写し・リサイズ・枠・列幅）の Esc は、ほかの Esc より先に、ドラッグを確定せずに捨てる（abortDrag）。
+  if (e.key === "Escape" && S.drag !== undefined) {
+    e.preventDefault();
+    abortDrag();
+    return;
+  }
   const mod = e.ctrlKey || e.metaKey;
   const key = e.key.toLowerCase();
   if (mod && !e.altKey && key === "s") {
@@ -2540,7 +3050,7 @@ const BODY_MARKS = [
   "loaded", "renderRequested", "renderDone", "saveCount", "saveResult", "saveRefused", "savePending", "unsaved", "saveKind", "stale", "panelOpen", "pdfBusy", "pdfResult",
   "violationCount", "zoomMode", "clipboard", "textEditing", "selectedCount", "currentStep", "stepCount", "arrangeTo", "opRefused", "deckExportCount",
   "outputRefused", "outputPending", "exportCount", "exportResult", "pdfCount", "autosaveCount", "autosaveResult", "syncState", "syncChecks", "syncMerges",
-  "leaveConfirm", "touchPhase",
+  "leaveConfirm", "touchPhase", "gridlines",
 ];
 
 /**
@@ -2665,7 +3175,7 @@ function showSync(notice                        )       {
   
 
 /**
- * 起こすときの口。openFigure は選んだ Ipe の図（デッキからの相対パス）を開く口で、渡したとき（Web 版）だけ図を開くボタンと「Ipe の図」のタブを出す。
+ * 起こすときの口。openFigure は選んだ Ipe の図（デッキからの相対パス）を開く口で、渡したとき（Web 版）だけ図を開くボタンと「Ipeパネル」のタブを出す。
  * onIdle・onSaveConflict・onPick は共同編集の口（冒頭コメント）。onLeave と figureOpen はデッキ一覧へ戻る口（Web 版）。
  */
                              
@@ -2694,6 +3204,7 @@ export async function startEditor(to               , opts                = {})  
   mark("panelOpen", "");
   mark("clipboard", "0");
   mark("textEditing", "0");
+  mark("gridlines", "0");
   const dead               = {
     rerender: () => {}, autosave: async () => {}, snapshot: () => ({ ...snapshot(), busy: true, saving: true }), adopt: () => {}, showSync: () => {}, checked: () => {},
   };

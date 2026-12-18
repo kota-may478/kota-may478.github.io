@@ -17,14 +17,11 @@ import { INSTANT_KINDS } from "./instant-kinds.js";
                                                                                                                     
                                                                                                                                   
                     
+import { STANDARD_FACTORS, anchoredRect } from "./types.js";
 import { hasPageNumber } from "../render/pageNumber.js";
 
-/** 標準の 9 点の、矩形の中での相対位置（0 = 左・上、1 = 右・下）。 */
-const STANDARD_FACTORS                                = {
-  "top-left": [0, 0], "top": [0.5, 0], "top-right": [1, 0],
-  "left": [0, 0.5], "center": [0.5, 0.5], "right": [1, 0.5],
-  "bottom-left": [0, 1], "bottom": [0.5, 1], "bottom-right": [1, 1],
-};
+/** 標準の 9 点の係数（STANDARD_FACTORS）とアンカーの位置からの矩形（anchoredRect）は types.ts に置く（ブラウザのエディタも値で読むため）。 */
+export { anchoredRect };
 
 /** status が色を決める欄。種類ごとに 1 つ。 */
 export const STATUS_FIELD                                                         = {
@@ -58,12 +55,6 @@ function own   (table                   , key                    )              
 
 export function isStandardAnchor(a        )                      {
   return Object.hasOwn(STANDARD_FACTORS, a);
-}
-
-/** アンカーで表した位置を、左上を原点とする矩形にする。 */
-export function anchoredRect(anchor                , x        , y        , w        , h        )       {
-  const [fx, fy] = STANDARD_FACTORS[anchor];
-  return { x: x - fx * w, y: y - fy * h, w, h };
 }
 
 /** 点列の外接矩形。点が 2 つ未満なら大きさ 0（点が無ければ原点）。 */

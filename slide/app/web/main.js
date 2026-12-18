@@ -8,7 +8,7 @@
 //      舞台の CSS（テーマの baseCss）は、テーマを読んだ後に <style data-stage-css> へ入れる。
 //      接続口には、発表用 HTML の材料として、バンドルがページに入れた KaTeX の CSS（style[data-katex-css]）とプレイヤーの script
 //      （script[data-player-script]。実行されない形）の中身を渡す（写しを別に持たない）。
-//   3. デッキを読めたら、Ipe のパネル（ipe-panel.ts。右の作業パネルの「Ipe の図」のタブ）を足し、5 分ごとの自動保存の時計（autosave.ts）と、
+//   3. デッキを読めたら、Ipe のパネル（ipe-panel.ts。右の作業パネルの「Ipeパネル」のタブ）を足し、5 分ごとの自動保存の時計（autosave.ts）と、
 //      4 秒ごとの共同編集の確認の時計（sync.ts）を起こす。図の絵の状態が変わったときと、パネルで図の保存が通ったときは、
 //      エディタに再検証と再描画を求める（保存した図は接続口がメモリへ入れるので、その後の L2 の検証は新しい図を読む）。
 //      共同編集は、エディタの口（snapshot・adopt・showSync・checked と、onIdle・onSaveConflict・onPick）と、パネルの開閉（開いている間は
@@ -162,6 +162,8 @@ async function openDeck({ client, latex, host }      , id        )              
           if (!alive) return;
           web.adopt(listing, blobs, removed);
           shownPanel.setFigures(Object.keys(listing.files).filter((f) => figurePathProblem(f) === undefined).sort());
+          // 消えた図は図の絵の置き場から外れても聞き手に知らされないので、取り込んだ後の状態の全部で一覧を出し直す（古い状態を残さない）。
+          shownPanel.showPictures(pictures.states());
         },
       },
       handle,

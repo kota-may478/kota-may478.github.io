@@ -28,6 +28,8 @@ export const HOST_KEY = "absmIpeFrames";
                                                     
                                                        
                                          
+                                                     
+                                                                     
   
 
 /** 1 つの iframe への口。 */
@@ -38,6 +40,11 @@ export const HOST_KEY = "absmIpeFrames";
                  
                                                                                        
                                                   
+     
+                                                                   
+                                                                   
+     
+                                    
   
 
                                                

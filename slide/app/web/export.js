@@ -32,7 +32,8 @@ export function stagePictures(pictures                               , dir      
       return figurePlaceholder("failed", path, NO_PICTURE);
     }
     if (state.kind === "ready") {
-      if (state.text !== "typeset") found.set(path, { path, kind: "untypeset", reason: state.text.untypeset });
+      // 未組版として集めるのは、組めなかった理由を持つ形だけ（文字の無い図は出力を断らない）。
+      if (typeof state.text === "object") found.set(path, { path, kind: "untypeset", reason: state.text.untypeset });
       return state.picture;
     }
     if (state.kind === "pending") {
