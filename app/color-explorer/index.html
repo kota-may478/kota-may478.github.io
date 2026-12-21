@@ -253,6 +253,10 @@ header {
 }
 .hero h1 {
   position: relative;
+  /* z-index: 0 makes the heading a stacking context, so the z-index: -1
+     marker line below stays above the .hero card background (on the main
+     site the section gets a stacking context from .fade-in's transform) */
+  z-index: 0;
   display: inline-block;
   font-size: clamp(20px, 3vw, 28px);
   font-weight: 700;
