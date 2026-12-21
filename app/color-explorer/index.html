@@ -1,0 +1,1688 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Color Explorer with Constraint</title>
+<meta name="description" content="Visually explore color palettes satisfying WCAG contrast and color vision simulation constraints on the S-V map.">
+<style>
+/* Design aligned with kota-fujimoto.com (styles.css):
+   Arial throughout; page background #f4f4f4; white surfaces with
+   10px radius and soft shadow; #333 header/footer bands; teal
+   accent #54dbc2 with darker teal #1f8f7c; gray scale
+   #333 / #555 / #777 / #ddd. Light only, as on the main site. */
+
+:root {
+  --bg: #f4f4f4;
+  --surface: #ffffff;
+  --surface2: #f7fefe;
+  --surface3: #eafaf7;
+  --border: #dddddd;
+  --border2: rgba(0,0,0,0.08);
+  --text: #333333;
+  --text2: #555555;
+  --text3: #777777;
+  --ok: #1f8f7c;
+  --ok-bg: #eafaf7;
+  --ok-mid: #1f8f7c;
+  --warn: #856404;
+  --warn-bg: #fff3cd;
+  --fail: #8b2222;
+  --fail-bg: #fce8e8;
+  --accent: #1f8f7c;
+  --accent-bright: #54dbc2;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+  --mono: Arial, sans-serif;
+  --sans: Arial, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  line-height: 1.6;
+  transition: background 0.2s, color 0.2s;
+}
+
+/* ── Header (same band as the main site: #333, white text) ── */
+header {
+  background: #333;
+  color: #fff;
+  padding: 0 1.5rem;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  gap: 10px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+}
+.logo {
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.logo-dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: var(--accent-bright);
+  flex-shrink: 0;
+}
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.header-tag {
+  font-family: var(--sans);
+  font-size: 11px;
+  color: #ddd;
+  border: 1px solid #555;
+  border-radius: 20px;
+  padding: 2px 10px;
+}
+.icon-btn {
+  width: 32px; height: 32px;
+  border-radius: 0;
+  border: none;
+  background: #555;
+  color: #fff;
+  font-size: 15px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 0.3s;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.icon-btn:hover { background: #777; }
+.icon-btn:active { transform: scale(.92); }
+.lang-btn {
+  font-family: var(--sans);
+  font-size: 12px;
+  padding: 5px 10px;
+  border-radius: 0;
+  border: none;
+  background: #555;
+  color: #fff;
+  cursor: pointer;
+  transition: background-color 0.3s;
+  white-space: nowrap;
+}
+.lang-btn:hover { background: #777; }
+
+/* ── Settings panel ── */
+.settings-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.4);
+  z-index: 200;
+  align-items: flex-start;
+  justify-content: flex-end;
+}
+.settings-overlay.open { display: flex; }
+.settings-panel {
+  position: relative;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  width: 300px;
+  max-width: 92vw;
+  height: 100%;
+  padding: 1.5rem 1.25rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.settings-panel h2 {
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.settings-panel h2 button {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  width: 32px;
+  height: 32px;
+  background: #555;
+  border: none;
+  color: #fff;
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.3s;
+}
+.settings-panel h2 button:hover { background: #777; }
+.settings-section-title {
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.settings-row:last-child { margin-bottom: 0; }
+.settings-row label {
+  font-size: 12px;
+  color: var(--text2);
+  flex: 1;
+}
+.color-picker-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.color-picker-wrap input[type=color] {
+  width: 32px; height: 28px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  cursor: pointer;
+}
+.color-picker-wrap .hex-input {
+  font-family: var(--sans);
+  font-size: 11px;
+  width: 80px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  outline: none;
+}
+.color-picker-wrap .hex-input:focus { border-color: var(--ok-mid); }
+.reset-colors-btn {
+  font-family: var(--sans);
+  font-size: 12px;
+  padding: 5px 10px;
+  border-radius: 0;
+  border: none;
+  background: #555;
+  color: #fff;
+  cursor: pointer;
+  transition: background-color 0.3s;
+  width: 100%;
+}
+.reset-colors-btn:hover { background: #777; }
+
+/* ── Layout ── */
+.container {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 20px 1.5rem 4rem;
+}
+.hero {
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 20px 40px;
+  margin-bottom: 20px;
+}
+.hero h1 {
+  position: relative;
+  display: inline-block;
+  font-size: clamp(20px, 3vw, 28px);
+  font-weight: 700;
+  margin-bottom: .5rem;
+  padding-bottom: 3px;
+  line-height: 1.3;
+}
+/* Marker line under the heading, as under section h2 on the main site */
+.hero h1::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 5px;
+  height: 6px;
+  background-color: var(--accent-bright);
+  z-index: -1;
+}
+html[lang="en"] .hero h1::after {
+  bottom: 1px;
+}
+.hero p {
+  font-size: 14px;
+  color: var(--text2);
+  max-width: 600px;
+  line-height: 1.7;
+}
+
+/* ── Card (same surface as the main site's sections) ── */
+.card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 20px 40px;
+  margin-bottom: 14px;
+}
+.card-sm {
+  padding: .85rem 1rem;
+  margin-top: 8px;
+}
+.sec-label {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+.card-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.card-title { font-size: 13px; font-weight: 500; color: var(--text); }
+
+/* ── Step label ── */
+.step-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 20px 0 8px;
+}
+.step-num {
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background: var(--ok-mid);
+  color: #fff;
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.step-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text2);
+}
+
+/* ── Sliders & Controls ── */
+.slider-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 9px;
+}
+.slider-row:last-child { margin-bottom: 0; }
+.slider-row label {
+  font-family: var(--sans);
+  font-size: 12px;
+  color: var(--text2);
+  width: 16px;
+  flex-shrink: 0;
+}
+input[type=range] {
+  flex: 1;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 2px;
+  background: #ddd;
+  outline: none;
+  cursor: pointer;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: var(--text);
+  cursor: pointer;
+  border: 2px solid var(--surface);
+  box-shadow: 0 1px 4px rgba(0,0,0,.2);
+  transition: transform .1s;
+}
+input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+input[type=range]::-moz-range-thumb {
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: var(--text);
+  cursor: pointer;
+  border: 2px solid var(--surface);
+}
+.sval {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  width: 36px;
+  text-align: right;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.sval:hover { color: var(--accent); text-decoration: underline; text-decoration-style: dashed; }
+.sval-input {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  width: 36px;
+  text-align: right;
+  flex-shrink: 0;
+  background: var(--surface2);
+  border: 1px solid var(--ok-mid);
+  border-radius: var(--radius-sm);
+  padding: 0 3px;
+  outline: none;
+  -moz-appearance: textfield;
+}
+.sval-input::-webkit-inner-spin-button,
+.sval-input::-webkit-outer-spin-button { -webkit-appearance: none; }
+.sb {
+  width: 26px; height: 26px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  font-size: 11px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  transition: background .1s;
+}
+.sb:hover { background: var(--surface3); }
+.sb:active { transform: scale(.92); }
+.rb {
+  width: 26px; height: 26px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text3);
+  font-size: 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background .1s, color .1s;
+}
+.rb:hover { background: var(--surface3); color: var(--text); }
+.rb:active { transform: scale(.92); }
+.link-btn {
+  font-size: 11px;
+  font-family: var(--sans);
+  color: var(--text3);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 0;
+  flex-shrink: 0;
+}
+.link-btn:hover { color: var(--text2); }
+
+/* ── Calc button ── */
+.calc-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: #333;
+  color: #fff;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.3s;
+}
+.calc-btn:hover { background: #555; }
+.calc-btn.running { background: #ddd; color: var(--text3); cursor: default; }
+.calc-status {
+  font-family: var(--sans);
+  font-size: 12px;
+  color: var(--text3);
+}
+
+/* ── Badges ── */
+.badge {
+  display: inline-block;
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+}
+.badge.pass { background: var(--ok-bg); color: var(--ok); }
+.badge.warn { background: var(--warn-bg); color: var(--warn); }
+.badge.fail { background: var(--fail-bg); color: var(--fail); }
+.ok-badge { font-family: var(--sans); font-size: 11px; font-weight: 500; padding: 2px 9px; border-radius: var(--radius-sm); background: var(--ok-bg); color: var(--ok); }
+.ng-badge { font-family: var(--sans); font-size: 11px; font-weight: 500; padding: 2px 9px; border-radius: var(--radius-sm); background: var(--fail-bg); color: var(--fail); }
+.pending-badge { font-family: var(--sans); font-size: 11px; font-weight: 500; padding: 2px 9px; border-radius: var(--radius-sm); background: var(--bg); color: var(--text3); }
+
+/* ── Two-col layout ── */
+.row2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+@media (max-width: 600px) {
+  .row2 { grid-template-columns: 1fr; }
+  .card { padding: 20px; }
+  .hero { padding: 20px 24px; }
+}
+
+/* ── Checkbox grid ── */
+.cbox-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 20px;
+}
+@media (max-width: 480px) { .cbox-grid { grid-template-columns: 1fr; } }
+.cbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 5px 0;
+  cursor: pointer;
+  border-bottom: 1px solid var(--border2);
+}
+.cbox-row:last-child { border-bottom: none; }
+.cbox-row input[type=checkbox] {
+  margin-top: 3px;
+  flex-shrink: 0;
+  width: 14px; height: 14px;
+  accent-color: var(--ok-mid);
+  cursor: pointer;
+}
+.clbl { font-size: 12px; color: var(--text); line-height: 1.4; }
+.clbl span { font-size: 10px; color: var(--text3); display: block; font-family: var(--sans); }
+
+/* ── Threshold ── */
+.thr-section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border2);
+}
+.thr-title { font-size: 12px; font-weight: 500; color: var(--text); margin-bottom: 3px; }
+.thr-desc { font-size: 11px; color: var(--text3); margin-bottom: 9px; font-family: var(--sans); }
+.thr-row { display: flex; align-items: center; gap: 7px; }
+.thr-hints { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.thr-hint {
+  font-family: var(--sans);
+  font-size: 10px;
+  padding: 2px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--surface2);
+  color: var(--text3);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all .15s;
+}
+.thr-hint:hover { background: var(--surface3); color: var(--text2); }
+.thr-hint.active { background: var(--ok-bg); color: var(--ok); border-color: rgba(31,143,124,.3); }
+
+/* ── Hue bar ── */
+.hue-bar-wrap { padding: 0 8px; }
+.hue-bar { width: 100%; height: 14px; border-radius: 7px; display: block; }
+.hue-slider-stack {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.hue-slider-stack input[type=range] { width: 100%; }
+
+/* ── Map ── */
+.map-outer {
+  position: relative;
+  padding-left: 24px;
+  margin-bottom: 5px;
+}
+.axis-v {
+  position: absolute;
+  left: 0; top: 14px; bottom: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-family: var(--sans);
+  font-size: 8px;
+  color: var(--text3);
+}
+.axis-s {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--sans);
+  font-size: 8px;
+  color: var(--text3);
+  padding: 0 1px;
+  margin-bottom: 2px;
+}
+canvas.map {
+  display: block;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  cursor: crosshair;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+}
+.map-wrap {
+  position: relative;
+  display: block;
+  line-height: 0;
+}
+.map-cursor-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.cursor-outer {
+  fill: rgba(255,255,255,0.92);
+  stroke: #333333;
+  stroke-width: 1.5;
+}
+.cursor-inner {
+  fill: #333333;
+}
+.legend-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--sans);
+  font-size: 10px;
+  color: var(--text3);
+  margin-bottom: 4px;
+}
+.leg { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+.map-note { font-family: var(--sans); font-size: 10px; color: var(--text3); margin-bottom: 5px; }
+.stale-note { font-family: var(--sans); font-size: 10px; color: var(--warn); margin-top: 4px; min-height: 15px; }
+
+/* ── Map hint box ── */
+.map-hint-box {
+  font-family: var(--sans);
+  font-size: 10px;
+  color: var(--text2);
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  margin-top: 6px;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+.map-hint-box.hidden { display: none; }
+
+/* ── Swatch ── */
+.swatch {
+  width: 100%;
+  height: 48px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  margin-bottom: 5px;
+  transition: background .08s;
+}
+.hexlbl {
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text2);
+  text-align: center;
+}
+
+/* ── Judge card ── */
+.judge-overall {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.judge-badge {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 5px 18px;
+  border-radius: var(--radius-sm);
+}
+.judge-text { font-size: 13px; color: var(--text2); }
+.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 8px; }
+.dc { border-radius: var(--radius-sm); padding: 8px 10px; border: 1px solid var(--border); background: var(--surface2); position: relative; }
+.dc-num { font-family: var(--sans); font-size: 15px; font-weight: 500; color: var(--text); }
+.dc-lbl { font-size: 10px; color: var(--text2); margin-top: 3px; }
+.sim-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 8px; }
+@media (max-width: 480px) { .sim-grid { grid-template-columns: 1fr; } }
+.sim-chip { border-radius: var(--radius-sm); padding: 8px 10px; border: 1px solid var(--border); background: var(--surface2); position: relative; }
+.sim-lbl { font-family: var(--sans); font-size: 10px; color: var(--text3); margin-bottom: 5px; }
+.sim-dots { display: flex; gap: 6px; align-items: center; }
+.sim-dot { width: 20px; height: 20px; border-radius: 4px; flex-shrink: 0; border: 1px solid var(--border2); }
+.sub-label {
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text3);
+  margin: 14px 0 6px;
+}
+.excluded-mask { position: absolute; inset: 0; border-radius: var(--radius-sm); background: rgba(50,50,50,0.3); pointer-events: none; }
+
+/* ── Divider ── */
+.divider { height: 1px; background: var(--border); margin: 20px 0; }
+
+/* ── Footer (same band as the main site: #333, white text) ── */
+footer {
+  text-align: center;
+  padding: 1rem 0;
+  background: #333;
+  color: #fff;
+  font-family: var(--sans);
+  font-size: 13px;
+}
+footer a { color: #fff; transition: color 0.3s; }
+footer a:hover { color: #ddd; }
+
+/* ── Mobile: hide lang / version in header; PC calc btn ── */
+@media (max-width: 600px) {
+  #headerLangBtn,
+  .header-tag { display: none; }
+  #settingsBtn { width: 33px; height: 33px; }
+  #settingsBtn svg { width: 20px; height: 20px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ── Settings panel ── -->
+<div class="settings-overlay" id="settingsOverlay">
+  <div class="settings-panel" id="settingsPanel">
+    <h2 id="settingsTitle">Settings <button id="closeSettings">&#x2715;</button></h2>
+
+    <div>
+      <div class="settings-section-title" id="settingsBgLabel">Background colors</div>
+      <div class="settings-row">
+        <label id="settingsLightBgLabel">Light mode bg</label>
+        <div class="color-picker-wrap">
+          <input type="color" id="lightBgPicker" value="#f4f4f4">
+          <input type="text" class="hex-input" id="lightBgHex" value="#f4f4f4" maxlength="7">
+        </div>
+      </div>
+      <button class="reset-colors-btn" id="resetColorsBtn" style="margin-top:4px;">Reset to defaults</button>
+    </div>
+
+    <div>
+      <div class="settings-section-title" id="settingsLangLabel">Language</div>
+      <div class="settings-row">
+        <label>English</label>
+        <button class="lang-btn" id="settingsLangEn">EN</button>
+      </div>
+      <div class="settings-row">
+        <label>日本語</label>
+        <button class="lang-btn" id="settingsLangJa">JA</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    Color Explorer with Constraint
+  </div>
+  <div class="header-right">
+    <button class="lang-btn" id="headerLangBtn" title="Switch language">EN / JA</button>
+    <button class="icon-btn" id="settingsBtn" title="Settings"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 0 1-3.5-3.5 3.5 3.5 0 0 1 3.5-3.5 3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.92.07-1.08-.07-1.08 2.32-1.82c.21-.16.27-.46.13-.7l-2.2-3.81c-.13-.23-.42-.32-.65-.23l-2.73 1.1c-.57-.44-1.19-.81-1.86-1.07l-.42-2.91A.54.54 0 0 0 13.48 1h-4.4c-.27 0-.49.19-.53.45l-.42 2.91c-.67.26-1.28.63-1.86 1.07L3.54 4.33c-.24-.09-.52 0-.65.23L.69 8.37c-.14.24-.08.54.13.7L3.14 10.9c-.04.34-.07.68-.07 1.08s.03.74.07 1.08L.82 14.88c-.21.16-.27.46-.13.7l2.2 3.81c.13.23.42.32.65.23l2.73-1.1c.57.44 1.19.81 1.86 1.07l.42 2.91c.04.26.26.45.53.45h4.4c.27 0 .49-.19.53-.45l.42-2.91c.67-.26 1.28-.63 1.86-1.07l2.73 1.1c.24.09.52 0 .65-.23l2.2-3.81c.14-.24.08-.54-.13-.7l-2.32-1.82z"/></svg></button>
+  </div>
+</header>
+
+<div class="container">
+  <div class="hero">
+    <h1 id="heroTitle"></h1>
+    <p id="heroDesc"></p>
+  </div>
+
+  <!-- Constraint conditions -->
+  <div class="sec-label" id="labelConstraints"></div>
+  <div class="card">
+    <div class="cbox-grid" id="cboxes"></div>
+    <div class="thr-section">
+      <div class="thr-title" id="thrTitle"></div>
+      <div class="thr-desc" id="thrDesc"></div>
+      <div class="thr-row">
+        <button class="sb" id="bThrm">&#8592;</button>
+        <input type="range" id="slThr" min="1.0" max="7.0" value="3.0" step="0.1" style="flex:1;">
+        <button class="sb" id="bThrp">&#8594;</button>
+        <span class="sval" id="vThr">3.0</span>
+        <button class="rb" id="rThr" title="Reset">&#8635;</button>
+      </div>
+      <div class="thr-hints">
+        <button class="thr-hint" id="hint10"></button>
+        <button class="thr-hint" id="hint30"></button>
+        <button class="thr-hint" id="hint45"></button>
+        <button class="thr-hint" id="hint70"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 1: Main H -->
+  <div class="step-row"><span class="step-num">1</span><span class="step-title" id="step1Title"></span></div>
+  <div class="card">
+    <div class="slider-row">
+      <label>H</label>
+      <button class="sb" id="bHm">&#8592;</button>
+      <div class="hue-slider-stack">
+        <div class="hue-bar-wrap"><canvas class="hue-bar" id="hueBarM" width="600" height="14"></canvas></div>
+        <input type="range" id="slH" min="0" max="360" value="168" step="1">
+      </div>
+      <button class="sb" id="bHp">&#8594;</button>
+      <span class="sval" id="vH">168</span>
+      <button class="rb" id="rH" title="Reset">&#8635;</button>
+    </div>
+  </div>
+
+  <!-- Step 2: Accent H -->
+  <div class="step-row"><span class="step-num">2</span><span class="step-title" id="step2Title"></span></div>
+  <div class="card">
+    <div class="slider-row">
+      <label>H</label>
+      <button class="sb" id="bAHm">&#8592;</button>
+      <div class="hue-slider-stack">
+        <div class="hue-bar-wrap"><canvas class="hue-bar" id="hueBarA" width="600" height="14"></canvas></div>
+        <input type="range" id="slAH" min="0" max="360" value="348" step="1">
+      </div>
+      <button class="sb" id="bAHp">&#8594;</button>
+      <span class="sval" id="vAH">348</span>
+      <button class="rb" id="rAH" title="Reset">&#8635;</button>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+      <span style="font-size:11px;color:var(--text3);font-family:var(--mono);" id="step2Note"></span>
+      <button class="link-btn" id="setCompBtn"></button>
+    </div>
+  </div>
+
+  <!-- Step 3 & 4: S-V maps -->
+  <div class="row2">
+    <!-- Main SV -->
+    <div>
+      <div class="step-row" style="margin-top:0;"><span class="step-num">3</span><span class="step-title" id="step3Title"></span></div>
+      <div class="card-hdr">
+        <div class="map-note" id="mapMNote1"></div>
+        <div id="mainOkBadge"><span class="pending-badge" id="pendingBadgeM"></span></div>
+      </div>
+      <div class="map-note" id="mapMNote2"></div>
+      <div class="map-outer">
+        <div class="axis-v"><span>V=100</span><span>V=50</span><span>V=0</span></div>
+        <div class="axis-s"><span>S=0</span><span>S=100</span></div>
+        <div class="map-wrap">
+          <canvas class="map" id="mapM" width="240" height="240"></canvas>
+          <svg class="map-cursor-svg" id="cursorM" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">
+            <circle class="cursor-outer" id="cursorMOuter" cx="120" cy="120" r="4"/>
+            <circle class="cursor-inner" id="cursorMInner" cx="120" cy="120" r="1.5"/>
+          </svg>
+        </div>
+      </div>
+      <div class="legend-row">
+        <div class="leg" style="background:var(--ok-mid)"></div><span id="legendMOk"></span>
+        <div class="leg" style="background:#ddd;margin-left:8px;"></div><span id="legendNG1"></span>
+      </div>
+      <div class="stale-note" id="mainStale"></div>
+      <div class="card card-sm">
+        <div class="slider-row">
+          <label>S</label>
+          <button class="sb" id="bMSm">&#8592;</button>
+          <input type="range" id="slMS" min="0" max="100" value="72" step="1">
+          <button class="sb" id="bMSp">&#8594;</button>
+          <span class="sval" id="vMS">72</span>
+          <button class="rb" id="rM" title="Reset">&#8635;</button>
+        </div>
+        <div class="slider-row">
+          <label>V</label>
+          <button class="sb" id="bMVm">&#8592;</button>
+          <input type="range" id="slMV" min="0" max="100" value="42" step="1">
+          <button class="sb" id="bMVp">&#8594;</button>
+          <span class="sval" id="vMV">42</span>
+          <span style="width:26px;flex-shrink:0;display:inline-block;"></span>
+        </div>
+        <div class="swatch" id="swM"></div>
+        <div class="hexlbl" id="hexM"></div>
+      </div>
+      <div class="map-hint-box" id="mapMHintBox"></div>
+      <div id="calcBtnAreaMobile" style="display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:12px;margin-bottom:4px;">
+        <button class="calc-btn" id="calcBtnM"></button>
+        <span class="calc-status" id="calcStatusM"></span>
+      </div>
+    </div>
+
+    <!-- Accent SV -->
+    <div>
+      <div class="step-row" style="margin-top:0;"><span class="step-num">4</span><span class="step-title" id="step4Title"></span></div>
+      <div class="card-hdr">
+        <div class="map-note" id="mapANote1"></div>
+        <div id="accentOkBadge"></div>
+      </div>
+      <div class="map-note" id="mapANote2"></div>
+      <div class="map-outer">
+        <div class="axis-v"><span>V=100</span><span>V=50</span><span>V=0</span></div>
+        <div class="axis-s"><span>S=0</span><span>S=100</span></div>
+        <div class="map-wrap">
+          <canvas class="map" id="mapA" width="240" height="240"></canvas>
+          <svg class="map-cursor-svg" id="cursorA" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">
+            <circle class="cursor-outer" id="cursorAOuter" cx="120" cy="120" r="4"/>
+            <circle class="cursor-inner" id="cursorAInner" cx="120" cy="120" r="1.5"/>
+          </svg>
+        </div>
+      </div>
+      <div class="legend-row">
+        <div class="leg" style="background:var(--ok-mid)"></div><span id="legendAOk"></span>
+        <div class="leg" style="background:#ddd;margin-left:8px;"></div><span id="legendNG2"></span>
+      </div>
+      <div style="min-height:19px;"></div>
+      <div class="card card-sm" style="margin-top:8px;">
+        <div class="slider-row">
+          <label>S</label>
+          <button class="sb" id="bASm">&#8592;</button>
+          <input type="range" id="slAS" min="0" max="100" value="80" step="1">
+          <button class="sb" id="bASp">&#8594;</button>
+          <span class="sval" id="vAS">80</span>
+          <button class="rb" id="rA" title="Reset">&#8635;</button>
+        </div>
+        <div class="slider-row">
+          <label>V</label>
+          <button class="sb" id="bAVm">&#8592;</button>
+          <input type="range" id="slAV" min="0" max="100" value="34" step="1">
+          <button class="sb" id="bAVp">&#8594;</button>
+          <span class="sval" id="vAV">34</span>
+          <span style="width:26px;flex-shrink:0;display:inline-block;"></span>
+        </div>
+        <div class="swatch" id="swA"></div>
+        <div class="hexlbl" id="hexA"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- Judge -->
+  <div class="sec-label" id="labelJudge"></div>
+  <div class="card" id="judgeCard"></div>
+
+</div>
+
+<footer>
+  <p>Color Explorer with Constraint &nbsp;·&nbsp; WCAG 2.1 / Color Vision Simulation &nbsp;·&nbsp; <a href="https://github.com/kota-may478/kota-may478.github.io/tree/master/app/color-explorer" target="_blank" rel="noopener noreferrer">GitHub</a> &nbsp;·&nbsp; v1.0</p>
+</footer>
+
+<script>
+// ══════════════════════════════════════════════
+// i18n strings
+// ══════════════════════════════════════════════
+const I18N = {
+  en: {
+    heroTitle: 'Color Palette Design Tool',
+    heroDesc: 'Visually explore color palettes that satisfy WCAG contrast ratio and color vision simulation constraints on the S-V map. Fix the main and accent color hues, then find valid accent colors within the constraint-satisfying regions.',
+    labelConstraints: 'Constraint conditions',
+    thrTitle: 'Color vision simulation — discrimination threshold',
+    thrDesc: 'Applied to color vision simulation conditions: contrast ratio above this value is treated as "distinguishable"',
+    hint10: '1.0 No limit',
+    hint30: '3.0 WCAG AA Large (rec.)',
+    hint45: '4.5 WCAG AA',
+    hint70: '7.0 WCAG AAA',
+    step1Title: 'Choose H (hue) for main color',
+    step2Title: 'Choose H (hue) for accent color',
+    step2Note: 'Default is complementary (+180°).',
+    setComp: 'Set complementary',
+    step3Title: 'Choose S and V for main color',
+    step4Title: 'Choose S and V for accent color',
+    mapMNote1: 'Drag / click to select',
+    mapMNote2: 'OK = a valid accent (S,V) solution exists',
+    mapANote1: 'Place point in green region to pass all conditions',
+    mapANote2: 'Updates in real time for current main (S,V) and accent H',
+    legendMOk: 'OK (accent solution exists)',
+    legendAOk: 'All conditions OK',
+    legendNG: 'NG',
+    pendingM: 'Not computed',
+    staleMsg: '※ H / conditions / threshold changed. Please recalculate.',
+    needRecalc: 'Recalc needed',
+    calcBtn: 'Calculate main map (50×50 grid)',
+    recalcBtn: 'Recalculate',
+    calcRunning: 'Calculating…',
+    calcDone: 'Done',
+    labelJudge: 'Overall result / details',
+    noCondition: 'No condition selected',
+    allOk: 'All selected conditions satisfied',
+    notAchieved: ' condition(s) not met',
+    subContrast: 'Contrast ratio',
+    subSim: 'Color vision simulation ratio',
+    threshold: 'Threshold',
+    excludedNote: '* = excluded from constraint (does not affect result)',
+    okRegionNone: 'No OK region',
+    mapHint: 'Move the main color point to display the accent color (S, V) region (OK region) satisfying the constraints for the current main color (H, S, V).\nClick "Calculate main map" to display the region of main (S, V) values where valid accent color (S, V) solutions exist at the current H.',
+    judgeGood: 'Good',
+    clist: [
+      { id:'c1', label:'Main / White (AA)',        detail:'Contrast ratio ≥ 4.5' },
+      { id:'c2', label:'Main / Background (AA)',   detail:'Contrast ratio ≥ 4.5' },
+      { id:'c3', label:'Accent / White (AA)',       detail:'Contrast ratio ≥ 4.5' },
+      { id:'c4', label:'Main / Accent',             detail:'Contrast ratio ≥ 3.0' },
+      { id:'c5', label:'Protanopia (red-weak)',      detail:'Simulation ratio ≥ threshold' },
+      { id:'c6', label:'Deuteranopia (green-weak)',  detail:'Simulation ratio ≥ threshold' },
+      { id:'c7', label:'Tritanopia (blue-weak)',     detail:'Simulation ratio ≥ threshold' },
+      { id:'c8', label:'Achromatopsia',              detail:'Simulation ratio ≥ threshold' },
+    ],
+    simNames: ['Protanopia', 'Deuteranopia', 'Tritanopia', 'Achromatopsia'],
+    dcLabels: ['Main / White', 'Main / Bg', 'Accent / White', 'Main / Accent'],
+    settingsTitle: 'Settings',
+    settingsBgLabel: 'Background colors',
+    settingsLightBgLabel: 'Page background',
+    resetColorsBtn: 'Reset to defaults',
+    settingsLangLabel: 'Language',
+  },
+  ja: {
+    heroTitle: '配色設計ツール',
+    heroDesc: 'WCAGコントラスト比・色覚シミュレーションの制約条件を満たすカラーパレットを、S-Vマップ上で視覚的に探索できます。メインカラーとアクセントカラーのHを固定し、制約を満たすアクセントカラーの有効領域を確認しながら色を決めてください。',
+    labelConstraints: '制約条件の選択',
+    thrTitle: '色覚シミュレーション 識別閾値',
+    thrDesc: '色覚の条件に適用 — この値以上のコントラスト比を「識別可」とします',
+    hint10: '1.0 制限なし',
+    hint30: '3.0 WCAG AA大 (推奨)',
+    hint45: '4.5 WCAG AA',
+    hint70: '7.0 WCAG AAA',
+    step1Title: 'メインカラーの H（色相）を決める',
+    step2Title: 'アクセントカラーの H（色相）を決める',
+    step2Note: 'デフォルトは補色（+180°）。',
+    setComp: '補色に設定',
+    step3Title: 'メインカラー S・V を決める',
+    step4Title: 'アクセントカラー S・V を決める',
+    mapMNote1: 'ドラッグ / クリックで選択',
+    mapMNote2: 'OK = 制約を満たすアクセント(S,V)が存在する',
+    mapANote1: '緑の領域内に点を置くと全条件クリア',
+    mapANote2: '現在のメイン(S,V)・アクセントHに対してリアルタイム更新',
+    legendMOk: 'OK（アクセント解あり）',
+    legendAOk: '全条件OK',
+    legendNG: 'NG',
+    pendingM: '未計算',
+    staleMsg: '※ H・条件・閾値が変わりました。再計算してください。',
+    needRecalc: '要再計算',
+    calcBtn: 'メインマップを計算する（50×50 グリッド）',
+    recalcBtn: '再計算する',
+    calcRunning: '計算中...',
+    calcDone: '完了',
+    labelJudge: '総合判定 / 詳細',
+    noCondition: '条件未選択',
+    allOk: '選択した全条件をクリアしています',
+    notAchieved: ' 件が未達です',
+    subContrast: 'コントラスト比',
+    subSim: '色覚シミュレーション比',
+    threshold: '閾値',
+    excludedNote: '* = 制約条件から除外中（判定に影響しない）',
+    okRegionNone: 'OK 領域なし',
+    mapHint: 'メインカラーの点を移動させると、そのメインカラーの(H, S, V)に対して制約条件を満たすアクセントカラーの(S, V)の組がOK領域として表示されます。\n「メインマップを計算する」のボタンを押すと、現状のHにおいてアクセントカラーの(S, V)の組に解が存在するメイン(S, V)の領域を表示できます。',
+    judgeGood: '良好',
+    clist: [
+      { id:'c1', label:'メイン / 白 (AA)',     detail:'コントラスト比 ≥ 4.5' },
+      { id:'c2', label:'メイン / 背景 (AA)',   detail:'コントラスト比 ≥ 4.5' },
+      { id:'c3', label:'アクセント / 白 (AA)', detail:'コントラスト比 ≥ 4.5' },
+      { id:'c4', label:'メイン / アクセント',  detail:'コントラスト比 ≥ 3.0' },
+      { id:'c5', label:'第1色覚（赤弱）',      detail:'シミュレーション比 ≥ 閾値' },
+      { id:'c6', label:'第2色覚（緑弱）',      detail:'シミュレーション比 ≥ 閾値' },
+      { id:'c7', label:'第3色覚（青弱）',      detail:'シミュレーション比 ≥ 閾値' },
+      { id:'c8', label:'全色盲',              detail:'シミュレーション比 ≥ 閾値' },
+    ],
+    simNames: ['第1色覚（赤弱）', '第2色覚（緑弱）', '第3色覚（青弱）', '全色盲'],
+    dcLabels: ['メイン / 白', 'メイン / 背景', 'アクセント / 白', 'メイン / アクセント'],
+    settingsTitle: '設定',
+    settingsBgLabel: '背景色',
+    settingsLightBgLabel: 'ページの背景',
+    resetColorsBtn: 'デフォルトに戻す',
+    settingsLangLabel: '言語',
+  }
+};
+
+// ══════════════════════════════════════════════
+// State
+// ══════════════════════════════════════════════
+const DEFS = { H:168, AH:348, MS:72, MV:42, AS:80, AV:34, Thr:3.0 };
+const BG = '#F0F7F5', W = '#FFFFFF';
+const RES_M = 50, RES_A = 50;
+const DEFAULT_LIGHT_BG = '#f4f4f4';
+
+function detectLang() {
+  const p = new URLSearchParams(location.search).get('lang');
+  if (p === 'en' || p === 'ja') return p;
+  try { const s = localStorage.getItem('cec_lang'); if (s === 'en' || s === 'ja') return s; } catch(e){}
+  return navigator.language && navigator.language.startsWith('ja') ? 'ja' : 'en';
+}
+
+let lang = detectLang();
+
+let customLightBg = DEFAULT_LIGHT_BG;
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+try {
+  const lb = localStorage.getItem('cec_light_bg'); if (lb && HEX_COLOR_RE.test(lb)) customLightBg = lb;
+} catch(e){}
+
+// ══════════════════════════════════════════════
+// Background
+// ══════════════════════════════════════════════
+function applyCustomBg() {
+  document.body.style.setProperty('--bg', customLightBg);
+  try { localStorage.setItem('cec_light_bg', customLightBg); } catch(e){}
+}
+
+// ══════════════════════════════════════════════
+// i18n apply
+// ══════════════════════════════════════════════
+function applyLang() {
+  const t = I18N[lang];
+  document.documentElement.lang = lang;
+  document.getElementById('heroTitle').textContent   = t.heroTitle;
+  document.getElementById('heroDesc').textContent    = t.heroDesc;
+  document.getElementById('labelConstraints').textContent = t.labelConstraints;
+  document.getElementById('thrTitle').textContent    = t.thrTitle;
+  document.getElementById('thrDesc').textContent     = t.thrDesc;
+  document.getElementById('hint10').textContent = t.hint10;
+  document.getElementById('hint30').textContent = t.hint30;
+  document.getElementById('hint45').textContent = t.hint45;
+  document.getElementById('hint70').textContent = t.hint70;
+  document.getElementById('step1Title').textContent  = t.step1Title;
+  document.getElementById('step2Title').textContent  = t.step2Title;
+  document.getElementById('step2Note').textContent   = t.step2Note;
+  document.getElementById('setCompBtn').textContent  = t.setComp;
+  document.getElementById('step3Title').textContent  = t.step3Title;
+  document.getElementById('step4Title').textContent  = t.step4Title;
+  document.getElementById('mapMNote1').textContent   = t.mapMNote1;
+  document.getElementById('mapMNote2').textContent   = t.mapMNote2;
+  document.getElementById('mapANote1').textContent   = t.mapANote1;
+  document.getElementById('mapANote2').textContent   = t.mapANote2;
+  document.getElementById('legendMOk').textContent   = t.legendMOk;
+  document.getElementById('legendAOk').textContent   = t.legendAOk;
+  document.getElementById('legendNG1').textContent   = t.legendNG;
+  document.getElementById('legendNG2').textContent   = t.legendNG;
+  document.getElementById('pendingBadgeM').textContent = t.pendingM;
+  document.getElementById('labelJudge').textContent  = t.labelJudge;
+  document.getElementById('mapMHintBox').textContent = t.mapHint;
+  // calc btn text based on state
+  if (!calcRunning && !gridMData) {
+    setCalcBtnText(t.calcBtn);
+  } else if (calcRunning) {
+    setCalcBtnText(t.calcRunning);
+  } else {
+    setCalcBtnText(t.recalcBtn);
+  }
+  // rebuild checkboxes (preserve checked state)
+  const prevChecked = {};
+  t.clist.forEach(c => {
+    const el = document.getElementById(c.id);
+    prevChecked[c.id] = el ? el.checked : true;
+  });
+  const cboxContainer = document.getElementById('cboxes');
+  cboxContainer.innerHTML = '';
+  t.clist.forEach(c => {
+    const lbl = document.createElement('label');
+    lbl.className = 'cbox-row';
+    lbl.innerHTML = `<input type="checkbox" id="${c.id}" ${prevChecked[c.id] ? 'checked' : ''}>
+      <span class="clbl">${c.label}<span>${c.detail}</span></span>`;
+    cboxContainer.appendChild(lbl);
+  });
+  t.clist.forEach(c => document.getElementById(c.id).addEventListener('change', staleUpdate));
+  // settings panel strings
+  document.getElementById('settingsTitle').innerHTML = t.settingsTitle + ' <button id="closeSettings">&#x2715;</button>';
+  document.getElementById('settingsTitle').querySelector('#closeSettings').addEventListener('click', closeSettings);
+  document.getElementById('settingsBgLabel').textContent      = t.settingsBgLabel;
+  document.getElementById('settingsLightBgLabel').textContent = t.settingsLightBgLabel;
+  document.getElementById('resetColorsBtn').textContent       = t.resetColorsBtn;
+  document.getElementById('settingsLangLabel').textContent    = t.settingsLangLabel;
+  // header lang button shows the OTHER language
+  document.getElementById('headerLangBtn').textContent = lang === 'ja' ? 'EN' : 'JA';
+  // stale note if visible
+  const staleEl = document.getElementById('mainStale');
+  if (staleEl.textContent) staleEl.textContent = t.staleMsg;
+  // update URL param without reload
+  const url = new URL(location.href);
+  url.searchParams.set('lang', lang);
+  history.replaceState(null, '', url.toString());
+  try { localStorage.setItem('cec_lang', lang); } catch(e){}
+}
+
+// ══════════════════════════════════════════════
+// Color math
+// ══════════════════════════════════════════════
+function hsv2rgb(h, s, v) {
+  s /= 100; v /= 100;
+  const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return [Math.round(f(5) * 255), Math.round(f(3) * 255), Math.round(f(1) * 255)];
+}
+function rgb2hex(r, g, b) { return '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join(''); }
+function hex2rgb(hex) { return [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); }
+function lum(r, g, b) {
+  return [r, g, b].reduce((a, c, i) => {
+    const s = c / 255;
+    return a + (s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4)) * [0.2126, 0.7152, 0.0722][i];
+  }, 0);
+}
+function cratio(h1, h2) {
+  const [r1, g1, b1] = hex2rgb(h1), [r2, g2, b2] = hex2rgb(h2);
+  const l1 = lum(r1, g1, b1), l2 = lum(r2, g2, b2);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+function simCB(r, g, b, t) {
+  if (t === 0) return [Math.round(0.567*r+0.433*g), Math.round(0.558*r+0.442*g), Math.round(0.242*r+0.758*b)];
+  if (t === 1) return [Math.round(0.625*r+0.375*g), Math.round(0.7*r+0.3*g),     Math.round(0.3*g+0.7*b)];
+  if (t === 2) return [Math.round(0.95*r+0.05*b),   Math.round(0.433*g+0.567*b), Math.round(0.475*g+0.525*b)];
+  const l = Math.round(0.299*r + 0.587*g + 0.114*b); return [l, l, l];
+}
+
+// ── Getters ──
+function gv(id) { return +document.getElementById(id).value; }
+function getThr() { return Math.round(gv('slThr') * 10) / 10; }
+function getChecked() { return I18N[lang].clist.map(c => document.getElementById(c.id).checked); }
+
+// ── Evaluate one point ──
+function evalPoint(mH, mS, mV, aH, aS, aV, checked, thr) {
+  const [mr, mg, mb] = hsv2rgb(mH, mS, mV);
+  const [ar, ag, ab] = hsv2rgb(aH, aS, aV);
+  const mHex = rgb2hex(mr, mg, mb), aHex = rgb2hex(ar, ag, ab);
+  const simData = [0, 1, 2, 3].map(t => {
+    const sm = simCB(mr, mg, mb, t), sa = simCB(ar, ag, ab, t);
+    return { smH: rgb2hex(...sm), saH: rgb2hex(...sa), ratio: cratio(rgb2hex(...sm), rgb2hex(...sa)) };
+  });
+  const scores = [
+    cratio(mHex, W) >= 4.5, cratio(mHex, BG) >= 4.5,
+    cratio(aHex, W) >= 4.5, cratio(mHex, aHex) >= 3.0,
+    ...simData.map(d => d.ratio >= thr),
+  ];
+  let pass = 0, total = 0;
+  checked.forEach((on, i) => { if (on) { total++; if (scores[i]) pass++; } });
+  return {
+    pass, total, scores, mHex, aHex, simData,
+    crMW: cratio(mHex, W), crMBG: cratio(mHex, BG),
+    crAW: cratio(aHex, W), crMA: cratio(mHex, aHex),
+  };
+}
+
+// ── Accent grid ──
+function buildAccentGrid(mH, mS, mV, aH, checked, thr) {
+  const grid = new Uint8Array(RES_A * RES_A);
+  let okCount = 0;
+  for (let si = 0; si < RES_A; si++) {
+    for (let vi = 0; vi < RES_A; vi++) {
+      const s = Math.round(si / (RES_A - 1) * 100);
+      const v = Math.round((1 - vi / (RES_A - 1)) * 100);
+      const { pass, total } = evalPoint(mH, mS, mV, aH, s, v, checked, thr);
+      const ok = total > 0 && pass === total;
+      grid[vi * RES_A + si] = ok ? 1 : 0;
+      if (ok) okCount++;
+    }
+  }
+  return { grid, okCount };
+}
+
+// ── Accent existence check ──
+function accentHasAny(mH, mS, mV, aH, checked, thr) {
+  for (let si = 0; si < RES_A; si++) {
+    for (let vi = 0; vi < RES_A; vi++) {
+      const s = Math.round(si / (RES_A - 1) * 100);
+      const v = Math.round((1 - vi / (RES_A - 1)) * 100);
+      const { pass, total } = evalPoint(mH, mS, mV, aH, s, v, checked, thr);
+      if (total > 0 && pass === total) return true;
+    }
+  }
+  return false;
+}
+
+// ── Main grid async ──
+let gridMData = null, calcRunning = false;
+
+// ── Calc button helpers (sync PC + mobile) ──
+function setCalcBtnText(text) {
+  ['calcBtn', 'calcBtnM'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = text; });
+}
+function setCalcBtnClass(add, remove) {
+  ['calcBtn', 'calcBtnM'].forEach(id => { const el = document.getElementById(id); if (el) { if (add) el.classList.add(add); if (remove) el.classList.remove(remove); } });
+}
+function setCalcStatusText(text) {
+  ['calcStatus', 'calcStatusM'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = text; });
+}
+
+function buildMainGridAsync(H, aH, checked, thr, onDone) {
+  if (calcRunning) return;
+  calcRunning = true;
+  const grid = new Uint8Array(RES_M * RES_M);
+  let okCount = 0, i = 0;
+  const total = RES_M * RES_M;
+  setCalcBtnClass('running', null);
+  setCalcBtnText(I18N[lang].calcRunning);
+  setCalcStatusText('0%');
+  function step() {
+    const end = Math.min(i + 5, total);
+    while (i < end) {
+      const si = i % RES_M, vi = Math.floor(i / RES_M);
+      const mS = Math.round(si / (RES_M - 1) * 100);
+      const mV = Math.round((1 - vi / (RES_M - 1)) * 100);
+      const ok = accentHasAny(H, mS, mV, aH, checked, thr);
+      grid[vi * RES_M + si] = ok ? 1 : 0;
+      if (ok) okCount++;
+      i++;
+    }
+    setCalcStatusText(Math.round(i / total * 100) + '%');
+    if (i < total) {
+      requestAnimationFrame(step);
+    } else {
+      calcRunning = false;
+      setCalcBtnClass(null, 'running');
+      setCalcBtnText(I18N[lang].recalcBtn);
+      setCalcStatusText(I18N[lang].calcDone);
+      gridMData = { grid, okCount };
+      document.getElementById('mainStale').textContent = '';
+      document.getElementById('mapMHintBox').classList.add('hidden');
+      onDone();
+    }
+  }
+  requestAnimationFrame(step);
+}
+
+// ── Draw map ──
+function drawMap(canvasId, grid, res, curS, curV) {
+  const canvas = document.getElementById(canvasId);
+  const ctx = canvas.getContext('2d');
+  const CW = canvas.width, CH = canvas.height;
+  const img = ctx.createImageData(CW, CH);
+  for (let py = 0; py < CH; py++) {
+    for (let px = 0; px < CW; px++) {
+      const si = Math.round(px / (CW - 1) * (res - 1));
+      const vi = Math.round(py / (CH - 1) * (res - 1));
+      const ok = grid[vi * res + si] === 1;
+      const idx = (py * CW + px) * 4;
+      img.data[idx]   = ok ? 26  : 221;
+      img.data[idx+1] = ok ? 138 : 221;
+      img.data[idx+2] = ok ? 114 : 221;
+      img.data[idx+3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function drawEmptyMap(canvasId, curS, curV) {
+  const canvas = document.getElementById(canvasId);
+  const ctx = canvas.getContext('2d');
+  const CW = canvas.width, CH = canvas.height;
+  ctx.fillStyle = '#eceae6'; ctx.fillRect(0, 0, CW, CH);
+}
+
+function updateCursor(mapId, s, v) {
+  const suffix = mapId === 'mapM' ? 'M' : 'A';
+  const cx = s / 100 * 239;
+  const cy = (1 - v / 100) * 239;
+  const outer = document.getElementById('cursor' + suffix + 'Outer');
+  const inner = document.getElementById('cursor' + suffix + 'Inner');
+  if (outer) { outer.setAttribute('cx', cx); outer.setAttribute('cy', cy); }
+  if (inner) { inner.setAttribute('cx', cx); inner.setAttribute('cy', cy); }
+}
+
+function drawHueBar(canvasId, selectedH) {
+  const canvas = document.getElementById(canvasId);
+  const ctx = canvas.getContext('2d');
+  const CW = canvas.width, CH = canvas.height;
+  for (let x = 0; x < CW; x++) {
+    const h = x / CW * 360;
+    const [r, g, b] = hsv2rgb(h, 100, 100);
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+    ctx.fillRect(x, 0, 1, CH);
+  }
+  const cx = Math.round(selectedH / 360 * CW);
+  ctx.strokeStyle = 'white'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, CH); ctx.stroke();
+  ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, CH); ctx.stroke();
+}
+
+function updateThrUI() {
+  const t = getThr();
+  document.getElementById('vThr').textContent = t.toFixed(1);
+  const map = { 10:'hint10', 30:'hint30', 45:'hint45', 70:'hint70' };
+  const key = Math.round(t * 10);
+  Object.values(map).forEach(id => document.getElementById(id).classList.remove('active'));
+  if (map[key]) document.getElementById(map[key]).classList.add('active');
+}
+
+function updateAccentMap() {
+  const H = gv('slH'), AH = gv('slAH'), MS = gv('slMS'), MV = gv('slMV'), thr = getThr();
+  const checked = getChecked();
+  const ra = buildAccentGrid(H, MS, MV, AH, checked, thr);
+  const pct = Math.round(ra.okCount / RES_A / RES_A * 100);
+  document.getElementById('accentOkBadge').innerHTML = ra.okCount > 0
+    ? `<span class="ok-badge">OK ${pct}%</span>`
+    : `<span class="ng-badge">${I18N[lang].okRegionNone}</span>`;
+  drawMap('mapA', ra.grid, RES_A, gv('slAS'), gv('slAV'));
+  updateCursor('mapA', gv('slAS'), gv('slAV'));
+}
+
+function updateJudge() {
+  const t = I18N[lang];
+  const H = gv('slH'), AH = gv('slAH'), MS = gv('slMS'), MV = gv('slMV');
+  const AS = gv('slAS'), AV = gv('slAV'), thr = getThr();
+  const checked = getChecked();
+  const totalChecked = checked.filter(Boolean).length;
+  const res = evalPoint(H, MS, MV, AH, AS, AV, checked, thr);
+  document.getElementById('swM').style.background = res.mHex;
+  document.getElementById('hexM').textContent = res.mHex.toUpperCase();
+  document.getElementById('swA').style.background = res.aHex;
+  document.getElementById('hexA').textContent = res.aHex.toUpperCase();
+
+  const allOk = totalChecked > 0 && res.pass === res.total;
+  const cls = allOk ? 'pass' : (res.pass > 0 && res.pass >= res.total * 0.75) ? 'warn' : 'fail';
+  function bw(v, thr2) { return v >= thr2 ? 'pass' : v >= thr2 * 0.75 ? 'warn' : 'fail'; }
+  const f2 = n => n.toFixed(2);
+
+  const simHtml = res.simData.map((d, i) => {
+    const ok = d.ratio >= thr;
+    const excl = !checked[4+i];
+    return `<div class="sim-chip">
+      <div class="sim-lbl">${t.simNames[i]}</div>
+      <div class="sim-dots">
+        <div class="sim-dot" style="background:${d.smH}"></div>
+        <div class="sim-dot" style="background:${d.saH}"></div>
+        <span class="badge ${ok ? 'pass' : 'fail'}" style="margin-left:4px;">${f2(d.ratio)}</span>
+      </div>
+      ${excl ? '<div class="excluded-mask"></div>' : ''}
+    </div>`;
+  }).join('');
+
+  const crVals = [res.crMW, res.crMBG, res.crAW, res.crMA];
+  const crThrs = [4.5, 4.5, 4.5, 3.0];
+  const dcHtml = crVals.map((v, i) =>
+    `<div class="dc"><div class="dc-num">${f2(v)} <span class="badge ${bw(v, crThrs[i])}">${v >= crThrs[i] ? 'OK' : 'NG'}</span></div>
+    <div class="dc-lbl">${t.dcLabels[i]}</div>${checked[i] ? '' : '<div class="excluded-mask"></div>'}</div>`
+  ).join('');
+
+  document.getElementById('judgeCard').innerHTML = `
+    <div class="judge-overall">
+      <span class="badge judge-badge ${cls}" style="font-size:13px;padding:5px 18px;">
+        ${allOk ? t.judgeGood : totalChecked === 0 ? t.noCondition : res.pass + ' / ' + res.total}
+      </span>
+      <span class="judge-text">${allOk ? t.allOk : totalChecked === 0 ? '' : (res.total - res.pass) + t.notAchieved}</span>
+    </div>
+    <div class="sub-label">${t.subContrast}</div>
+    <div class="detail-grid">${dcHtml}</div>
+    <div class="sub-label" style="margin-top:14px;">${t.subSim} <span style="font-size:10px;font-weight:400;">(${t.threshold}: ${thr.toFixed(1)})</span></div>
+    <div class="sim-grid">${simHtml}</div>
+  `;
+}
+
+function markStale() {
+  gridMData = null;
+  document.getElementById('mainStale').textContent = I18N[lang].staleMsg;
+  document.getElementById('mainOkBadge').innerHTML = `<span class="pending-badge">${I18N[lang].needRecalc}</span>`;
+  setCalcBtnText(I18N[lang].recalcBtn);
+  setCalcStatusText('');
+  document.getElementById('mapMHintBox').classList.remove('hidden');
+}
+
+function update() {
+  document.getElementById('vH').textContent  = gv('slH');
+  document.getElementById('vAH').textContent = gv('slAH');
+  document.getElementById('vMS').textContent = gv('slMS');
+  document.getElementById('vMV').textContent = gv('slMV');
+  document.getElementById('vAS').textContent = gv('slAS');
+  document.getElementById('vAV').textContent = gv('slAV');
+  updateThrUI();
+  drawHueBar('hueBarM', gv('slH'));
+  drawHueBar('hueBarA', gv('slAH'));
+  updateAccentMap();
+  updateJudge();
+  if (gridMData) drawMap('mapM', gridMData.grid, RES_M, gv('slMS'), gv('slMV'));
+  else drawEmptyMap('mapM', gv('slMS'), gv('slMV'));
+  updateCursor('mapM', gv('slMS'), gv('slMV'));
+}
+
+// ── Calc button ──
+function doCalc() {
+  if (calcRunning) return;
+  gridMData = null;
+  buildMainGridAsync(gv('slH'), gv('slAH'), getChecked(), getThr(), () => {
+    const pct = Math.round(gridMData.okCount / RES_M / RES_M * 100);
+    document.getElementById('mainOkBadge').innerHTML = gridMData.okCount > 0
+      ? `<span class="ok-badge">OK ${pct}%</span>`
+      : `<span class="ng-badge">${I18N[lang].okRegionNone}</span>`;
+    drawMap('mapM', gridMData.grid, RES_M, gv('slMS'), gv('slMV'));
+    updateCursor('mapM', gv('slMS'), gv('slMV'));
+  });
+}
+document.getElementById('calcBtnM').addEventListener('click', doCalc);
+
+document.getElementById('setCompBtn').addEventListener('click', () => {
+  document.getElementById('slAH').value = (gv('slH') + 180) % 360;
+  markStale(); update();
+});
+
+// ── Threshold hint buttons ──
+[['hint10', 1.0], ['hint30', 3.0], ['hint45', 4.5], ['hint70', 7.0]].forEach(([id, val]) => {
+  document.getElementById(id).addEventListener('click', () => {
+    document.getElementById('slThr').value = val;
+    staleUpdate();
+  });
+});
+
+// ── Hold buttons ──
+function setupHold(btnId, sliderId, dir, cb, stepSize) {
+  const btn = document.getElementById(btnId), sl = document.getElementById(sliderId);
+  const s = stepSize || 1;
+  let raf = null, to = null;
+  function tick() {
+    sl.value = Math.max(+sl.min, Math.min(+sl.max, Math.round((+sl.value + s * dir) * 10) / 10));
+    cb(); raf = requestAnimationFrame(tick);
+  }
+  function start(e) {
+    e.preventDefault();
+    sl.value = Math.max(+sl.min, Math.min(+sl.max, Math.round((+sl.value + s * dir) * 10) / 10));
+    cb(); to = setTimeout(() => { raf = requestAnimationFrame(tick); }, 400);
+  }
+  function stop() { clearTimeout(to); if (raf) { cancelAnimationFrame(raf); raf = null; } }
+  btn.addEventListener('mousedown', start);
+  btn.addEventListener('touchstart', start, { passive: false });
+  document.addEventListener('mouseup', stop);
+  document.addEventListener('touchend', stop);
+}
+
+// ── Map drag ──
+function setupMapDrag(canvasId, sId, vId, cb) {
+  const canvas = document.getElementById(canvasId);
+  let dragging = false;
+  function pos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const cx = e.touches ? e.touches[0].clientX : e.clientX;
+    const cy = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      s: Math.round(Math.max(0, Math.min(1, (cx - rect.left) / rect.width)) * 100),
+      v: Math.round(Math.max(0, Math.min(1, 1 - (cy - rect.top) / rect.height)) * 100),
+    };
+  }
+  function apply(e) { e.preventDefault(); const { s, v } = pos(e); document.getElementById(sId).value = s; document.getElementById(vId).value = v; cb(); }
+  canvas.addEventListener('mousedown',  e => { dragging = true; apply(e); });
+  canvas.addEventListener('mousemove',  e => { if (dragging) apply(e); });
+  canvas.addEventListener('touchstart', e => { dragging = true; apply(e); }, { passive: false });
+  canvas.addEventListener('touchmove',  e => { if (dragging) apply(e); }, { passive: false });
+  canvas.addEventListener('touchend',   () => { dragging = false; });
+  document.addEventListener('mouseup',  () => { dragging = false; });
+}
+
+// ── Inline direct input ──
+function setupInlineInput(svalId, sliderId, updateFn) {
+  const span = document.getElementById(svalId);
+  const slider = document.getElementById(sliderId);
+  span.addEventListener('click', () => {
+    if (document.querySelector('.sval-input')) return; // one at a time
+    const min = parseFloat(slider.min);
+    const max = parseFloat(slider.max);
+    const step = parseFloat(slider.step);
+    const isDecimal = step < 1;
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.className = 'sval-input';
+    input.value = span.textContent.trim();
+    input.min = min; input.max = max; input.step = step;
+    span.style.display = 'none';
+    span.parentNode.insertBefore(input, span);
+    input.focus(); input.select();
+    let committed = false;
+    function commit() {
+      if (committed) return; committed = true;
+      let val = parseFloat(input.value);
+      if (isNaN(val)) val = parseFloat(span.textContent.trim());
+      val = Math.max(min, Math.min(max, val));
+      if (isDecimal) val = parseFloat((Math.round(val / step) * step).toFixed(1));
+      else val = Math.round(val);
+      slider.value = val;
+      if (input.parentNode) input.parentNode.removeChild(input);
+      span.style.display = '';
+      updateFn();
+    }
+    function cancel() {
+      if (input.parentNode) input.parentNode.removeChild(input);
+      span.style.display = '';
+    }
+    input.addEventListener('blur', commit);
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); input.removeEventListener('blur', commit); commit(); }
+      if (e.key === 'Escape') { e.preventDefault(); input.removeEventListener('blur', commit); cancel(); }
+    });
+  });
+}
+
+// ── Wire up controls ──
+const staleUpdate = () => { markStale(); update(); };
+
+setupHold('bHm',  'slH',  -1, staleUpdate);
+setupHold('bHp',  'slH',   1, staleUpdate);
+setupHold('bAHm', 'slAH', -1, staleUpdate);
+setupHold('bAHp', 'slAH',  1, staleUpdate);
+setupHold('bMSm', 'slMS', -1, update);
+setupHold('bMSp', 'slMS',  1, update);
+setupHold('bMVm', 'slMV', -1, update);
+setupHold('bMVp', 'slMV',  1, update);
+setupHold('bASm', 'slAS', -1, update);
+setupHold('bASp', 'slAS',  1, update);
+setupHold('bAVm', 'slAV', -1, update);
+setupHold('bAVp', 'slAV',  1, update);
+setupHold('bThrm','slThr',-1, staleUpdate, 0.1);
+setupHold('bThrp','slThr', 1, staleUpdate, 0.1);
+
+setupInlineInput('vH',   'slH',   staleUpdate);
+setupInlineInput('vAH',  'slAH',  staleUpdate);
+setupInlineInput('vMS',  'slMS',  update);
+setupInlineInput('vMV',  'slMV',  update);
+setupInlineInput('vAS',  'slAS',  update);
+setupInlineInput('vAV',  'slAV',  update);
+setupInlineInput('vThr', 'slThr', staleUpdate);
+
+document.getElementById('slH').addEventListener('input',   staleUpdate);
+document.getElementById('slAH').addEventListener('input',  staleUpdate);
+document.getElementById('slThr').addEventListener('input', staleUpdate);
+['slMS','slMV','slAS','slAV'].forEach(id => document.getElementById(id).addEventListener('input', update));
+
+document.getElementById('rH').addEventListener('click',   () => { document.getElementById('slH').value  = DEFS.H;   staleUpdate(); });
+document.getElementById('rAH').addEventListener('click',  () => { document.getElementById('slAH').value = DEFS.AH;  staleUpdate(); });
+document.getElementById('rThr').addEventListener('click', () => { document.getElementById('slThr').value = DEFS.Thr; staleUpdate(); });
+document.getElementById('rM').addEventListener('click',   () => { document.getElementById('slMS').value = DEFS.MS; document.getElementById('slMV').value = DEFS.MV; update(); });
+document.getElementById('rA').addEventListener('click',   () => { document.getElementById('slAS').value = DEFS.AS; document.getElementById('slAV').value = DEFS.AV; update(); });
+
+setupMapDrag('mapM', 'slMS', 'slMV', update);
+setupMapDrag('mapA', 'slAS', 'slAV', update);
+
+// ══════════════════════════════════════════════
+// Language toggle
+// ══════════════════════════════════════════════
+function switchLang(newLang) {
+  lang = newLang;
+  applyLang();
+  update();
+}
+document.getElementById('headerLangBtn').addEventListener('click', () => {
+  switchLang(lang === 'ja' ? 'en' : 'ja');
+});
+document.getElementById('settingsLangEn').addEventListener('click', () => switchLang('en'));
+document.getElementById('settingsLangJa').addEventListener('click', () => switchLang('ja'));
+
+// ══════════════════════════════════════════════
+// Settings panel
+// ══════════════════════════════════════════════
+function openSettings() {
+  document.getElementById('settingsOverlay').classList.add('open');
+  document.getElementById('lightBgPicker').value = customLightBg;
+  document.getElementById('lightBgHex').value    = customLightBg;
+}
+function closeSettings() {
+  document.getElementById('settingsOverlay').classList.remove('open');
+}
+document.getElementById('settingsBtn').addEventListener('click', openSettings);
+document.getElementById('closeSettings').addEventListener('click', closeSettings);
+document.getElementById('settingsOverlay').addEventListener('click', e => {
+  if (e.target === document.getElementById('settingsOverlay')) closeSettings();
+});
+
+// Color pickers — light bg
+document.getElementById('lightBgPicker').addEventListener('input', e => {
+  customLightBg = e.target.value;
+  document.getElementById('lightBgHex').value = customLightBg;
+  applyCustomBg();
+});
+document.getElementById('lightBgHex').addEventListener('input', e => {
+  const v = e.target.value.trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(v)) {
+    customLightBg = v;
+    document.getElementById('lightBgPicker').value = v;
+    applyCustomBg();
+  }
+});
+document.getElementById('resetColorsBtn').addEventListener('click', () => {
+  customLightBg = DEFAULT_LIGHT_BG;
+  document.getElementById('lightBgPicker').value = customLightBg;
+  document.getElementById('lightBgHex').value    = customLightBg;
+  applyCustomBg();
+  try { localStorage.removeItem('cec_light_bg'); localStorage.removeItem('cec_dark'); localStorage.removeItem('cec_dark_bg'); } catch(e){}
+});
+
+// ══════════════════════════════════════════════
+// Init
+// ══════════════════════════════════════════════
+applyCustomBg();
+applyLang();
+drawEmptyMap('mapM', DEFS.MS, DEFS.MV);
+updateCursor('mapM', DEFS.MS, DEFS.MV);
+update();
+</script>
+</body>
+</html>
