@@ -303,6 +303,24 @@ html[lang="en"] .hero h1::after {
   font-weight: 700;
   color: var(--text);
   margin-bottom: 8px;
+  position: relative;
+  z-index: 0;
+  display: inline-block;
+  padding-bottom: 3px;
+}
+/* Marker line under the board heading, same construction as section h2 on the main site */
+.sec-label::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 5px;
+  height: 6px;
+  background-color: var(--accent-bright);
+  z-index: -1;
+}
+html[lang="en"] .sec-label::after {
+  bottom: 1px;
 }
 .card-hdr {
   display: flex;
@@ -336,6 +354,24 @@ html[lang="en"] .hero h1::after {
   font-size: 13px;
   font-weight: 500;
   color: var(--text2);
+  position: relative;
+  z-index: 0;
+  display: inline-block;
+  padding-bottom: 3px;
+}
+/* Marker line under the step heading, same construction as section h2 on the main site */
+.step-title::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 5px;
+  height: 6px;
+  background-color: var(--accent-bright);
+  z-index: -1;
+}
+html[lang="en"] .step-title::after {
+  bottom: 1px;
 }
 
 /* ── Sliders & Controls ── */
@@ -967,12 +1003,12 @@ const I18N = {
     hint30: '3.0 WCAG AA Large (rec.)',
     hint45: '4.5 WCAG AA',
     hint70: '7.0 WCAG AAA',
-    step1Title: 'Choose H (hue) for main color',
-    step2Title: 'Choose H (hue) for accent color',
+    step1Title: 'Main color H (hue)',
+    step2Title: 'Accent color H (hue)',
     step2Note: 'Default is complementary (+180°).',
     setComp: 'Set complementary',
-    step3Title: 'Choose S and V for main color',
-    step4Title: 'Choose S and V for accent color',
+    step3Title: 'Main color S and V',
+    step4Title: 'Accent color S and V',
     mapMNote1: 'Drag / click to select',
     mapMNote2: 'OK = a valid accent (S,V) solution exists',
     mapANote1: 'Place point in green region to pass all conditions',
@@ -1019,19 +1055,19 @@ const I18N = {
   ja: {
     heroTitle: '配色設計ツール',
     heroDesc: 'WCAGコントラスト比・色覚シミュレーションの制約条件を満たすカラーパレットを、S-Vマップ上で視覚的に探索できます。メインカラーとアクセントカラーのHを固定し、制約を満たすアクセントカラーの有効領域を確認しながら色を決めてください。',
-    labelConstraints: '制約条件の選択',
+    labelConstraints: '制約条件',
     thrTitle: '色覚シミュレーション 識別閾値',
     thrDesc: '色覚の条件に適用 — この値以上のコントラスト比を「識別可」とします',
     hint10: '1.0 制限なし',
     hint30: '3.0 WCAG AA大 (推奨)',
     hint45: '4.5 WCAG AA',
     hint70: '7.0 WCAG AAA',
-    step1Title: 'メインカラーの H（色相）を決める',
-    step2Title: 'アクセントカラーの H（色相）を決める',
+    step1Title: 'メインカラーの H（色相）',
+    step2Title: 'アクセントカラーの H（色相）',
     step2Note: 'デフォルトは補色（+180°）。',
     setComp: '補色に設定',
-    step3Title: 'メインカラー S・V を決める',
-    step4Title: 'アクセントカラー S・V を決める',
+    step3Title: 'メインカラーの S・V',
+    step4Title: 'アクセントカラーの S・V',
     mapMNote1: 'ドラッグ / クリックで選択',
     mapMNote2: 'OK = 制約を満たすアクセント(S,V)が存在する',
     mapANote1: '緑の領域内に点を置くと全条件クリア',
