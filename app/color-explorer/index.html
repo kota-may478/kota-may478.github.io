@@ -609,6 +609,18 @@ input[type=range]::-moz-range-thumb {
 }
 .hue-slider-stack input[type=range] { width: 100%; }
 
+/* ── Judge board S-V maps (display only) ── */
+.judge-maps {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.judge-map-box {
+  flex: 1 1 260px;
+  max-width: 340px;
+}
+#judgeMapCard canvas.map { cursor: default; }
+
 /* ── Map ── */
 .map-outer {
   position: relative;
@@ -981,6 +993,40 @@ footer a:hover { color: #ddd; }
   <!-- Judge -->
   <div class="sec-label" id="labelJudge"></div>
   <div class="card" id="judgeCard"></div>
+  <div class="card" id="judgeMapCard">
+    <div class="sub-label" id="judgeMapTitle" style="margin-top:0;"></div>
+    <div class="map-note" id="judgeMapNote"></div>
+    <div class="judge-maps">
+      <div class="judge-map-box">
+        <div class="map-note" id="judgeMapMNote"></div>
+        <div class="map-outer">
+          <div class="axis-v"><span>V=100</span><span>V=50</span><span>V=0</span></div>
+          <div class="axis-s"><span>S=0</span><span>S=100</span></div>
+          <div class="map-wrap">
+            <canvas class="map" id="mapJM" width="240" height="240"></canvas>
+            <svg class="map-cursor-svg" id="cursorJM" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">
+              <circle class="cursor-outer" id="cursorJMOuter" cx="120" cy="120" r="4"/>
+              <circle class="cursor-inner" id="cursorJMInner" cx="120" cy="120" r="1.5"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+      <div class="judge-map-box">
+        <div class="map-note" id="judgeMapANote"></div>
+        <div class="map-outer">
+          <div class="axis-v"><span>V=100</span><span>V=50</span><span>V=0</span></div>
+          <div class="axis-s"><span>S=0</span><span>S=100</span></div>
+          <div class="map-wrap">
+            <canvas class="map" id="mapJA" width="240" height="240"></canvas>
+            <svg class="map-cursor-svg" id="cursorJA" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">
+              <circle class="cursor-outer" id="cursorJAOuter" cx="120" cy="120" r="4"/>
+              <circle class="cursor-inner" id="cursorJAInner" cx="120" cy="120" r="1.5"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 
 </div>
 
@@ -1024,6 +1070,10 @@ const I18N = {
     calcRunning: 'Calculating…',
     calcDone: 'Done',
     labelJudge: 'Overall result / details',
+    judgeMapTitle: 'S-V maps',
+    judgeMapNote: 'The same S-V maps as Steps 3 and 4. The main color map shows its region after "Calculate main map" has run.',
+    judgeMapM: 'Main color (current H)',
+    judgeMapA: 'Accent color (current H)',
     noCondition: 'No condition selected',
     allOk: 'All selected conditions satisfied',
     notAchieved: ' condition(s) not met',
@@ -1083,6 +1133,10 @@ const I18N = {
     calcRunning: '計算中...',
     calcDone: '完了',
     labelJudge: '総合判定 / 詳細',
+    judgeMapTitle: 'S-V マップ',
+    judgeMapNote: 'ステップ3・4と同じ S-V マップです。メインカラーは「メインマップを計算する」を実行した後に領域が表示されます。',
+    judgeMapM: 'メインカラー（現在の H）',
+    judgeMapA: 'アクセントカラー（現在の H）',
     noCondition: '条件未選択',
     allOk: '選択した全条件をクリアしています',
     notAchieved: ' 件が未達です',
@@ -1175,6 +1229,10 @@ function applyLang() {
   document.getElementById('legendNG2').textContent   = t.legendNG;
   document.getElementById('pendingBadgeM').textContent = t.pendingM;
   document.getElementById('labelJudge').textContent  = t.labelJudge;
+  document.getElementById('judgeMapTitle').textContent = t.judgeMapTitle;
+  document.getElementById('judgeMapNote').textContent  = t.judgeMapNote;
+  document.getElementById('judgeMapMNote').textContent = t.judgeMapM;
+  document.getElementById('judgeMapANote').textContent = t.judgeMapA;
   document.getElementById('mapMHintBox').textContent = t.mapHint;
   // calc btn text based on state
   if (!calcRunning && !gridMData) {
@@ -1307,6 +1365,7 @@ function accentHasAny(mH, mS, mV, aH, checked, thr) {
 
 // ── Main grid async ──
 let gridMData = null, calcRunning = false;
+let lastAccentGrid = null;
 
 // ── Calc button helpers (sync PC + mobile) ──
 function setCalcBtnText(text) {
@@ -1424,6 +1483,7 @@ function updateAccentMap() {
   const H = gv('slH'), AH = gv('slAH'), MS = gv('slMS'), MV = gv('slMV'), thr = getThr();
   const checked = getChecked();
   const ra = buildAccentGrid(H, MS, MV, AH, checked, thr);
+  lastAccentGrid = ra.grid;
   const pct = Math.round(ra.okCount / RES_A / RES_A * 100);
   document.getElementById('accentOkBadge').innerHTML = ra.okCount > 0
     ? `<span class="ok-badge">OK ${pct}%</span>`
@@ -1484,6 +1544,25 @@ function updateJudge() {
   `;
 }
 
+// ── Judge board S-V maps: display only, reusing the grids computed for Steps 3 and 4 ──
+function setJudgeCursor(suffix, s, v) {
+  const cx = s / 100 * 239;
+  const cy = (1 - v / 100) * 239;
+  const outer = document.getElementById('cursor' + suffix + 'Outer');
+  const inner = document.getElementById('cursor' + suffix + 'Inner');
+  if (outer) { outer.setAttribute('cx', cx); outer.setAttribute('cy', cy); }
+  if (inner) { inner.setAttribute('cx', cx); inner.setAttribute('cy', cy); }
+}
+
+function drawJudgeMaps() {
+  if (gridMData) drawMap('mapJM', gridMData.grid, RES_M, gv('slMS'), gv('slMV'));
+  else drawEmptyMap('mapJM');
+  setJudgeCursor('JM', gv('slMS'), gv('slMV'));
+  if (lastAccentGrid) drawMap('mapJA', lastAccentGrid, RES_A, gv('slAS'), gv('slAV'));
+  else drawEmptyMap('mapJA');
+  setJudgeCursor('JA', gv('slAS'), gv('slAV'));
+}
+
 function markStale() {
   gridMData = null;
   document.getElementById('mainStale').textContent = I18N[lang].staleMsg;
@@ -1508,6 +1587,7 @@ function update() {
   if (gridMData) drawMap('mapM', gridMData.grid, RES_M, gv('slMS'), gv('slMV'));
   else drawEmptyMap('mapM', gv('slMS'), gv('slMV'));
   updateCursor('mapM', gv('slMS'), gv('slMV'));
+  drawJudgeMaps();
 }
 
 // ── Calc button ──
@@ -1521,6 +1601,7 @@ function doCalc() {
       : `<span class="ng-badge">${I18N[lang].okRegionNone}</span>`;
     drawMap('mapM', gridMData.grid, RES_M, gv('slMS'), gv('slMV'));
     updateCursor('mapM', gv('slMS'), gv('slMV'));
+    drawJudgeMaps();
   });
 }
 document.getElementById('calcBtnM').addEventListener('click', doCalc);
