@@ -125,6 +125,20 @@ header {
   white-space: nowrap;
 }
 .lang-btn:hover { background: #777; }
+.home-btn {
+  font-family: var(--sans);
+  font-size: 12px;
+  padding: 5px 10px;
+  border: none;
+  background: #555;
+  color: #fff;
+  cursor: pointer;
+  transition: background-color 0.3s;
+  white-space: nowrap;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+.home-btn:hover { background: #777; }
 
 /* ── Settings panel ── */
 .settings-overlay {
@@ -143,7 +157,8 @@ header {
   border-left: 1px solid var(--border);
   width: 300px;
   max-width: 92vw;
-  height: 100%;
+  height: auto;
+  max-height: 100%;
   padding: 1.5rem 1.25rem;
   overflow-y: auto;
   display: flex;
@@ -499,7 +514,7 @@ input[type=range]::-moz-range-thumb {
   gap: 8px;
   padding: 0 18px;
   height: 36px;
-  border-radius: var(--radius-sm);
+  border-radius: 0;
   border: none;
   background: #333;
   color: #fff;
@@ -579,7 +594,10 @@ input[type=range]::-moz-range-thumb {
   padding-top: 12px;
   border-top: 1px solid var(--border2);
 }
-.thr-title { font-size: 12px; font-weight: 500; color: var(--text); margin-bottom: 3px; }
+.thr-title {
+  font-size: 12px; font-weight: 500; color: var(--text); margin-bottom: 3px;
+  position: relative; z-index: 0; display: inline-block; padding-bottom: 3px;
+}
 .thr-desc { font-size: 11px; color: var(--text3); margin-bottom: 9px; font-family: var(--sans); }
 .thr-row { display: flex; align-items: center; gap: 7px; }
 .thr-hints { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
@@ -623,12 +641,15 @@ input[type=range]::-moz-range-thumb {
 /* ── Map ── */
 .map-outer {
   position: relative;
-  padding-left: 24px;
+  padding-left: 32px;
   margin-bottom: 5px;
 }
 .axis-v {
   position: absolute;
-  left: 0; top: 14px; bottom: 0;
+  left: 0; top: 15px; bottom: 0;
+  width: 28px;
+  text-align: right;
+  line-height: 1;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -751,6 +772,26 @@ canvas.map {
   font-weight: 700;
   color: var(--text3);
   margin: 14px 0 6px;
+  position: relative;
+  z-index: 0;
+  display: inline-block;
+  padding-bottom: 3px;
+}
+/* Marker line under in-card sub-headings, same construction as section h2 on the main site */
+.sub-label::after,
+.thr-title::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 5px;
+  height: 6px;
+  background-color: var(--accent-bright);
+  z-index: -1;
+}
+html[lang="en"] .sub-label::after,
+html[lang="en"] .thr-title::after {
+  bottom: 1px;
 }
 .excluded-mask { position: absolute; inset: 0; border-radius: var(--radius-sm); background: rgba(50,50,50,0.3); pointer-events: none; }
 
@@ -768,6 +809,7 @@ footer {
 }
 footer a { color: #fff; transition: color 0.3s; }
 footer a:hover { color: #ddd; }
+footer .fseg { white-space: nowrap; }
 
 /* ── Mobile: hide lang / version in header; PC calc btn ── */
 @media (max-width: 600px) {
@@ -812,6 +854,7 @@ footer a:hover { color: #ddd; }
 </div>
 
 <header>
+  <a class="home-btn" id="homeBtn" href="https://kota-fujimoto.com/">ホームへ</a>
   <div class="logo">
     Color Explorer with Constraint
   </div>
@@ -1029,7 +1072,7 @@ footer a:hover { color: #ddd; }
 </div>
 
 <footer>
-  <p>Color Explorer with Constraint &nbsp;·&nbsp; WCAG 2.1 / Color Vision Simulation &nbsp;·&nbsp; <a href="https://github.com/kota-may478/kota-may478.github.io/tree/master/app/color-explorer" target="_blank" rel="noopener noreferrer">GitHub</a> &nbsp;·&nbsp; v1.0</p>
+  <p><span class="fseg">Color Explorer with Constraint</span>, <span class="fseg">WCAG 2.1 / Color Vision Simulation</span>, <span class="fseg"><a href="https://github.com/kota-may478/kota-may478.github.io/tree/master/app/color-explorer" target="_blank" rel="noopener noreferrer">GitHub</a></span>, <span class="fseg">v1.0</span></p>
 </footer>
 
 <script>
@@ -1099,6 +1142,7 @@ const I18N = {
     settingsLightBgLabel: 'Page background',
     resetColorsBtn: 'Reset to defaults',
     settingsLangLabel: 'Language',
+    homeBtn: 'Home',
   },
   ja: {
     heroTitle: '配色設計ツール',
@@ -1162,6 +1206,7 @@ const I18N = {
     settingsLightBgLabel: 'ページの背景',
     resetColorsBtn: 'デフォルトに戻す',
     settingsLangLabel: '言語',
+    homeBtn: 'ホームへ',
   }
 };
 
@@ -1265,6 +1310,8 @@ function applyLang() {
   document.getElementById('settingsLangLabel').textContent    = t.settingsLangLabel;
   // header lang button shows the OTHER language
   document.getElementById('headerLangBtn').textContent = lang === 'ja' ? 'EN' : 'JA';
+  // home button label follows the language
+  document.getElementById('homeBtn').textContent = t.homeBtn;
   // stale note if visible
   const staleEl = document.getElementById('mainStale');
   if (staleEl.textContent) staleEl.textContent = t.staleMsg;
@@ -1425,9 +1472,9 @@ function drawMap(canvasId, grid, res, curS, curV) {
       const vi = Math.round(py / (CH - 1) * (res - 1));
       const ok = grid[vi * res + si] === 1;
       const idx = (py * CW + px) * 4;
-      img.data[idx]   = ok ? 26  : 221;
-      img.data[idx+1] = ok ? 138 : 221;
-      img.data[idx+2] = ok ? 114 : 221;
+      img.data[idx]   = ok ? 31  : 221;
+      img.data[idx+1] = ok ? 143 : 221;
+      img.data[idx+2] = ok ? 124 : 221;
       img.data[idx+3] = 255;
     }
   }
@@ -1438,7 +1485,30 @@ function drawEmptyMap(canvasId, curS, curV) {
   const canvas = document.getElementById(canvasId);
   const ctx = canvas.getContext('2d');
   const CW = canvas.width, CH = canvas.height;
-  ctx.fillStyle = '#eceae6'; ctx.fillRect(0, 0, CW, CH);
+  // Before calculation, show the S-V color plane for the current hue
+  // instead of a blank fill, so the map field is visible.
+  const hue = (canvasId === 'mapA' || canvasId === 'mapJA') ? gv('slAH') : gv('slH');
+  const SW = 120, SH = 120;
+  const off = drawEmptyMap._off || (drawEmptyMap._off = document.createElement('canvas'));
+  off.width = SW; off.height = SH;
+  const octx = off.getContext('2d');
+  const img = octx.createImageData(SW, SH);
+  for (let py = 0; py < SH; py++) {
+    for (let px = 0; px < SW; px++) {
+      const s = px / (SW - 1) * 100;
+      const v = (1 - py / (SH - 1)) * 100;
+      const rgb = hsv2rgb(hue, s, v);
+      const idx = (py * SW + px) * 4;
+      img.data[idx]     = rgb[0];
+      img.data[idx + 1] = rgb[1];
+      img.data[idx + 2] = rgb[2];
+      img.data[idx + 3] = 255;
+    }
+  }
+  octx.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.clearRect(0, 0, CW, CH);
+  ctx.drawImage(off, 0, 0, CW, CH);
 }
 
 function updateCursor(mapId, s, v) {
@@ -1515,7 +1585,7 @@ function updateJudge() {
       <div class="sim-dots">
         <div class="sim-dot" style="background:${d.smH}"></div>
         <div class="sim-dot" style="background:${d.saH}"></div>
-        <span class="badge ${ok ? 'pass' : 'fail'}" style="margin-left:4px;">${f2(d.ratio)}</span>
+        <span class="badge ${ok ? 'pass' : 'fail'}" style="margin-left:4px;">${f2(d.ratio)} ${ok ? 'OK' : 'NG'}</span>
       </div>
       ${excl ? '<div class="excluded-mask"></div>' : ''}
     </div>`;
