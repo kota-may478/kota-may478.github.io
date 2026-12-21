@@ -69,22 +69,21 @@ header {
   font-size: 14px;
   font-weight: 700;
   color: #fff;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
-}
-.logo-dot {
-  width: 10px; height: 10px;
-  border-radius: 50%;
-  background: var(--accent-bright);
-  flex-shrink: 0;
+  /* Centered in the header, like the title on the main site */
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
 }
 .header-right {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+  margin-left: auto;
+}
+@media (max-width: 600px) {
+  .logo { font-size: 12px; }
 }
 .header-tag {
   font-family: var(--sans);
@@ -814,7 +813,6 @@ footer a:hover { color: #ddd; }
 
 <header>
   <div class="logo">
-    <div class="logo-dot"></div>
     Color Explorer with Constraint
   </div>
   <div class="header-right">
