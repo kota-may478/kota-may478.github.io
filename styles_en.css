@@ -259,6 +259,14 @@ header button:hover {
     line-height: 1.5; /* Fix the line spacing so every row is identical */
 }
 
+/* In the career section the list follows the h2 directly, so the 16px
+   top margin above (calibrated for the photo in the about section)
+   would stack on the h2 bottom margin and widen the gap under the
+   heading. Drop it here so the gap matches the other sections. */
+#career .no-bullet {
+    margin-top: 0;
+}
+
 /* Keep every row's spacing identical regardless of the bullet marker */
 .no-bullet li {
     margin: 0; /* No per-row margin; line-height alone sets the rhythm */
@@ -493,6 +501,13 @@ header button:hover {
     color: inherit;
     text-decoration: none;
     transition: background-color 0.3s, box-shadow 0.3s;
+}
+
+/* The tool card follows the h2 directly, so its top margin would
+   stack on the h2 bottom margin and widen the gap under the
+   heading. Drop it here so the gap matches the other sections. */
+#tools .tool-card {
+    margin-top: 0;
 }
 
 /* The whole card is the link (same look as the item list on /share/). */
