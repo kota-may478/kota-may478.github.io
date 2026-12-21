@@ -1247,6 +1247,9 @@ function applyCustomBg() {
 function applyLang() {
   const t = I18N[lang];
   document.documentElement.lang = lang;
+  // home button label follows the language — applied first, before the long list below,
+  // so the button is always reached by the language apply pass
+  document.getElementById('homeBtn').textContent = t.homeBtn;
   document.getElementById('heroTitle').textContent   = t.heroTitle;
   document.getElementById('heroDesc').textContent    = t.heroDesc;
   document.getElementById('labelConstraints').textContent = t.labelConstraints;
@@ -1310,8 +1313,6 @@ function applyLang() {
   document.getElementById('settingsLangLabel').textContent    = t.settingsLangLabel;
   // header lang button shows the OTHER language
   document.getElementById('headerLangBtn').textContent = lang === 'ja' ? 'EN' : 'JA';
-  // home button label follows the language
-  document.getElementById('homeBtn').textContent = t.homeBtn;
   // stale note if visible
   const staleEl = document.getElementById('mainStale');
   if (staleEl.textContent) staleEl.textContent = t.staleMsg;
