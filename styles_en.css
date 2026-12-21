@@ -117,6 +117,11 @@ section ul:last-of-type {
     margin-bottom: 20px; /* Add margin to the bottom */
 }
 
+/* Styling for the last ordered list inside sections */
+section ol:last-of-type {
+    margin-bottom: 20px; /* Add margin to the bottom */
+}
+
 /* Achievements: fixed line spacing so English rows match Japanese rows */
 #publications ol > li,
 #achievements ol > li {
@@ -450,6 +455,12 @@ header button:hover {
     margin-bottom: 5px; /* Add margin to the bottom */
 }
 
+/* The last project block ends the section, so give it the same
+   bottom margin as the last element of the other sections */
+#projects .project-content:last-of-type {
+    margin-bottom: 20px; /* Add margin to the bottom */
+}
+
 /* Styling for the description of a project */
 .project-description {
     padding-bottom: 20px; /* Add padding to the bottom */
@@ -493,7 +504,7 @@ header button:hover {
     align-items: center;
     gap: 16px;
     margin-top: 20px;
-    margin-bottom: 10px;
+    margin-bottom: 20px;
     padding: 16px 20px;
     background-color: #f7fefe;
     /* Border adopted from the judge board of Color Explorer
