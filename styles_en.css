@@ -612,9 +612,15 @@ header button:hover {
     border-radius: 10px; /* Rounded corners, same as the sections */
     /* No shadow: the toggle carries a chevron, and a pressable element
        gets either a shadow or a chevron, never both. */
-    margin-top: 20px; /* Space above each box */
+    /* Space above each box comes from the previous box (see the
+       .achievement-group + .achievement-group rule below); the first
+       box follows the heading's own margin, so no margin-top here. */
     padding: 20px 40px; /* Inner spacing: 20px vertical, 40px horizontal, the site-wide board rule */
     background-color: #fff; /* Board background colour */
+}
+
+.achievement-group + .achievement-group {
+    margin-top: 20px; /* Space between the boxes */
 }
 
 .achievement-heading {
