@@ -280,7 +280,7 @@ header {
    .sec-label on the page boards */
 .bg-board-title {
   font-family: var(--sans);
-  font-size: clamp(20px, 3vw, 24px);
+  font-size: 24px;
   font-weight: 700;
   color: var(--text);
   margin-bottom: 10px;
@@ -384,7 +384,7 @@ header {
      site the section gets a stacking context from .fade-in's transform) */
   z-index: 0;
   display: inline-block;
-  font-size: clamp(20px, 3vw, 28px);
+  font-size: 24px;
   font-weight: 700;
   margin-bottom: 10px;
   padding-bottom: 3px;
@@ -427,7 +427,7 @@ header {
 }
 .sec-label {
   font-family: var(--sans);
-  font-size: clamp(20px, 3vw, 24px);
+  font-size: 24px;
   font-weight: 700;
   color: var(--text);
   margin-bottom: 20px;
@@ -666,6 +666,8 @@ input[type=range]::-moz-range-thumb {
   cursor: pointer;
 }
 .cbox-row:last-child { border-bottom: none; }
+.cbox-row:first-child { padding-top: 0; }
+@media (min-width: 641px) { .cbox-row:nth-child(2) { padding-top: 0; } }
 .cbox-label input[type=checkbox] {
   margin-top: 3px;
   flex-shrink: 0;
@@ -678,8 +680,8 @@ input[type=range]::-moz-range-thumb {
 
 /* ── Threshold ── */
 .thr-section {
-  margin-top: 14px;
-  padding-top: 12px;
+  margin-top: 10px;
+  padding-top: 10px;
   border-top: 1px solid var(--border2);
 }
 .thr-title {
