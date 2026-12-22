@@ -250,7 +250,8 @@ header {
   background: var(--surface);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  padding: 14px 20px; /* Small board: 20px horizontal */
+  padding: 20px;
+  border: 1px solid #dddddd; /* Small board: 20px horizontal */
   box-sizing: border-box;
   display: none;
 }
@@ -293,7 +294,7 @@ header {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 9.8px;
+  bottom: calc(0.283em + 3px); /* same construction as .sec-label */
   height: 6px;
   background-color: var(--accent-bright);
   z-index: -1;
@@ -395,7 +396,7 @@ header {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 7.2px; /* re-measured: the line's top edge sits on the Latin baseline */
+  bottom: calc(0.3375em - 2.25px); /* fitted at both ends of the clamp range (28px: 7.2px, 20px: 4.5px) so the line follows the heading size */
   height: 6px;
   background-color: var(--accent-bright);
   z-index: -1;
@@ -438,7 +439,7 @@ header {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 9.8px; /* re-measured at 24px: the line's top edge sits on the Latin baseline */
+  bottom: calc(0.283em + 3px); /* font-size relative: (9.8px - 3px padding) / 24px = 0.283em, so the line follows the heading size */
   height: 6px;
   background-color: var(--accent-bright);
   z-index: -1;
@@ -639,6 +640,9 @@ input[type=range]::-moz-range-thumb {
   grid-template-columns: 1fr 1fr;
   gap: 0 20px;
 }
+@media (max-width: 768px) {
+  .card { padding-left: 20px; padding-right: 20px; }
+}
 @media (max-width: 640px) { .cbox-grid { grid-template-columns: 1fr; } }
 .cbox-row {
   display: flex;
@@ -678,7 +682,7 @@ input[type=range]::-moz-range-thumb {
 }
 .thr-desc { font-size: 13px; color: var(--text3); margin-bottom: 9px; font-family: var(--sans); }
 .thr-row { display: flex; align-items: center; gap: 7px; }
-.thr-hints { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.thr-hints { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
 .thr-hint {
   font-family: var(--sans);
   font-size: 12px;
@@ -1114,8 +1118,8 @@ const I18N = {
     hint30: '3.0 WCAG AA Large (rec.)',
     hint45: '4.5 WCAG AA',
     hint70: '7.0 WCAG AAA',
-    step1Title: 'Main color H (hue)',
-    step2Title: 'Accent color H (hue)',
+    step1Title: 'Main color H',
+    step2Title: 'Accent color H',
     step2Note: 'Default is complementary (+180°).',
     setComp: 'Set complementary',
     step3Title: 'Main color S and V',
@@ -1184,8 +1188,8 @@ const I18N = {
     hint30: '3.0 WCAG AA大 (推奨)',
     hint45: '4.5 WCAG AA',
     hint70: '7.0 WCAG AAA',
-    step1Title: 'メインカラーの H (色相)',
-    step2Title: 'アクセントカラーの H (色相)',
+    step1Title: 'メインカラーの H',
+    step2Title: 'アクセントカラーの H',
     step2Note: 'デフォルトは補色(+180°)。',
     setComp: '補色に設定',
     step3Title: 'メインカラーの S・V',
