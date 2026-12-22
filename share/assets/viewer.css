@@ -28,7 +28,7 @@
     --main: #1f8f7a; /* main colour my_bianchid: foreground accents */
     --main-hover: #1a7565; /* hover ground for main-colour buttons */
     --main-text: #1f8f7a; /* my_bianchid, for text/icons on white */
-    --main-tint: #d7ebe7; /* main colour lightened for backgrounds */
+    --main-tint: #d0e7e3; /* main colour lightened for backgrounds */
     --danger: #bf4949; /* my_r */
     --code-bg: #f2f2f2;
     --card-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
@@ -435,7 +435,7 @@ html[lang="en"] .sv-card > h2::after,
     margin: 0 0 16px;
     padding: 8px 12px;
     border-left: 4px solid var(--danger);
-    background: #f3dede;
+    background: #f3dddd;
     color: var(--danger);
     font-size: 0.95rem;
     border-radius: 4px;
