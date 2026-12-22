@@ -280,10 +280,10 @@ header {
    .sec-label on the page boards */
 .bg-board-title {
   font-family: var(--sans);
-  font-size: 24px;
+  font-size: clamp(20px, 3vw, 24px);
   font-weight: 700;
   color: var(--text);
-  margin-bottom: 8px;
+  margin-bottom: 10px;
   position: relative;
   z-index: 0;
   display: inline-block;
@@ -386,7 +386,7 @@ header {
   display: inline-block;
   font-size: clamp(20px, 3vw, 28px);
   font-weight: 700;
-  margin-bottom: .5rem;
+  margin-bottom: 10px;
   padding-bottom: 3px;
   line-height: 1.3;
 }
@@ -427,7 +427,7 @@ header {
 }
 .sec-label {
   font-family: var(--sans);
-  font-size: 24px;
+  font-size: clamp(20px, 3vw, 24px);
   font-weight: 700;
   color: var(--text);
   margin-bottom: 20px;
