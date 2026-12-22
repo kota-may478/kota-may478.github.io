@@ -555,7 +555,7 @@ header button:hover {
     flex: none;
     width: 24px;
     height: 24px;
-    fill: #1f8f7c;
+    fill: #0000ff;
 }
 
 /* Styling for responsive video embeds */
@@ -624,7 +624,7 @@ header button:hover {
     flex: none; /* Keep the chevron size fixed */
     width: 20px; /* Chevron size */
     height: 20px; /* Chevron size */
-    fill: #1f8f7c; /* Same teal as the tool card chevron */
+    fill: #0000ff; /* Same main colour as the tool card chevron */
     margin-left: auto; /* Push the chevron to the right edge */
     transition: transform 0.2s; /* Rotate smoothly when opening */
 }
