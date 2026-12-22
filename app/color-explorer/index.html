@@ -374,7 +374,7 @@ header {
   background: var(--surface);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  padding: 20px 40px;
+  padding: 26px 40px 34px;
   margin-bottom: 20px;
 }
 .hero h1 {
@@ -415,14 +415,14 @@ header {
   background: var(--surface);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  padding: 20px 40px;
+  padding: 21px 40px 30px;
   margin-bottom: 14px;
 }
 .card-sm {
-  padding: .85rem 1rem;
+  padding: 25px 40px 30px;
   margin-top: 8px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: 10px;
   background: var(--surface);
 }
 .sec-label {
@@ -644,7 +644,10 @@ input[type=range]::-moz-range-thumb {
   gap: 0 20px;
 }
 @media (max-width: 768px) {
-  .card { padding-left: 20px; padding-right: 20px; }
+  .card, .hero { padding: 20px; }
+}
+@media (max-width: 768px) {
+  .container { padding-left: 20px; padding-right: 20px; }
 }
 @media (max-width: 640px) { .cbox-grid { grid-template-columns: 1fr; } }
 .cbox-row {
@@ -752,7 +755,7 @@ input[type=range]::-moz-range-thumb {
 }
 canvas.map {
   display: block;
-  border-radius: var(--radius-sm);
+  border-radius: 10px;
   border: 1px solid var(--border);
   cursor: crosshair;
   width: 100%;
@@ -808,7 +811,7 @@ canvas.map {
 .swatch {
   width: 100%;
   height: 48px;
-  border-radius: var(--radius-sm);
+  border-radius: 10px;
   border: 1px solid var(--border);
   margin-bottom: 5px;
   transition: background .08s;
@@ -837,13 +840,13 @@ canvas.map {
 }
 .judge-text { font-size: 14px; color: var(--text2); }
 .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 8px; }
-.dc { border-radius: var(--radius-sm); padding: 8px 10px; border: 1px solid var(--border); background: var(--surface); position: relative; }
-.dc-num { font-family: var(--sans); font-size: 15px; font-weight: 500; color: var(--text); }
+.dc { border-radius: 10px; padding: 26px 40px; border: 1px solid var(--border); background: var(--surface); position: relative; }
+.dc-num { font-family: var(--sans); font-size: 15px; font-weight: 500; color: var(--text); display: flex; align-items: center; gap: 6px; }
 .dc-lbl { font-size: 12px; color: var(--text2); margin-top: 3px; }
 .sim-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 8px; }
 @media (max-width: 480px) { .sim-grid { grid-template-columns: 1fr; } }
 @media (max-width: 480px) { .detail-grid { grid-template-columns: 1fr; } }
-.sim-chip { border-radius: var(--radius-sm); padding: 8px 10px; border: 1px solid var(--border); background: var(--surface); position: relative; }
+.sim-chip { border-radius: 10px; padding: 26px 40px 30px; border: 1px solid var(--border); background: var(--surface); position: relative; }
 .sim-lbl { font-family: var(--sans); font-size: 12px; color: var(--text3); margin-bottom: 5px; }
 .sim-dots { display: flex; gap: 6px; align-items: center; }
 .sim-dot { width: 20px; height: 20px; border-radius: 4px; flex-shrink: 0; border: 1px solid var(--border2); }
@@ -860,7 +863,7 @@ canvas.map {
 }
 /* In-board sub-headings carry no marker line: one board has exactly
    one highlight, on the board's own heading (.sec-label / .hero h1). */
-.excluded-mask { position: absolute; inset: 0; border-radius: var(--radius-sm); background: rgba(35,35,35,0.3); /* my_k with alpha */ pointer-events: none; }
+.excluded-mask { position: absolute; inset: 0; border-radius: 10px; background: rgba(35,35,35,0.3); /* my_k with alpha */ pointer-events: none; }
 
 /* ── Divider ── */
 /* ── Footer (same band as the main site: my_k #232323, white text) ── */
@@ -879,6 +882,9 @@ footer .fseg { white-space: nowrap; }
 /* ── Mobile: hide lang / version in header; PC calc btn ── */
 @media (max-width: 600px) {
   .header-tag { display: none; }
+}
+@media (max-width: 768px) {
+  .card-sm, .dc, .sim-chip { padding: 20px; }
 }
 </style>
 </head>
