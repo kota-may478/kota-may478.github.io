@@ -10,6 +10,9 @@ export const MESSAGES = {
         "app.title": "共有フォルダー",
         "lang.toggle": "Japanese/English",
         "lang.toggleLabel": "Switch to English",
+        "menu.home": "ホーム",
+        "menu.open": "メニューを開く",
+        "menu.close": "メニューを閉じる",
 
         "form.heading": "プロジェクトを開く",
         "form.description":
@@ -61,6 +64,9 @@ export const MESSAGES = {
         "app.title": "Shared folder",
         "lang.toggle": "Japanese/English",
         "lang.toggleLabel": "日本語に切り替え",
+        "menu.home": "Home",
+        "menu.open": "Open menu",
+        "menu.close": "Close menu",
 
         "form.heading": "Open project",
         "form.description":
