@@ -283,7 +283,7 @@ header {
   font-size: 24px;
   font-weight: 700;
   color: var(--text);
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   position: relative;
   z-index: 0;
   display: inline-block;
@@ -384,9 +384,9 @@ header {
      site the section gets a stacking context from .fade-in's transform) */
   z-index: 0;
   display: inline-block;
-  font-size: 24px;
+  font-size: clamp(20px, 3vw, 28px);
   font-weight: 700;
-  margin-bottom: 10px;
+  margin-bottom: .5rem;
   padding-bottom: 3px;
   line-height: 1.3;
 }
@@ -450,7 +450,7 @@ header {
 /* Numbered board headings carry the band across the number as well. */
 .card-hdr {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   margin-bottom: 6px;
 }
@@ -620,6 +620,7 @@ input[type=range]::-moz-range-thumb {
 .ok-badge { font-family: var(--sans); font-size: 12px; font-weight: 500; padding: 2px 9px; border-radius: var(--radius-sm); background: var(--ok-bg); color: var(--ok); }
 .ng-badge { font-family: var(--sans); font-size: 12px; font-weight: 500; padding: 2px 9px; border-radius: var(--radius-sm); background: var(--fail-bg); color: var(--fail); }
 .pending-badge { font-family: var(--sans); font-size: 12px; font-weight: 500; padding: 2px 9px; border-radius: var(--radius-sm); background: var(--bg); color: var(--text3); }
+#mainOkBadge, #accentOkBadge { display: flex; align-items: center; }
 
 /* ── Two-col layout ── */
 .row2 {
@@ -666,8 +667,6 @@ input[type=range]::-moz-range-thumb {
   cursor: pointer;
 }
 .cbox-row:last-child { border-bottom: none; }
-.cbox-row:first-child { padding-top: 0; }
-@media (min-width: 641px) { .cbox-row:nth-child(2) { padding-top: 0; } }
 .cbox-label input[type=checkbox] {
   margin-top: 3px;
   flex-shrink: 0;
@@ -680,8 +679,8 @@ input[type=range]::-moz-range-thumb {
 
 /* ── Threshold ── */
 .thr-section {
-  margin-top: 10px;
-  padding-top: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
   border-top: 1px solid var(--border2);
 }
 .thr-title {
