@@ -341,6 +341,13 @@ html[lang="en"] .sv-card > h2::after,
     margin: 20px 0;
 }
 
+/* A paragraph directly under the card heading does not add its own
+   margin-top: the heading's margin-bottom already sets the 20px gap
+   (the heading is inline-block, so the two margins would stack). */
+.sv-card > h2 + p {
+    margin-top: 0;
+}
+
 /* The last element in a card also carries a bottom margin, so the space
    from its bottom edge to the card's bottom edge (20px margin + 20px
    padding = 40px) matches the space above the heading */
