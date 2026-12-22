@@ -10,14 +10,14 @@
    Arial throughout; page background #f4f4f4; white surfaces with
    10px radius and soft shadow; #333 header/footer bands; teal
    highlight #54dbc2 for heading marker lines, main colour
-   #0000ff for foreground accents; gray scale
+   #007d66 for foreground accents; gray scale
    #333 / #555 / #777 / #ddd. Light only, as on the main site. */
 
 :root {
   --bg: #f4f4f4;
   --surface: #ffffff;
   --surface2: #f7fefe;
-  --surface3: #e0e0ff;
+  --surface3: #d3f5ef;
   --border: #dddddd;
   --border2: rgba(0,0,0,0.08);
   --text: #333333;
@@ -28,9 +28,9 @@
   --ok-mid: #1f8f7c;
   --warn: #856404;
   --warn-bg: #fff3cd;
-  --fail: #8b2222;
-  --fail-bg: #fce8e8;
-  --accent: #0000ff;
+  --fail: #52000f;
+  --fail-bg: #f5d7dd;
+  --accent: #007d66;
   --accent-bright: #54dbc2;
   --radius: 10px;
   --radius-sm: 6px;
@@ -497,7 +497,7 @@ input[type=range]::-moz-range-thumb {
   border-radius: 999px;
   border: none;
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
-  background: #0000ff;
+  background: #007d66;
   color: #fff;
   font-family: var(--sans);
   font-size: 14px;
@@ -506,7 +506,7 @@ input[type=range]::-moz-range-thumb {
   white-space: nowrap;
   transition: background-color 0.3s;
 }
-.calc-btn:hover { background: #3333ff; }
+.calc-btn:hover { background: #009e81; }
 .calc-btn::after {
   content: "";
   width: 9px; height: 9px;
@@ -884,10 +884,10 @@ footer .fseg { white-space: nowrap; }
       <button class="sb" id="bHm"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
       <div class="hue-slider-stack">
         <div class="hue-bar-wrap"><canvas class="hue-bar" id="hueBarM" width="600" height="14"></canvas></div>
-        <input type="range" id="slH" min="0" max="360" value="168" step="1">
+        <input type="range" id="slH" min="0" max="360" value="240" step="1">
       </div>
       <button class="sb" id="bHp"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
-      <span class="sval" id="vH">168</span>
+      <span class="sval" id="vH">240</span>
       <button class="rb" id="rH" title="Reset"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
     </div>
   </div>
@@ -900,10 +900,10 @@ footer .fseg { white-space: nowrap; }
       <button class="sb" id="bAHm"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
       <div class="hue-slider-stack">
         <div class="hue-bar-wrap"><canvas class="hue-bar" id="hueBarA" width="600" height="14"></canvas></div>
-        <input type="range" id="slAH" min="0" max="360" value="348" step="1">
+        <input type="range" id="slAH" min="0" max="360" value="60" step="1">
       </div>
       <button class="sb" id="bAHp"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
-      <span class="sval" id="vAH">348</span>
+      <span class="sval" id="vAH">60</span>
       <button class="rb" id="rAH" title="Reset"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
     </div>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
@@ -928,8 +928,8 @@ footer .fseg { white-space: nowrap; }
         <div class="map-wrap">
           <canvas class="map" id="mapM" width="240" height="240"></canvas>
           <svg class="map-cursor-svg" id="cursorM" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">
-            <circle class="cursor-outer" id="cursorMOuter" cx="120" cy="120" r="4"/>
-            <circle class="cursor-inner" id="cursorMInner" cx="120" cy="120" r="1.5"/>
+            <circle class="cursor-outer" id="cursorMOuter" cx="239" cy="0" r="4"/>
+            <circle class="cursor-inner" id="cursorMInner" cx="239" cy="0" r="1.5"/>
           </svg>
         </div>
       </div>
@@ -942,17 +942,17 @@ footer .fseg { white-space: nowrap; }
         <div class="slider-row">
           <label>S</label>
           <button class="sb" id="bMSm"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
-          <input type="range" id="slMS" min="0" max="100" value="72" step="1">
+          <input type="range" id="slMS" min="0" max="100" value="100" step="1">
           <button class="sb" id="bMSp"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
-          <span class="sval" id="vMS">72</span>
+          <span class="sval" id="vMS">100</span>
           <button class="rb" id="rM" title="Reset"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
         </div>
         <div class="slider-row">
           <label>V</label>
           <button class="sb" id="bMVm"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
-          <input type="range" id="slMV" min="0" max="100" value="42" step="1">
+          <input type="range" id="slMV" min="0" max="100" value="100" step="1">
           <button class="sb" id="bMVp"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
-          <span class="sval" id="vMV">42</span>
+          <span class="sval" id="vMV">100</span>
           <span style="width:26px;flex-shrink:0;display:inline-block;"></span>
         </div>
         <div class="swatch" id="swM"></div>
@@ -979,8 +979,8 @@ footer .fseg { white-space: nowrap; }
         <div class="map-wrap">
           <canvas class="map" id="mapA" width="240" height="240"></canvas>
           <svg class="map-cursor-svg" id="cursorA" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">
-            <circle class="cursor-outer" id="cursorAOuter" cx="120" cy="120" r="4"/>
-            <circle class="cursor-inner" id="cursorAInner" cx="120" cy="120" r="1.5"/>
+            <circle class="cursor-outer" id="cursorAOuter" cx="239" cy="0" r="4"/>
+            <circle class="cursor-inner" id="cursorAInner" cx="239" cy="0" r="1.5"/>
           </svg>
         </div>
       </div>
@@ -993,17 +993,17 @@ footer .fseg { white-space: nowrap; }
         <div class="slider-row">
           <label>S</label>
           <button class="sb" id="bASm"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
-          <input type="range" id="slAS" min="0" max="100" value="80" step="1">
+          <input type="range" id="slAS" min="0" max="100" value="100" step="1">
           <button class="sb" id="bASp"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
-          <span class="sval" id="vAS">80</span>
+          <span class="sval" id="vAS">100</span>
           <button class="rb" id="rA" title="Reset"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
         </div>
         <div class="slider-row">
           <label>V</label>
           <button class="sb" id="bAVm"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
-          <input type="range" id="slAV" min="0" max="100" value="34" step="1">
+          <input type="range" id="slAV" min="0" max="100" value="100" step="1">
           <button class="sb" id="bAVp"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
-          <span class="sval" id="vAV">34</span>
+          <span class="sval" id="vAV">100</span>
           <span style="width:26px;flex-shrink:0;display:inline-block;"></span>
         </div>
         <div class="swatch" id="swA"></div>
@@ -1163,7 +1163,8 @@ const I18N = {
 // ══════════════════════════════════════════════
 // State
 // ══════════════════════════════════════════════
-const DEFS = { H:168, AH:348, MS:72, MV:42, AS:80, AV:34, Thr:3.0 };
+const DEFS = { H:240, MS:100, MV:100, AS:100, AV:100, Thr:3.0 };
+DEFS.AH = (DEFS.H + 180) % 360; // Accent hue defaults to the main hue's complement (+180 deg)
 // Contrast-ratio thresholds of conditions c1..c4, in dcLabels order.
 // Single definition: evalPoint judges against these and the judge board
 // prints them next to each value.
