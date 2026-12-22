@@ -660,7 +660,7 @@ header button:hover {
        padding), spanning the full width between the side borders. */
     border-top: 1px solid #dddddd;
     margin: 10px -20px 0;
-    padding: 0 20px;
+    padding: 13px 60px 0 20px;
 }
 
 .achievement-body ol {

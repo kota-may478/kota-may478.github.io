@@ -8,8 +8,10 @@
 // どれか 1 つの読みが失敗したら、一覧全体を失敗として理由を出す（一部だけ黙って落とさない）。
 // 出すのは ID だけ（タイトルと更新日時はデッキごとの追加の読みが要るので出さない）。デッキ名もディレクトリ名も解錠の前には読まず、
 // バンドルにも置かない。
-// 見せ方: 1 枚のカードに、直下のデッキ（見出し無し）を一番上に置き、その下にディレクトリごとの見出し（名前そのもの。押せない）と
-// デッキのボタンを置く。並びは、直下のデッキが名前の順、ディレクトリが名前の順、その中でデッキ名の順（どれも符号単位の昇順）。
+// 見せ方: 1 枚のカードに、直下のデッキ（見出し無し）を一番上に置き、その下にディレクトリごとの開けるカードを置く。ディレクトリの
+// カードは、名前と逆くの字の付いた見出しのボタンでできていて、最初は閉じている。押すとカードが開き、中のデッキのボタンが出る。
+// 開いたところには、閉じたカードの下端があった位置に横線が出る。並びは、直下のデッキが名前の順、ディレクトリが名前の順、
+// その中でデッキ名の順（どれも符号単位の昇順）。
 // ボタンの字は ID の最後の部分（deckLeaf）で、data-deck-id は ID 全体。
 // 選ぶと、URL を ?deck=<ID>（encodeURIComponent。/ は %2F）にして（history.replaceState。ほかの引数と秘密は足さない）、一覧の層を外し、
 // 選んだ ID を返す。
@@ -20,7 +22,7 @@
 // 目印:
 //   body[data-deck-list="ready" | "empty" | "failed" | "reading"]   一覧を出した / デッキが無い / 読めない（理由は [data-deck-list-message]）
 //                                                                    / 再試行で読み直している（最初の読みの間は付けない）
-//   [data-deck-list]（一覧の層）、[data-deck-id="<ID>"]（デッキのボタン）、[data-deck-dir="<ディレクトリ>"]（ディレクトリの見出し）、
+//   [data-deck-list]（一覧の層）、[data-deck-id="<ID>"]（デッキのボタン）、[data-deck-dir="<ディレクトリ>"]（ディレクトリのカードの見出しのボタン）、
 //   [data-deck-list-message]、[data-deck-list-retry]（「もう一度読む」。デッキが無い・読めないときだけ出す。読み直している間は disabled）
 import { readFailureMessage } from "./backend.js";
 import { DECK_PART, deckLeaf } from "./deck-id.js";
@@ -124,10 +126,28 @@ export function chooseDeck(client                         )                  {
         if (name !== dir || ul === undefined) {
           dir = name;
           ul = document.createElement("ul");
-          const heading = Object.assign(document.createElement("h2"), { textContent: name });
+          const chev = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          chev.setAttribute("class", "ed-decks-dir-chev");
+          chev.setAttribute("viewBox", "0 0 24 24");
+          chev.setAttribute("aria-hidden", "true");
+          chev.setAttribute("focusable", "false");
+          const chevPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          chevPath.setAttribute("d", "M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z");
+          chev.append(chevPath);
+          const heading = Object.assign(document.createElement("button"), { type: "button", className: "ed-decks-dir", textContent: name });
+          heading.append(chev);
           heading.dataset.deckDir = name;
+          heading.setAttribute("aria-expanded", "false");
+          const dirBody = Object.assign(document.createElement("div"), { className: "ed-decks-dir-body", hidden: true });
+          dirBody.append(ul);
           const group = Object.assign(document.createElement("div"), { className: "ed-decks-group" });
-          group.append(heading, ul);
+          group.append(heading, dirBody);
+          heading.addEventListener("click", () => {
+            const open = dirBody.hidden;
+            dirBody.hidden = !open;
+            heading.setAttribute("aria-expanded", String(open));
+            group.classList.toggle("open", open);
+          });
           groups.push(group);
         }
         ul.append(item(id));

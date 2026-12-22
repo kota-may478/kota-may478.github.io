@@ -29,9 +29,9 @@
   --ok-bg: #d7ebe7;
   --map-ok: #0a8f5c;
   --warn: #bf4949;
-  --warn-bg: #f5d7d7;
+  --warn-bg: #f3dede;
   --fail: #bf4949;
-  --fail-bg: #f5d7d7;
+  --fail-bg: #f3dede;
   --accent: #3f3fe0;
   --main-ink: #1f8f7a;
   --accent-bright: #54dbc2;
@@ -279,7 +279,7 @@ header {
    .sec-label on the page boards */
 .bg-board-title {
   font-family: var(--sans);
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 700;
   color: var(--text);
   margin-bottom: 8px;
@@ -343,6 +343,11 @@ header {
   outline: none;
 }
 .color-picker-wrap .hex-input:focus { border-color: var(--accent); }
+.def-board .reset-colors-btn {
+  display: block;
+  margin-left: auto;
+  margin-right: auto;
+}
 .reset-colors-btn {
   font-family: var(--sans);
   font-size: 12px;
@@ -419,10 +424,10 @@ header {
 }
 .sec-label {
   font-family: var(--sans);
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 700;
   color: var(--text);
-  margin-bottom: 8px;
+  margin-bottom: 20px;
   position: relative;
   z-index: 0;
   display: inline-block;
@@ -435,6 +440,28 @@ header {
   left: 0;
   right: 0;
   bottom: 6.8px; /* pixel-measured: the line's top edge sits on the Latin baseline */
+  height: 6px;
+  background-color: var(--accent-bright);
+  z-index: -1;
+}
+/* Numbered board headings: the band covers the heading text only, not the
+   number. The number stays a plain text node and the band moves to the
+   inner span that holds the heading text. */
+.sec-label.num::after {
+  display: none;
+}
+.sec-label.num > span {
+  position: relative;
+  z-index: 0;
+  display: inline-block;
+  padding-bottom: 3px;
+}
+.sec-label.num > span::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6.8px;
   height: 6px;
   background-color: var(--accent-bright);
   z-index: -1;
@@ -955,7 +982,7 @@ footer .fseg { white-space: nowrap; }
 
   <!-- Step 1: Main H -->
   <div class="card">
-    <div class="sec-label">1. <span id="step1Title"></span></div>
+    <div class="sec-label num">1. <span id="step1Title"></span></div>
     <div class="slider-row">
       <label>H</label>
       <button class="sb" id="bHm"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
@@ -971,7 +998,7 @@ footer .fseg { white-space: nowrap; }
 
   <!-- Step 2: Accent H -->
   <div class="card">
-    <div class="sec-label">2. <span id="step2Title"></span></div>
+    <div class="sec-label num">2. <span id="step2Title"></span></div>
     <div class="slider-row">
       <label>H</label>
       <button class="sb" id="bAHm"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
@@ -993,7 +1020,7 @@ footer .fseg { white-space: nowrap; }
   <div class="row2">
     <!-- Main SV -->
     <div class="card">
-      <div class="sec-label">3. <span id="step3Title"></span></div>
+      <div class="sec-label num">3. <span id="step3Title"></span></div>
       <div class="card-hdr">
         <div class="map-note" id="mapMNote1"></div>
         <div id="mainOkBadge"><span class="pending-badge" id="pendingBadgeM"></span></div>
@@ -1044,7 +1071,7 @@ footer .fseg { white-space: nowrap; }
 
     <!-- Accent SV -->
     <div class="card">
-      <div class="sec-label">4. <span id="step4Title"></span></div>
+      <div class="sec-label num">4. <span id="step4Title"></span></div>
       <div class="card-hdr">
         <div class="map-note" id="mapANote1"></div>
         <div id="accentOkBadge"></div>
