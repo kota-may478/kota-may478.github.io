@@ -524,13 +524,49 @@ export function startViewer({ root, source, devBanner = false }) {
         hidden: true,
         onclick: () => goBack(),
     });
-    const langButton = el("button", {
+    const menuOverlay = el("div", { class: "sv-menu-overlay" });
+    const menuClose = el("button", {
         type: "button",
-        class: "sv-nav-button",
+        class: "sv-menu-close",
+        i18nAttr: "aria-label:menu.close",
+    });
+    const menuHome = el("a", {
+        href: "https://kota-fujimoto.com/",
+        i18n: "menu.home",
+    });
+    const menuLang = el("a", {
         i18n: "lang.toggle",
         i18nAttr: "aria-label:lang.toggleLabel",
-        onclick: () => toggleLang(),
     });
+    const menuPanel = el("nav", { class: "sv-menu" }, [
+        menuClose,
+        menuHome,
+        menuLang,
+    ]);
+    const closeMenu = () => {
+        menuPanel.classList.remove("open");
+        menuOverlay.classList.remove("open");
+    };
+    const openMenu = () => {
+        menuPanel.classList.add("open");
+        menuOverlay.classList.add("open");
+    };
+    menuClose.addEventListener("click", closeMenu);
+    menuOverlay.addEventListener("click", closeMenu);
+    menuLang.addEventListener("click", () => {
+        toggleLang();
+        closeMenu();
+    });
+    const menuButton = el(
+        "button",
+        {
+            type: "button",
+            class: "sv-hb",
+            i18nAttr: "aria-label:menu.open",
+            onclick: () => openMenu(),
+        },
+        [el("span"), el("span"), el("span")],
+    );
     const main = el("main", { class: "sv-main" });
 
     const views = {
@@ -548,11 +584,13 @@ export function startViewer({ root, source, devBanner = false }) {
     const header = el("header", { class: "sv-header" }, [
         el("div", { class: "sv-header-start" }, [homeButton, backButton]),
         title,
-        el("div", { class: "sv-header-end" }, [langButton]),
+        el("div", { class: "sv-header-end" }, [menuButton]),
     ]);
     const app = el("div", { class: "sv-app" }, [
         ...(devBanner ? [el("div", { class: "sv-dev-banner", i18n: "dev.banner" })] : []),
         header,
+        menuOverlay,
+        menuPanel,
         main,
         el("footer", { class: "sv-footer" }, [el("p", { i18n: "footer.copyright" })]),
     ]);
