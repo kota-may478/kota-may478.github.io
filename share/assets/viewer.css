@@ -25,9 +25,9 @@
     --muted: #6e6e6e;
     --border: #dddddd;
     --teal: #54dbc2; /* highlight colour: heading underline and focus rings */
-    --main: #1f8f7a; /* main colour my_bianchi: foreground accents and button ground */
+    --main: #1f8f7a; /* main colour my_bianchid: foreground accents */
     --main-hover: #1a7565; /* hover ground for main-colour buttons */
-    --main-text: #1f8f7a; /* dark derivative of my_bianchi, for text/icons on white */
+    --main-text: #1f8f7a; /* my_bianchid, for text/icons on white */
     --main-tint: #d7ebe7; /* main colour lightened for backgrounds */
     --danger: #bf4949; /* my_r */
     --code-bg: #f2f2f2;
@@ -64,7 +64,7 @@ body {
 }
 
 .sv-dev-banner {
-    background: #8a5a00;
+    background: #8a5f00;
     color: #fff;
     font-size: 13px;
     padding: 4px 16px;
@@ -176,7 +176,9 @@ body {
     width: 230px;
     height: 100vh;
     background: #333;
-    transition: right 0.3s;
+    transition: right 0.3s, visibility 0s linear 0.3s;
+    visibility: hidden;
+    pointer-events: none;
     z-index: 20000;
     padding-top: 20px;
     box-sizing: border-box;
@@ -184,6 +186,9 @@ body {
 
 .sv-menu.open {
     right: 0;
+    transition: right 0.3s;
+    visibility: visible;
+    pointer-events: auto;
 }
 
 .sv-menu a {
@@ -352,8 +357,8 @@ html[lang="en"] .sv-card > h2::after,
     border: 1px solid #dddddd;
     border-radius: 999px; /* pill shape: height from the font size, width fits the label */
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); /* pressable buttons carry a shadow */
-    background-color: var(--main);
-    color: #ffffff;
+    background-color: #ffffff;
+    color: #232323;
     font: inherit;
     font-size: 0.95rem;
     font-weight: bold;
@@ -362,7 +367,7 @@ html[lang="en"] .sv-card > h2::after,
 }
 
 .sv-button:hover {
-    background-color: var(--main-hover);
+    background-color: #f2f2f2;
 }
 
 .sv-button:disabled {
@@ -437,6 +442,9 @@ html[lang="en"] .sv-card > h2::after,
 }
 
 .sv-form .sv-button {
+    display: block;
+    margin-left: auto;
+    margin-right: auto;
     margin-bottom: 20px;
 }
 
