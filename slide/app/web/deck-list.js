@@ -88,7 +88,17 @@ export function chooseDeck(client                         )                  {
   return new Promise((done, fail) => {
     /** デッキのボタンの項目。字は ID の最後の部分、data-deck-id は ID 全体。 */
     const item = (id        ) => {
-      const button = Object.assign(document.createElement("button"), { type: "button", textContent: deckLeaf(id) });
+      const button = Object.assign(document.createElement("button"), { type: "button", className: "ed-deck-item" });
+      button.append(Object.assign(document.createElement("span"), { textContent: deckLeaf(id) }));
+      const chev = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      chev.setAttribute("class", "ed-deck-chev");
+      chev.setAttribute("viewBox", "0 0 24 24");
+      chev.setAttribute("aria-hidden", "true");
+      chev.setAttribute("focusable", "false");
+      const chevPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      chevPath.setAttribute("d", "M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z");
+      chev.append(chevPath);
+      button.append(chev);
       button.dataset.deckId = id;
       button.addEventListener("click", () => {
         history.replaceState(null, "", `?deck=${encodeURIComponent(id)}`);

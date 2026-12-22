@@ -466,7 +466,7 @@ html[lang="en"] .sv-card > h2::after,
 }
 
 .sv-dir li + li {
-    margin-top: 12px;
+    margin-top: 10px;
 }
 
 .sv-entry {
