@@ -435,7 +435,7 @@ html[lang="en"] .sv-card > h2::after,
     margin: 0 0 16px;
     padding: 8px 12px;
     border-left: 4px solid var(--danger);
-    background: #f5d7d7;
+    background: #f3dede;
     color: var(--danger);
     font-size: 0.95rem;
     border-radius: 4px;
