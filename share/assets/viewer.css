@@ -2,7 +2,7 @@
  * Share viewer styles. The look follows the main site (../../styles.css):
  * light grey page, dark #333 header and footer with a centred title and a row
  * of nav buttons, white rounded cards, highlight (#54dbc2) heading underline
- * and main-colour (#007d66) accents. The site stylesheet itself is not loaded
+ * and main-colour (#3f67e0) accents. The site stylesheet itself is not loaded
  * so the two stay independent.
  */
 
@@ -21,14 +21,14 @@
     --bar-bg: #333333;
     --bar-hover: #555555;
     --bar-fg: #ffffff;
-    --text: #222222;
+    --text: #232323;
     --muted: #555555;
-    --border: #dddddd;
+    --border: #6e6e6e;
     --teal: #54dbc2; /* highlight colour: heading underline and focus rings */
-    --main: #007d66; /* main colour: foreground accents and button ground */
-    --main-hover: #009e81; /* hover ground for main-colour buttons */
-    --main-text: #007d66; /* main colour for text/icons on white */
-    --main-tint: #d3f5ef; /* main colour lightened for backgrounds */
+    --main: #3f67e0; /* main colour: foreground accents and button ground */
+    --main-hover: #4775ff; /* hover ground for main-colour buttons */
+    --main-text: #3f67e0; /* main colour for text/icons on white */
+    --main-tint: #d3dbf5; /* main colour lightened for backgrounds */
     --danger: #c0392b;
     --code-bg: #f2f4f4;
     --card-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
@@ -187,8 +187,9 @@ body {
 /*
  * Teal underline behind h2, copied from the site's `section h2` rules:
  * 24px Arial with line-height: normal (not the body's 1.6, which would move
- * the bar down), padding-bottom 3px, and a 6px bar whose bottom sits 5px
- * (Japanese) or 1px (English) above the heading box's bottom edge.
+ * the bar down), padding-bottom 3px, and a 6px bar positioned so its top
+ * edge sits on the Latin baseline (bottom: 4px, measured on the site;
+ * the English variant drops the padding-bottom, hence bottom: 1px).
  */
 .sv-card > h2,
 .sv-readme h2 {
@@ -208,7 +209,7 @@ body {
     position: absolute;
     left: 0;
     right: 0;
-    bottom: 5px; /* site: .lang-ja section h2::after */
+    bottom: 4px; /* site: .lang-ja section h2::after */
     height: 6px;
     background-color: var(--teal);
     z-index: -1;
@@ -359,16 +360,15 @@ html[lang="en"] .sv-card > h2::after,
     text-align: left;
     color: var(--text);
     background-color: var(--card-bg); /* same background as the board, as on the site's tool card */
-    border: 1px solid var(--border); /* selectable: grey border and shadow */
+    border: 1px solid var(--border); /* selectable: grey border; no shadow,
+       because the entry carries a chevron (shadow or chevron, never both) */
     border-radius: 6px;
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
     cursor: pointer;
-    transition: box-shadow 0.2s, background-color 0.2s;
+    transition: background-color 0.2s;
 }
 
 .sv-entry:hover:not(:disabled) {
     background-color: var(--card-bg);
-    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.1);
 }
 
 .sv-entry:disabled {

@@ -10,27 +10,27 @@
    Arial throughout; page background #f4f4f4; white surfaces with
    10px radius and soft shadow; #333 header/footer bands; teal
    highlight #54dbc2 for heading marker lines, main colour
-   #007d66 for foreground accents; gray scale
-   #333 / #555 / #777 / #ddd. Light only, as on the main site. */
+   #3f67e0 for foreground accents; text #232323 and border
+   gray #6e6e6e. Light only, as on the main site. */
 
 :root {
   --bg: #f4f4f4;
   --surface: #ffffff;
   --surface2: #f7fefe;
-  --surface3: #d3f5ef;
-  --border: #dddddd;
+  --surface3: #d3dbf5;
+  --border: #6e6e6e;
   --border2: rgba(0,0,0,0.08);
-  --text: #333333;
+  --text: #232323;
   --text2: #555555;
   --text3: #777777;
-  --ok: #1f8f7c;
-  --ok-bg: #eafaf7;
-  --ok-mid: #1f8f7c;
+  --ok: #3f67e0;
+  --ok-bg: #d3dbf5;
+  --map-ok: #0a8f5c;
   --warn: #856404;
   --warn-bg: #fff3cd;
-  --fail: #52000f;
-  --fail-bg: #f5d7dd;
-  --accent: #007d66;
+  --fail: #d64040;
+  --fail-bg: #f5d7d7;
+  --accent: #3f67e0;
   --accent-bright: #54dbc2;
   --radius: 10px;
   --radius-sm: 6px;
@@ -89,7 +89,7 @@ header {
   font-family: var(--sans);
   font-size: 11px;
   color: #ddd;
-  border: 1px solid #555;
+  border: 1px solid #6e6e6e;
   border-radius: 20px;
   padding: 2px 10px;
 }
@@ -125,92 +125,108 @@ header {
   white-space: nowrap;
 }
 .lang-btn:hover { background: #555; }
-.home-btn {
-  font-family: var(--sans);
-  font-size: 12px;
-  padding: 5px 10px;
-  border: none;
-  background: transparent;
-  color: #fff;
-  cursor: pointer;
-  transition: background-color 0.3s;
-  white-space: nowrap;
-  text-decoration: none;
-  flex-shrink: 0;
-}
-.home-btn:hover { background: #555; }
-
-/* Hamburger trigger for the settings menu: three white bars,
-   the same construction as the top page's #hamburger-icon */
+/* Hamburger trigger for the slide menu: three white bars with the
+   same size, spacing and colour as the top page's #hamburger-icon
+   (30x20 box, 4px bars, space-between) and no hover/active styling,
+   as on the top page */
 #settingsBtn {
   flex-direction: column;
-  gap: 5px;
-  width: 40px;
-  height: 40px;
+  justify-content: space-between;
+  width: 30px;
+  height: 20px;
   padding: 0;
 }
+#settingsBtn:hover { background: transparent; }
+#settingsBtn:active { transform: none; }
 #settingsBtn .hb-line {
   display: block;
-  width: 24px;
-  height: 3px;
+  width: 100%;
+  height: 4px;
   background: #fff;
   flex-shrink: 0;
 }
 
-/* ── Settings panel ── */
-.settings-overlay {
-  display: none;
+/* ── Slide menu (settings): the same construction as the top page's
+   #slide-menu — a dark panel sliding in from the right over a light
+   overlay, closed by the X that sits just left of the panel, by a
+   click on the overlay, and with the same 0.3s slide / 0.2s fade ── */
+#settingsOverlay {
   position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,0.4);
-  z-index: 200;
-  align-items: flex-start;
-  justify-content: flex-end;
+  top: 0;
+  left: 0;
+  z-index: 10000;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(255, 255, 255, 0.7);
+  display: none;
+  transition: opacity 0.2s;
+  opacity: 0;
 }
-.settings-overlay.open { display: flex; }
 .settings-panel {
-  position: relative;
-  background: #333;
+  position: fixed;
+  top: 0;
+  right: -230px;
+  width: 230px;
+  height: 100vh;
+  background-color: #333;
   color: #fff;
-  border-left: 1px solid var(--border);
-  width: 300px;
-  max-width: 92vw;
-  height: auto;
-  max-height: 100%;
-  padding: 1.5rem 1.25rem;
-  overflow-y: auto;
+  transition: right 0.3s;
+  z-index: 20000;
+  padding-top: 20px;
+}
+.settings-panel.open {
+  right: 0;
+}
+/* Close button, as the top page's #slide-menu-close */
+#settingsClose {
+  position: absolute;
+  top: calc(10px + 40px);
+  left: -40px;
+  width: 30px;
+  height: 30px;
+  cursor: pointer;
+  transform: translateY(-50%);
+  display: none;
+}
+.settings-panel.open #settingsClose {
+  display: block;
+}
+#settingsClose::before, #settingsClose::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  height: 4px;
+  background-color: #333;
+}
+#settingsClose::before {
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+#settingsClose::after {
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+/* Menu items, as the links in the top page's #slide-menu */
+.settings-panel a.menu-item {
+  display: block;
+  color: #fff;
+  height: 40px;
+  line-height: 40px;
+  text-decoration: none;
+  padding: 10px 20px;
+  padding-left: 40px;
+  transition: background-color 0.3s;
+  cursor: pointer;
+}
+.settings-panel a.menu-item:hover {
+  background-color: #555;
+}
+.settings-body {
+  padding: 10px 20px;
   display: flex;
   flex-direction: column;
   gap: 18px;
 }
-.settings-panel h2 {
-  font-family: var(--sans);
-  font-size: 18px;
-  font-weight: 700;
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.settings-panel h2 button {
-  position: absolute;
-  top: 16px;
-  right: 20px;
-  width: 32px;
-  height: 32px;
-  background: #555;
-  border: none;
-  color: #fff;
-  cursor: pointer;
-  padding: 5px 10px;
-  font-size: 13.3333px;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background-color 0.3s;
-}
-.settings-panel h2 button:hover { background: #777; }
 .settings-section-title {
   font-family: var(--sans);
   font-size: 14px;
@@ -222,6 +238,7 @@ header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 10px;
   margin-bottom: 10px;
 }
@@ -255,7 +272,7 @@ header {
   color: var(--text);
   outline: none;
 }
-.color-picker-wrap .hex-input:focus { border-color: var(--ok-mid); }
+.color-picker-wrap .hex-input:focus { border-color: var(--accent); }
 .reset-colors-btn {
   font-family: var(--sans);
   font-size: 12px;
@@ -302,13 +319,10 @@ header {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 5px;
+  bottom: 5.7px; /* pixel-measured: the line's top edge sits on the Latin baseline */
   height: 6px;
   background-color: var(--accent-bright);
   z-index: -1;
-}
-html[lang="en"] .hero h1::after {
-  bottom: 1px;
 }
 .hero p {
   font-size: 16px;
@@ -349,13 +363,10 @@ html[lang="en"] .hero h1::after {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 5px;
+  bottom: 6.8px; /* pixel-measured: the line's top edge sits on the Latin baseline */
   height: 6px;
   background-color: var(--accent-bright);
   z-index: -1;
-}
-html[lang="en"] .sec-label::after {
-  bottom: 1px;
 }
 .card-hdr {
   display: flex;
@@ -429,7 +440,7 @@ input[type=range]::-moz-range-thumb {
   text-align: right;
   flex-shrink: 0;
   background: var(--surface2);
-  border: 1px solid var(--ok-mid);
+  border: 1px solid var(--accent);
   border-radius: var(--radius-sm);
   padding: 0 3px;
   outline: none;
@@ -495,10 +506,9 @@ input[type=range]::-moz-range-thumb {
   padding: 0 22px;
   height: 40px;
   border-radius: 999px;
-  border: none;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
-  background: #007d66;
-  color: #fff;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--accent);
   font-family: var(--sans);
   font-size: 14px;
   font-weight: 500;
@@ -506,7 +516,7 @@ input[type=range]::-moz-range-thumb {
   white-space: nowrap;
   transition: background-color 0.3s;
 }
-.calc-btn:hover { background: #009e81; }
+.calc-btn:hover { background: #d3dbf5; }
 .calc-btn::after {
   content: "";
   width: 9px; height: 9px;
@@ -572,7 +582,7 @@ input[type=range]::-moz-range-thumb {
   margin-top: 3px;
   flex-shrink: 0;
   width: 14px; height: 14px;
-  accent-color: var(--ok-mid);
+  accent-color: var(--accent);
   cursor: pointer;
 }
 .clbl { font-size: 14px; color: var(--text); line-height: 1.4; }
@@ -585,7 +595,7 @@ input[type=range]::-moz-range-thumb {
   border-top: 1px solid var(--border2);
 }
 .thr-title {
-  font-size: 14px; font-weight: 500; color: var(--text); margin-bottom: 3px;
+  font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 3px;
   position: relative; z-index: 0; display: inline-block; padding-bottom: 3px;
 }
 .thr-desc { font-size: 13px; color: var(--text3); margin-bottom: 9px; font-family: var(--sans); }
@@ -603,7 +613,7 @@ input[type=range]::-moz-range-thumb {
   transition: all .15s;
 }
 .thr-hint:hover { background: var(--surface3); color: var(--text2); }
-.thr-hint.active { background: var(--ok-bg); color: var(--ok); border-color: rgba(31,143,124,.3); }
+.thr-hint.active { background: var(--ok-bg); color: var(--ok); border-color: rgba(63,103,224,.3); }
 
 /* ── Hue bar ── */
 .hue-bar-wrap { padding: 0 8px; }
@@ -751,7 +761,7 @@ canvas.map {
 .dc-lbl { font-size: 12px; color: var(--text2); margin-top: 3px; }
 .sim-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 8px; }
 @media (max-width: 480px) { .sim-grid { grid-template-columns: 1fr; } }
-.sim-chip { border-radius: var(--radius-sm); padding: 8px 10px; border: 1px solid var(--border); background: var(--surface2); position: relative; }
+.sim-chip { border-radius: var(--radius-sm); padding: 8px 10px; border: 1px solid var(--border); background: var(--surface); position: relative; }
 .sim-lbl { font-family: var(--sans); font-size: 12px; color: var(--text3); margin-bottom: 5px; }
 .sim-dots { display: flex; gap: 6px; align-items: center; }
 .sim-dot { width: 20px; height: 20px; border-radius: 4px; flex-shrink: 0; border: 1px solid var(--border2); }
@@ -766,22 +776,8 @@ canvas.map {
   display: inline-block;
   padding-bottom: 3px;
 }
-/* Marker line under in-card sub-headings, same construction as section h2 on the main site */
-.sub-label::after,
-.thr-title::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 5px;
-  height: 6px;
-  background-color: var(--accent-bright);
-  z-index: -1;
-}
-html[lang="en"] .sub-label::after,
-html[lang="en"] .thr-title::after {
-  bottom: 1px;
-}
+/* In-board sub-headings carry no marker line: one board has exactly
+   one highlight, on the board's own heading (.sec-label / .hero h1). */
 .excluded-mask { position: absolute; inset: 0; border-radius: var(--radius-sm); background: rgba(50,50,50,0.3); pointer-events: none; }
 
 /* ── Divider ── */
@@ -806,11 +802,12 @@ footer .fseg { white-space: nowrap; }
 </head>
 <body>
 
-<!-- ── Settings panel ── -->
-<div class="settings-overlay" id="settingsOverlay">
-  <div class="settings-panel" id="settingsPanel">
-    <h2 id="settingsTitle">Settings <button id="closeSettings">&#x2715;</button></h2>
-
+<!-- ── Slide menu (settings), same construction as the top page ── -->
+<div id="settingsOverlay"></div>
+<div class="settings-panel" id="settingsPanel">
+  <div id="settingsClose"></div>
+  <a class="menu-item" id="homeBtn" href="https://kota-fujimoto.com/">ホーム</a>
+  <div class="settings-body">
     <div>
       <div class="settings-section-title" id="settingsBgLabel">Background colors</div>
       <div class="settings-row">
@@ -838,12 +835,11 @@ footer .fseg { white-space: nowrap; }
 </div>
 
 <header>
-  <a class="home-btn" id="homeBtn" href="https://kota-fujimoto.com/">ホームへ</a>
-  <div class="logo">
+  <div class="logo" id="pageTitle">
     Color Explorer with Constraint
   </div>
   <div class="header-right">
-    <button class="icon-btn" id="settingsBtn" title="Settings" aria-label="Settings"><span class="hb-line"></span><span class="hb-line"></span><span class="hb-line"></span></button>
+    <button class="icon-btn" id="settingsBtn"><span class="hb-line"></span><span class="hb-line"></span><span class="hb-line"></span></button>
   </div>
 </header>
 
@@ -934,7 +930,7 @@ footer .fseg { white-space: nowrap; }
         </div>
       </div>
       <div class="legend-row">
-        <div class="leg" style="background:var(--ok-mid)"></div><span id="legendMOk"></span>
+        <div class="leg" style="background:var(--map-ok)"></div><span id="legendMOk"></span>
         <div class="leg" style="background:#ddd;margin-left:8px;"></div><span id="legendNG1"></span>
       </div>
       <div class="stale-note" id="mainStale"></div>
@@ -985,7 +981,7 @@ footer .fseg { white-space: nowrap; }
         </div>
       </div>
       <div class="legend-row">
-        <div class="leg" style="background:var(--ok-mid)"></div><span id="legendAOk"></span>
+        <div class="leg" style="background:var(--map-ok)"></div><span id="legendAOk"></span>
         <div class="leg" style="background:#ddd;margin-left:8px;"></div><span id="legendNG2"></span>
       </div>
       <div style="min-height:19px;"></div>
@@ -1156,7 +1152,7 @@ const I18N = {
     settingsLightBgLabel: 'ページの背景',
     resetColorsBtn: 'デフォルトに戻す',
     settingsLangLabel: '言語',
-    homeBtn: 'ホームへ',
+    homeBtn: 'ホーム',
   }
 };
 
@@ -1255,9 +1251,7 @@ function applyLang() {
     cboxContainer.appendChild(lbl);
   });
   t.clist.forEach(c => document.getElementById(c.id).addEventListener('change', staleUpdate));
-  // settings panel strings
-  document.getElementById('settingsTitle').innerHTML = t.settingsTitle + ' <button id="closeSettings">&#x2715;</button>';
-  document.getElementById('settingsTitle').querySelector('#closeSettings').addEventListener('click', closeSettings);
+  // slide menu (settings) strings
   document.getElementById('settingsBgLabel').textContent      = t.settingsBgLabel;
   document.getElementById('settingsLightBgLabel').textContent = t.settingsLightBgLabel;
   document.getElementById('resetColorsBtn').textContent       = t.resetColorsBtn;
@@ -1411,20 +1405,32 @@ function buildMainGridAsync(H, aH, checked, thr, onDone) {
 }
 
 // ── Draw map ──
+// The valid-region fill colour is defined only by the --map-ok CSS variable.
+let _mapOkRgb = null;
+function mapOkRgb() {
+  if (_mapOkRgb) return _mapOkRgb;
+  const hex = getComputedStyle(document.documentElement).getPropertyValue('--map-ok').trim();
+  _mapOkRgb = /^#[0-9a-f]{6}$/i.test(hex)
+    ? [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)]
+    : [10, 143, 92];
+  return _mapOkRgb;
+}
+
 function drawMap(canvasId, grid, res, curS, curV) {
   const canvas = document.getElementById(canvasId);
   const ctx = canvas.getContext('2d');
   const CW = canvas.width, CH = canvas.height;
   const img = ctx.createImageData(CW, CH);
+  const [okr, okg, okb] = mapOkRgb();
   for (let py = 0; py < CH; py++) {
     for (let px = 0; px < CW; px++) {
       const si = Math.round(px / (CW - 1) * (res - 1));
       const vi = Math.round(py / (CH - 1) * (res - 1));
       const ok = grid[vi * res + si] === 1;
       const idx = (py * CW + px) * 4;
-      img.data[idx]   = ok ? 31  : 221;
-      img.data[idx+1] = ok ? 143 : 221;
-      img.data[idx+2] = ok ? 124 : 221;
+      img.data[idx]   = ok ? okr : 221;
+      img.data[idx+1] = ok ? okg : 221;
+      img.data[idx+2] = ok ? okb : 221;
       img.data[idx+3] = 255;
     }
   }
@@ -1523,7 +1529,7 @@ function updateJudge() {
   document.getElementById('hexA').textContent = res.aHex.toUpperCase();
 
   const allOk = totalChecked > 0 && res.pass === res.total;
-  const cls = allOk ? 'pass' : (res.pass > 0 && res.pass >= res.total * 0.75) ? 'warn' : 'fail';
+  const cls = allOk ? 'pass' : 'fail'; // any unmet condition: accent-based colours (--fail / --fail-bg)
   function bw(v, thr2) { return v >= thr2 ? 'pass' : v >= thr2 * 0.75 ? 'warn' : 'fail'; }
   const f2 = n => n.toFixed(2);
 
@@ -1757,17 +1763,26 @@ document.getElementById('settingsLangJa').addEventListener('click', () => switch
 // Settings panel
 // ══════════════════════════════════════════════
 function openSettings() {
-  document.getElementById('settingsOverlay').classList.add('open');
+  const overlay = document.getElementById('settingsOverlay');
+  document.getElementById('settingsPanel').classList.add('open');
+  overlay.style.display = 'block';
+  setTimeout(() => { overlay.style.opacity = '1'; }, 0);
   document.getElementById('lightBgPicker').value = customLightBg;
   document.getElementById('lightBgHex').value    = customLightBg;
 }
 function closeSettings() {
-  document.getElementById('settingsOverlay').classList.remove('open');
+  const overlay = document.getElementById('settingsOverlay');
+  document.getElementById('settingsPanel').classList.remove('open');
+  overlay.style.opacity = '0';
+  setTimeout(() => { overlay.style.display = 'none'; }, 200);
 }
 document.getElementById('settingsBtn').addEventListener('click', openSettings);
-document.getElementById('closeSettings').addEventListener('click', closeSettings);
-document.getElementById('settingsOverlay').addEventListener('click', e => {
-  if (e.target === document.getElementById('settingsOverlay')) closeSettings();
+document.getElementById('settingsClose').addEventListener('click', closeSettings);
+document.getElementById('settingsOverlay').addEventListener('click', closeSettings);
+
+// Header title: click scrolls to the top, as on the top page
+document.getElementById('pageTitle').addEventListener('click', () => {
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 
 // Color pickers — light bg
