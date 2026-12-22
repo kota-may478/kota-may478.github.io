@@ -2,7 +2,7 @@
  * Share viewer styles. The look follows the main site (../../styles.css):
  * light grey (my_gl) page, dark my_k (#232323) header and footer with a centred
  * title and a row of nav buttons, white rounded cards, highlight (#54dbc2)
- * heading underline and main-colour (#3f3fe0) accents. The site stylesheet itself is not loaded
+ * heading underline and main-colour (my_bianchi #54dbc2) accents. The site stylesheet itself is not loaded
  * so the two stay independent.
  */
 
@@ -23,12 +23,12 @@
     --bar-fg: #ffffff;
     --text: #232323;
     --muted: #6e6e6e;
-    --border: #f2f2f2;
+    --border: #dddddd;
     --teal: #54dbc2; /* highlight colour: heading underline and focus rings */
-    --main: #3f3fe0; /* main colour: foreground accents and button ground */
-    --main-hover: #4747ff; /* hover ground for main-colour buttons */
-    --main-text: #3f3fe0; /* main colour for text/icons on white */
-    --main-tint: #d3d3f5; /* main colour lightened for backgrounds */
+    --main: #54dbc2; /* main colour my_bianchi: foreground accents and button ground */
+    --main-hover: #48bda7; /* hover ground for main-colour buttons */
+    --main-text: #2f7a6c; /* dark derivative of my_bianchi, for text/icons on white */
+    --main-tint: #e0f9f4; /* main colour lightened for backgrounds */
     --danger: #bf4949; /* my_r */
     --code-bg: #f2f2f2;
     --card-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
@@ -250,7 +250,7 @@ html[lang="en"] .sv-card > h2::after,
     border-radius: 999px; /* pill shape: height from the font size, width fits the label */
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); /* pressable buttons carry a shadow */
     background-color: var(--main);
-    color: #fff;
+    color: #232323;
     font: inherit;
     font-size: 0.95rem;
     font-weight: bold;
