@@ -268,7 +268,7 @@ body {
     width: 100%;
     max-width: 880px; /* site: 800px content + 2 x 40px padding */
     margin: 20px auto;
-    padding: 20px 40px;
+    padding: 30px 40px;
     background-color: var(--card-bg);
     border-radius: 10px;
     box-shadow: var(--card-shadow);
@@ -758,8 +758,5 @@ html[lang="en"] .sv-card > h2::after,
     }
 }
 
-@media (min-width: 769px) {
-    /* PC margins are measured from the elements themselves: 30px vertical, 40px horizontal */
-    .sv-card > h2:first-child { margin-top: 2.5px; }
-    .sv-card > :last-child { margin-bottom: 10px; }
-}
+.sv-card > :first-child { margin-top: 0; }
+.sv-card > :last-child { margin-bottom: 0; }
