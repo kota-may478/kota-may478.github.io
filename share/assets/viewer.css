@@ -261,14 +261,14 @@ body {
     display: flex;
     flex-direction: column;
     min-height: 0;
-    padding: 0 16px;
+    padding: 0 20px;
 }
 
 .sv-card {
     width: 100%;
     max-width: 880px; /* site: 800px content + 2 x 40px padding */
     margin: 20px auto;
-    padding: 20px 40px;
+    padding: 30px 40px;
     background-color: var(--card-bg);
     border-radius: 10px;
     box-shadow: var(--card-shadow);
@@ -717,12 +717,12 @@ html[lang="en"] .sv-card > h2::after,
 
 @media (max-width: 768px) {
     .sv-main {
-        padding: 0 10px;
+        padding: 0 20px;
     }
 
     .sv-card {
         margin: 20px 0;
-        padding: 16px 20px;
+        padding: 20px;
     }
 
     .sv-header {
@@ -757,3 +757,6 @@ html[lang="en"] .sv-card > h2::after,
         padding: 14px 16px;
     }
 }
+
+.sv-card > :first-child { margin-top: 0; }
+.sv-card > :last-child { margin-bottom: 0; }

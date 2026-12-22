@@ -403,8 +403,8 @@ body[data-gridlines="1"] .ed-empty-slot{outline:none}
 </style>
 <style>
 .ed-unlock,.ed-decks{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:var(--ab-canvas);font:var(--ab-ui-size)/1.5 var(--ab-font);color:var(--ab-text)}
-.ed-unlock-card,.ed-decks-card{display:flex;flex-direction:column;align-items:center;gap:14px;padding:32px 40px;background:var(--ab-surface);border:1px solid var(--ab-border);border-radius:var(--ab-card-radius)}
-.ed-decks-card{align-items:stretch;min-width:360px;max-width:min(560px,90vw);max-height:80vh;overflow:auto}
+.ed-unlock-card,.ed-decks-card{display:flex;flex-direction:column;align-items:center;gap:15px;padding:32px 40px;background:var(--ab-surface);border:1px solid var(--ab-border);border-radius:var(--ab-card-radius)}
+.ed-decks-card{align-items:stretch;min-width:360px;max-width:min(560px,calc(100vw - 40px));max-height:80vh;overflow:auto}
 .ed-unlock .ed-logo{width:48px;height:48px}
 .ed-unlock h1,.ed-decks h1{font-size:24px;font-weight:400;margin:0;color:var(--ab-text)}
 .ed-unlock label{display:flex;flex-direction:column;gap:4px;color:var(--ab-text-2);font-size:var(--ab-label)}
@@ -413,13 +413,20 @@ body[data-gridlines="1"] .ed-empty-slot{outline:none}
 .ed-body .ed-unlock button:hover{background:#f2f2f2}
 .ed-unlock p{margin:0;color:var(--ab-text-2)}
 .ed-unlock,.ed-decks{background:#f2f2f2}
-.ed-unlock-card,.ed-decks-card{border-color:#dddddd;box-shadow:0 4px 8px rgba(0,0,0,0.1);padding:20px 40px}
+.ed-unlock-card,.ed-decks-card{border-color:#dddddd;box-shadow:0 4px 8px rgba(0,0,0,0.1);padding:20px}
 .ed-unlock input{border-color:#dddddd}
 .ed-decks li+li{border-top-color:#dddddd}
 .ed-body .ed-decks .ed-decks-retry{border-color:#dddddd}
+.ed-unlock-card{max-width:calc(100vw - 40px)}
+.ed-unlock-card,.ed-decks-card{border-radius:10px}
+.ed-body .ed-unlock input{width:min(280px,calc(100vw - 120px))}
+.ed-body .ed-unlock button{background:#1f8f7a;color:#ffffff}
+.ed-body .ed-unlock button:hover{background:#1a7565}
+.ed-body .ed-unlock :focus-visible,.ed-body .ed-decks :focus-visible{outline-color:#1f8f7a}
 .ed-decks ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .ed-decks ul[hidden]{display:none}
 .ed-decks-group{display:flex;flex-direction:column;border:1px solid var(--ab-border);border-radius:var(--ab-card-radius);background:var(--ab-surface);overflow:hidden}
+.ed-decks-group{border-radius:10px}
 .ed-body .ed-decks button.ed-decks-dir{display:flex;align-items:center;justify-content:space-between;gap:8px;border-radius:0;font-weight:500}
 .ed-decks-dir-chev{flex:none;width:26px;height:26px;fill:#1f8f7a;transition:transform 0.2s}
 .ed-decks-group.open .ed-decks-dir-chev{transform:rotate(90deg)}
@@ -435,6 +442,10 @@ body[data-gridlines="1"] .ed-empty-slot{outline:none}
 .ed-decks p{margin:0;color:var(--ab-text-2);line-height:1.5}
 .ed-body .ed-decks .ed-decks-retry{align-self:flex-start;width:auto;height:36px;padding:0 16px;border:1px solid var(--ab-border);border-radius:18px;background:#ffffff;color:#232323;font-weight:500;box-shadow:0 4px 8px rgba(0,0,0,0.1)}
 .ed-body .ed-decks .ed-decks-retry:disabled{color:var(--ab-disabled);background:none}
+.ed-body.ed-decks button{border-radius:10px}
+.ed-leave-card{border-radius:10px}
+.ed-upload{border-radius:10px}
+.ed-body .ed-decks .ed-decks-retry{color:#1f8f7a}
 @media screen and (max-width:959.98px){
 .ed-unlock-card,.ed-decks-card{box-sizing:border-box;max-width:calc(100vw - 24px);padding:20px}
 .ed-body .ed-unlock button{margin-top:21px}
@@ -995,7 +1006,8 @@ export function sceneAt(data            , tr            , elapsed        )      
 /** 文章を行に分ける。行が markers のどれかで始まれば箇条書きの行にする(長い記号を先に見る)。 */
 export function textLines(text        , markers                   )             {
   const sorted = [...markers].filter((m) => m !== "").sort((a, b) => b.length - a.length);
-  return text.split("\n").map((line) => {
+  return text.split("
+").map((line) => {
     const m = sorted.find((x) => line.startsWith(x));
     if (m === undefined) return { text: line };
     const spaces = /^ */.exec(line.slice(m.length)) [0];

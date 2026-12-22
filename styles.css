@@ -58,11 +58,13 @@ nav ul li a:hover {
 /* Styling for general sections on the webpage */
 section {
     margin: 20px auto; /* Add margin to top and bottom, center horizontally */
-    padding: 20px 40px 20px 40px; /* Add padding on all sides */
+    padding: 30px 40px; /* Add padding on all sides */
     background-color: #fff; /* Set a white background color */
     border-radius: 10px; /* Round the corners */
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); /* Add a subtle shadow */
-    max-width: 800px; /* Limit the maximum width */
+    box-sizing: border-box; /* Width includes the padding, so the side margins are exact */
+    max-width: 880px; /* Limit the maximum width: 800px of content plus 40px of padding on each side */
+    width: min(880px, calc(100% - 40px)); /* Keep at least 20px of side margin at any width */
     animation: fadeIn 1.5s; /* Apply a fade-in animation */
 }
 
@@ -70,7 +72,8 @@ section {
 section h2 {
     position: relative; /* Set position context for pseudo-elements */
     display: inline-block; /* Allow for width to fit content */
-    margin-top: 20px; /* Add margin to the top */
+    margin-top: 0;
+    margin-bottom: 20px;
     padding-bottom: 3px; /* Add padding to the bottom */
 }
 
@@ -119,12 +122,12 @@ section p {
 
 /* Styling for the last unordered list inside sections */
 section ul:last-of-type {
-    margin-bottom: 20px; /* Add margin to the bottom */
+    margin-bottom: 0;
 }
 
 /* Styling for the last ordered list inside sections */
 section ol:last-of-type {
-    margin-bottom: 20px; /* Add margin to the bottom */
+    margin-bottom: 0;
 }
 
 /* Achievements: fixed line spacing so English rows match Japanese rows */
@@ -419,13 +422,12 @@ header button:hover {
 
     /* Adjust the margins for sections on small screens */
     section {
-        margin: 20px 10px; /* Add margin to the top and bottom, reduce horizontal margins */
+        margin: 20px; /* 20px on every side at phone width */
     }
 
     /* Narrow screens: boards take the small-board horizontal space */
     section {
-        padding-left: 20px; /* Reduce the board's horizontal padding */
-        padding-right: 20px; /* Reduce the board's horizontal padding */
+        padding: 20px;
     }
 
     /* Hide the navigation on small screens */
@@ -484,7 +486,7 @@ header button:hover {
 /* The last project block ends the section, so give it the same
    bottom margin as the last element of the other sections */
 #projects .project-content:last-of-type {
-    margin-bottom: 20px; /* Add margin to the bottom */
+    margin-bottom: 0;
 }
 
 /* Styling for the description of a project */
@@ -531,14 +533,14 @@ header button:hover {
     gap: 16px;
     margin-top: 20px;
     margin-bottom: 20px;
-    padding: 20px 40px;
+    padding: 30px 40px;
     background-color: #ffffff; /* Same white as the other cards (sections) on the top page */
     /* Border adopted from the judge board of Color Explorer
        (1px solid #dddddd, with the same 6px corner radius).
        No shadow: the card carries a chevron, and a pressable element
        gets either a shadow or a chevron, never both. */
     border: 1px solid #dddddd;
-    border-radius: 6px;
+    border-radius: 10px;
     color: inherit;
     text-decoration: none;
     transition: background-color 0.3s;
@@ -590,7 +592,7 @@ header button:hover {
     width: 100%;
     aspect-ratio: 16 / 9;
     margin-top: 24px;
-    border-radius: 6px;
+    border-radius: 10px;
     overflow: hidden;
 }
 
@@ -638,7 +640,7 @@ header button:hover {
    space from its bottom edge to the section's bottom edge (20px margin
    + 20px padding = 40px) matches the space above the heading */
 .achievement-group:last-child {
-    margin-bottom: 20px;
+    margin-bottom: 0;
 }
 
 
@@ -696,8 +698,20 @@ header button:hover {
 
 /* Narrow screens: the tool card takes the small-board horizontal space */
 @media (max-width: 768px) {
-    .tool-card {
-        padding-left: 20px;
-        padding-right: 20px;
+    .tool-card { padding: 20px; }
+}
+/* Phone width: the achievements box interior takes the small-board space */
+@media (max-width: 768px) {
+    .achievement-group {
+        padding: 20px;
+    }
+
+    .achievement-body {
+        margin-left: -20px;
+        margin-right: -20px;
+        padding-left: 18px;
+        padding-right: 19px;
     }
 }
+
+section > :last-child { margin-bottom: 0; }
