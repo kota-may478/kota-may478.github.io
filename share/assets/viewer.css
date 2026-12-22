@@ -417,7 +417,7 @@ html[lang="en"] .sv-card > h2::after,
     color: var(--text);
     background: #fff;
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: 10px;
 }
 
 .sv-input:focus-visible {
@@ -741,19 +741,9 @@ html[lang="en"] .sv-card > h2::after,
         font-size: 1.4em;
     }
 
-    /* With no button on the left (credentials form), keep the title at the
-       left edge instead of crowding the language button. */
-    .sv-header--no-start {
-        grid-template-columns: minmax(0, 1fr) auto;
-    }
-
-    .sv-header--no-start .sv-header-start {
-        display: none;
-    }
-
-    .sv-header--no-start .sv-title {
-        text-align: left;
-    }
+    /* The title stays centred on every screen, as on the site's other
+       pages: with no button on the left, the empty start column keeps
+       its share of the grid. */
 
     .sv-nav-button {
         padding: 10px 12px;
