@@ -681,4 +681,5 @@ header button:hover {
 .achievement-body ol {
     margin-top: 6px; /* Small gap under the button row */
     margin-bottom: 10px; /* Gap above the box bottom edge */
+    padding-left: 57px; /* Tuned so the enumerate number's left edge sits 61px from the box border, matching the right space */
 }
