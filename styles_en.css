@@ -58,7 +58,7 @@ nav ul li a:hover {
 /* Styling for general sections on the webpage */
 section {
     margin: 20px auto; /* Add margin to top and bottom, center horizontally */
-    padding: 20px 40px 20px 40px; /* Add padding on all sides */
+    padding: 30px 40px; /* Add padding on all sides */
     background-color: #fff; /* Set a white background color */
     border-radius: 10px; /* Round the corners */
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); /* Add a subtle shadow */
@@ -72,7 +72,8 @@ section {
 section h2 {
     position: relative; /* Set position context for pseudo-elements */
     display: inline-block; /* Allow for width to fit content */
-    margin-top: 20px; /* Add margin to the top */
+    margin-top: 0;
+    margin-bottom: 20px;
     /* padding-bottom: 1.5px; /* Add padding to the bottom */
 }
 
@@ -121,12 +122,12 @@ section p {
 
 /* Styling for the last unordered list inside sections */
 section ul:last-of-type {
-    margin-bottom: 20px; /* Add margin to the bottom */
+    margin-bottom: 0;
 }
 
 /* Styling for the last ordered list inside sections */
 section ol:last-of-type {
-    margin-bottom: 20px; /* Add margin to the bottom */
+    margin-bottom: 0;
 }
 
 /* Achievements: fixed line spacing so English rows match Japanese rows */
@@ -411,8 +412,7 @@ header button:hover {
 
     /* Narrow screens: boards take the small-board horizontal space */
     section {
-        padding-left: 20px; /* Reduce the board's horizontal padding */
-        padding-right: 20px; /* Reduce the board's horizontal padding */
+        padding: 20px;
     }
 
     /* Hide the navigation on small screens */
@@ -471,7 +471,7 @@ header button:hover {
 /* The last project block ends the section, so give it the same
    bottom margin as the last element of the other sections */
 #projects .project-content:last-of-type {
-    margin-bottom: 20px; /* Add margin to the bottom */
+    margin-bottom: 0;
 }
 
 /* Styling for the description of a project */
@@ -518,7 +518,7 @@ header button:hover {
     gap: 16px;
     margin-top: 20px;
     margin-bottom: 20px;
-    padding: 25px 40px;
+    padding: 30px 40px;
     background-color: #ffffff; /* Same white as the other cards (sections) on the top page */
     /* Border adopted from the judge board of Color Explorer
        (1px solid #dddddd, with the same 6px corner radius).
@@ -625,7 +625,7 @@ header button:hover {
    space from its bottom edge to the section's bottom edge (20px margin
    + 20px padding = 40px) matches the space above the heading */
 .achievement-group:last-child {
-    margin-bottom: 20px;
+    margin-bottom: 0;
 }
 
 
@@ -699,9 +699,4 @@ header button:hover {
     }
 }
 
-@media (min-width: 769px) {
-    /* PC margins are measured from the elements themselves: 30px vertical, 40px horizontal */
-    section h2 { margin-top: 2.5px; }
-    section > :last-child { margin-bottom: 10px; }
-    section > p:last-child, section > ul:last-child { margin-bottom: 15px; }
-}
+section > :last-child { margin-bottom: 0; }
