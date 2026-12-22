@@ -9,14 +9,15 @@
 /* Design aligned with kota-fujimoto.com (styles.css):
    Arial throughout; page background #f4f4f4; white surfaces with
    10px radius and soft shadow; #333 header/footer bands; teal
-   accent #54dbc2 with darker teal #1f8f7c; gray scale
+   highlight #54dbc2 for heading marker lines, main colour
+   #0000ff for foreground accents; gray scale
    #333 / #555 / #777 / #ddd. Light only, as on the main site. */
 
 :root {
   --bg: #f4f4f4;
   --surface: #ffffff;
   --surface2: #f7fefe;
-  --surface3: #eafaf7;
+  --surface3: #e0e0ff;
   --border: #dddddd;
   --border2: rgba(0,0,0,0.08);
   --text: #333333;
@@ -29,7 +30,7 @@
   --warn-bg: #fff3cd;
   --fail: #8b2222;
   --fail-bg: #fce8e8;
-  --accent: #1f8f7c;
+  --accent: #0000ff;
   --accent-bright: #54dbc2;
   --radius: 10px;
   --radius-sm: 6px;
@@ -496,7 +497,7 @@ input[type=range]::-moz-range-thumb {
   border-radius: 999px;
   border: none;
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
-  background: #333;
+  background: #0000ff;
   color: #fff;
   font-family: var(--sans);
   font-size: 14px;
@@ -505,7 +506,7 @@ input[type=range]::-moz-range-thumb {
   white-space: nowrap;
   transition: background-color 0.3s;
 }
-.calc-btn:hover { background: #555; }
+.calc-btn:hover { background: #3333ff; }
 .calc-btn::after {
   content: "";
   width: 9px; height: 9px;
@@ -1084,6 +1085,7 @@ const I18N = {
     ],
     simNames: ['Protanopia', 'Deuteranopia', 'Tritanopia', 'Achromatopsia'],
     dcLabels: ['Main / White', 'Main / Bg', 'Accent / White', 'Main / Accent'],
+    dcThr: '(threshold: {v})',
     settingsTitle: 'Settings',
     settingsBgLabel: 'Background colors',
     settingsLightBgLabel: 'Page background',
@@ -1148,6 +1150,7 @@ const I18N = {
     ],
     simNames: ['第1色覚(赤弱)', '第2色覚(緑弱)', '第3色覚(青弱)', '全色盲'],
     dcLabels: ['メイン / 白', 'メイン / 背景', 'アクセント / 白', 'メイン / アクセント'],
+    dcThr: '(閾値: {v})',
     settingsTitle: '設定',
     settingsBgLabel: '背景色',
     settingsLightBgLabel: 'ページの背景',
@@ -1161,6 +1164,10 @@ const I18N = {
 // State
 // ══════════════════════════════════════════════
 const DEFS = { H:168, AH:348, MS:72, MV:42, AS:80, AV:34, Thr:3.0 };
+// Contrast-ratio thresholds of conditions c1..c4, in dcLabels order.
+// Single definition: evalPoint judges against these and the judge board
+// prints them next to each value.
+const CR_THRS = [4.5, 4.5, 4.5, 3.0];
 const BG = '#F0F7F5', W = '#FFFFFF';
 const RES_M = 50, RES_A = 50;
 const DEFAULT_LIGHT_BG = '#f4f4f4';
@@ -1307,8 +1314,8 @@ function evalPoint(mH, mS, mV, aH, aS, aV, checked, thr) {
     return { smH: rgb2hex(...sm), saH: rgb2hex(...sa), ratio: cratio(rgb2hex(...sm), rgb2hex(...sa)) };
   });
   const scores = [
-    cratio(mHex, W) >= 4.5, cratio(mHex, BG) >= 4.5,
-    cratio(aHex, W) >= 4.5, cratio(mHex, aHex) >= 3.0,
+    cratio(mHex, W) >= CR_THRS[0], cratio(mHex, BG) >= CR_THRS[1],
+    cratio(aHex, W) >= CR_THRS[2], cratio(mHex, aHex) >= CR_THRS[3],
     ...simData.map(d => d.ratio >= thr),
   ];
   let pass = 0, total = 0;
@@ -1534,10 +1541,10 @@ function updateJudge() {
   }).join('');
 
   const crVals = [res.crMW, res.crMBG, res.crAW, res.crMA];
-  const crThrs = [4.5, 4.5, 4.5, 3.0];
+  const crThrs = CR_THRS;
   const dcHtml = crVals.map((v, i) =>
     `<div class="dc"><div class="dc-num">${f2(v)} <span class="badge ${bw(v, crThrs[i])}">${v >= crThrs[i] ? 'OK' : 'NG'}</span></div>
-    <div class="dc-lbl">${t.dcLabels[i]}</div>${checked[i] ? '' : '<div class="excluded-mask"></div>'}</div>`
+    <div class="dc-lbl">${t.dcLabels[i]} <span style="font-size:10px;">${t.dcThr.replace('{v}', crThrs[i].toFixed(1))}</span></div>${checked[i] ? '' : '<div class="excluded-mask"></div>'}</div>`
   ).join('');
 
   document.getElementById('judgeCard').innerHTML = `
