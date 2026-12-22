@@ -368,7 +368,7 @@ header {
 .container {
   max-width: 1080px;
   margin: 0 auto;
-  padding: 20px 1.5rem 4rem;
+  padding: 20px 1.5rem 20px;
 }
 .hero {
   background: var(--surface);
@@ -408,6 +408,9 @@ header {
 }
 
 /* ── Card (same surface as the main site's sections) ── */
+.container > .card:last-child {
+  margin-bottom: 0;
+}
 .card {
   background: var(--surface);
   border-radius: var(--radius);
@@ -1150,8 +1153,8 @@ const I18N = {
     subSim: 'Color vision simulation ratio',
     threshold: 'Threshold',
     excludedNote: '* = excluded from constraint (does not affect result)',
-    okRegionNone: 'No OK region',
-    mapHint: 'Move the main color point to display the accent color (S, V) region (OK region) satisfying the constraints for the current main color (H, S, V).\nClick "Calculate main map" to display the region of main (S, V) values where valid accent color (S, V) solutions exist at the current H.',
+    okRegionNone: 'No matching region',
+    mapHint: 'Move the main color point to display the accent color (S, V) region (matching region) satisfying the constraints for the current main color (H, S, V).\nClick "Calculate main map" to display the region of main (S, V) values where valid accent color (S, V) solutions exist at the current H.',
     judgeGood: 'Good',
     clist: [
       { id:'c1', label:'Main / White (AA)',        detail:'Contrast ratio ≥ 4.5' },
@@ -1220,8 +1223,8 @@ const I18N = {
     subSim: '色覚シミュレーション比',
     threshold: '閾値',
     excludedNote: '* = 制約条件から除外中(判定に影響しない)',
-    okRegionNone: 'OK 領域なし',
-    mapHint: 'メインカラーの点を移動させると、そのメインカラーの(H, S, V)に対して制約条件を満たすアクセントカラーの(S, V)の組がOK領域として表示されます。\n「メインマップを計算する」のボタンを押すと、現状のHにおいてアクセントカラーの(S, V)の組に解が存在するメイン(S, V)の領域を表示できます。',
+    okRegionNone: '該当領域なし',
+    mapHint: 'メインカラーの点を移動させると、そのメインカラーの(H, S, V)に対して制約条件を満たすアクセントカラーの(S, V)の組が該当領域として表示されます。\n「メインマップを計算する」のボタンを押すと、現状のHにおいてアクセントカラーの(S, V)の組に解が存在するメイン(S, V)の領域を表示できます。',
     judgeGood: '良好',
     clist: [
       { id:'c1', label:'メイン / 白 (AA)',     detail:'コントラスト比 ≥ 4.5' },
