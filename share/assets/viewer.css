@@ -235,9 +235,10 @@ html[lang="en"] .sv-card > h2::after,
 
 .sv-button {
     display: inline-block;
-    padding: 8px 20px;
+    padding: 10px 26px;
     border: none;
-    border-radius: 4px;
+    border-radius: 999px; /* pill shape: height from the font size, width fits the label */
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); /* pressable buttons carry a shadow */
     background-color: var(--teal);
     color: #fff;
     font: inherit;
@@ -356,17 +357,16 @@ html[lang="en"] .sv-card > h2::after,
     font: inherit;
     text-align: left;
     color: var(--text);
-    background-color: var(--teal-tint);
-    border: none;
-    border-left: 4px solid var(--teal);
+    background-color: var(--card-bg); /* same background as the board, as on the site's tool card */
+    border: 1px solid var(--border); /* selectable: grey border and shadow */
     border-radius: 6px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
     cursor: pointer;
     transition: box-shadow 0.2s, background-color 0.2s;
 }
 
 .sv-entry:hover:not(:disabled) {
-    background-color: #eafaf7;
+    background-color: var(--card-bg);
     box-shadow: 0 3px 8px rgba(0, 0, 0, 0.1);
 }
 
