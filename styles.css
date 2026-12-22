@@ -87,12 +87,12 @@ section h2::after {
 
 /* Adjust the position of the decorative line for Japanese language */
 .lang-ja section h2::after {
-    bottom: 4px; /* Tuned by pixel measurement: the line's top edge sits on the Latin baseline */
+    bottom: calc(0.0417em + 3px); /* Font-size relative: (4px - 3px padding) / 24px = 0.0417em, so the line follows the heading size */
 }
 
 /* Adjust the position of the decorative line for English language */
 .lang-en section h2::after {
-    bottom: 1px; /* Same baseline as the Japanese pages; the 3px difference is the h2 padding-bottom */
+    bottom: calc(0.0417em + 0px); /* Same baseline as the Japanese pages; the 3px difference is the h2 padding-bottom */
 }
 
 /* Styling for the h2 header in the contact section */
@@ -422,6 +422,12 @@ header button:hover {
         margin: 20px 10px; /* Add margin to the top and bottom, reduce horizontal margins */
     }
 
+    /* Narrow screens: boards take the small-board horizontal space */
+    section {
+        padding-left: 20px; /* Reduce the board's horizontal padding */
+        padding-right: 20px; /* Reduce the board's horizontal padding */
+    }
+
     /* Hide the navigation on small screens */
     nav {
         display: none; /* Hide it */
@@ -686,4 +692,12 @@ header button:hover {
     margin-top: 6px; /* Small gap under the button row */
     margin-bottom: 9px; /* With the group's 20px bottom padding, the gap below the list matches the 30px gap above it (this selector outranks the generic section ol rule) */
     padding-left: 15.5px; /* Tuned so the enumerate number's left edge sits 40px from the box border, matching the box's own side margin */
+}
+
+/* Narrow screens: the tool card takes the small-board horizontal space */
+@media (max-width: 768px) {
+    .tool-card {
+        padding-left: 20px;
+        padding-right: 20px;
+    }
 }
