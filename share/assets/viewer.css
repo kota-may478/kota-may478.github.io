@@ -25,10 +25,10 @@
     --muted: #6e6e6e;
     --border: #dddddd;
     --teal: #54dbc2; /* highlight colour: heading underline and focus rings */
-    --main: #54dbc2; /* main colour my_bianchi: foreground accents and button ground */
-    --main-hover: #48bda7; /* hover ground for main-colour buttons */
-    --main-text: #2f7a6c; /* dark derivative of my_bianchi, for text/icons on white */
-    --main-tint: #e0f9f4; /* main colour lightened for backgrounds */
+    --main: #1f8f7a; /* main colour my_bianchi: foreground accents and button ground */
+    --main-hover: #1a7565; /* hover ground for main-colour buttons */
+    --main-text: #1f8f7a; /* dark derivative of my_bianchi, for text/icons on white */
+    --main-tint: #d7ebe7; /* main colour lightened for backgrounds */
     --danger: #bf4949; /* my_r */
     --code-bg: #f2f2f2;
     --card-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
@@ -129,6 +129,109 @@ body {
 
 .sv-nav-button:hover {
     background-color: var(--bar-hover);
+}
+
+
+/* --- hamburger menu (same construction as the site's other pages) --- */
+.sv-hb {
+    width: 40px;
+    height: 40px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 0;
+}
+
+.sv-hb span {
+    display: block;
+    width: 22px;
+    height: 2px;
+    background: var(--bar-fg);
+}
+
+.sv-menu-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(255, 255, 255, 0.7);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+    z-index: 19000;
+}
+
+.sv-menu-overlay.open {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.sv-menu {
+    position: fixed;
+    top: 0;
+    right: -230px;
+    width: 230px;
+    height: 100vh;
+    background: #333;
+    transition: right 0.3s;
+    z-index: 20000;
+    padding-top: 20px;
+    box-sizing: border-box;
+}
+
+.sv-menu.open {
+    right: 0;
+}
+
+.sv-menu a {
+    display: block;
+    box-sizing: content-box;
+    color: #fff;
+    height: 40px;
+    line-height: 40px;
+    text-decoration: none;
+    padding: 10px 20px;
+    padding-left: 40px;
+    cursor: pointer;
+    transition: background-color 0.3s;
+    font-size: 14px;
+}
+
+.sv-menu a:hover {
+    background: #555;
+}
+
+.sv-menu-close {
+    position: absolute;
+    top: 20px;
+    left: -56px;
+    width: 40px;
+    height: 40px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+}
+
+.sv-menu-close::before,
+.sv-menu-close::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 24px;
+    height: 2px;
+    background: #232323;
+}
+
+.sv-menu-close::before {
+    transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.sv-menu-close::after {
+    transform: translate(-50%, -50%) rotate(-45deg);
 }
 
 /* --- footer ------------------------------------------------------------------- */
@@ -246,11 +349,11 @@ html[lang="en"] .sv-card > h2::after,
 .sv-button {
     display: inline-block;
     padding: 10px 26px;
-    border: none;
+    border: 1px solid #dddddd;
     border-radius: 999px; /* pill shape: height from the font size, width fits the label */
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); /* pressable buttons carry a shadow */
     background-color: var(--main);
-    color: #232323;
+    color: #ffffff;
     font: inherit;
     font-size: 0.95rem;
     font-weight: bold;
@@ -320,7 +423,7 @@ html[lang="en"] .sv-card > h2::after,
 }
 
 .sv-check input {
-    accent-color: var(--main);
+    accent-color: var(--main-text);
 }
 
 .sv-error {
