@@ -524,10 +524,10 @@ header button:hover {
     padding: 16px 20px;
     background-color: #ffffff; /* Same white as the other cards (sections) on the top page */
     /* Border adopted from the judge board of Color Explorer
-       (1px solid my_gl #f2f2f2, with the same 6px corner radius).
+       (1px solid #dddddd, with the same 6px corner radius).
        No shadow: the card carries a chevron, and a pressable element
        gets either a shadow or a chevron, never both. */
-    border: 1px solid #f2f2f2;
+    border: 1px solid #dddddd;
     border-radius: 6px;
     color: inherit;
     text-decoration: none;
@@ -571,7 +571,7 @@ header button:hover {
     flex: none;
     width: 24px;
     height: 24px;
-    fill: #3f3fe0;
+    fill: #54dbc2;
 }
 
 /* Styling for responsive video embeds */
@@ -611,7 +611,7 @@ header button:hover {
 
 /* Achievements: one rounded box per category, opened by its button */
 .achievement-group {
-    border: 1px solid #f2f2f2; /* Light gray border (my_gl), same as the tool card */
+    border: 1px solid #dddddd; /* Border colour #dddddd, same as the tool card */
     border-radius: 10px; /* Rounded corners, same as the sections */
     /* No shadow: the toggle carries a chevron, and a pressable element
        gets either a shadow or a chevron, never both. */
@@ -660,7 +660,7 @@ header button:hover {
     flex: none; /* Keep the chevron size fixed */
     width: 20px; /* Chevron size */
     height: 20px; /* Chevron size */
-    fill: #3f3fe0; /* Same main colour as the tool card chevron */
+    fill: #54dbc2; /* Same main colour as the tool card chevron */
     margin-left: auto; /* Push the chevron to the right edge */
     transition: transform 0.2s; /* Rotate smoothly when opening */
 }
