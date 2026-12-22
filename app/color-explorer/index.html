@@ -10,7 +10,7 @@
    Arial throughout; page background my_gl #f2f2f2; white surfaces
    with 10px radius and soft shadow; my_k #232323 header/footer
    bands; highlight and main colour my_bianchi #54dbc2 for heading
-   marker lines (the dark derivative #2f7a6c where it carries text
+   marker lines (the dark derivative #1f8f7a where it carries text
    on light grounds), accent colour my_b #3f3fe0; text my_k #232323,
    secondary text my_gd #6e6e6e and static borders #dddddd.
    Light only, as on the main site. */
@@ -19,21 +19,21 @@
   --bg: #f2f2f2;
   --surface: #ffffff;
   --surface2: #f2f2f2;
-  --surface3: #e0f9f4;
+  --surface3: #d7ebe7;
   --border: #dddddd;
   --border2: #dddddd;
   --text: #232323;
   --text2: #6e6e6e;
   --text3: #6e6e6e;
-  --ok: #2f7a6c;
-  --ok-bg: #e0f9f4;
+  --ok: #1f8f7a;
+  --ok-bg: #d7ebe7;
   --map-ok: #0a8f5c;
   --warn: #bf4949;
   --warn-bg: #f5d7d7;
   --fail: #bf4949;
   --fail-bg: #f5d7d7;
   --accent: #3f3fe0;
-  --main-ink: #2f7a6c;
+  --main-ink: #1f8f7a;
   --accent-bright: #54dbc2;
   --radius: 10px;
   --radius-sm: 6px;
@@ -587,7 +587,7 @@ input[type=range]::-moz-range-thumb {
   white-space: nowrap;
   transition: background-color 0.3s;
 }
-.calc-btn:hover { background: #e0f9f4; }
+.calc-btn:hover { background: #d7ebe7; }
 .calc-btn::after {
   content: "";
   width: 9px; height: 9px;
@@ -662,7 +662,7 @@ input[type=range]::-moz-range-thumb {
   margin-top: 3px;
   flex-shrink: 0;
   width: 14px; height: 14px;
-  accent-color: var(--accent);
+  accent-color: #1f8f7a;
   cursor: pointer;
 }
 .clbl { font-size: 14px; color: var(--text); line-height: 1.4; }
@@ -693,7 +693,7 @@ input[type=range]::-moz-range-thumb {
   transition: all .15s;
 }
 .thr-hint:hover { background: var(--surface3); color: var(--text2); }
-.thr-hint.active { background: var(--ok-bg); color: var(--ok); border-color: rgba(47,122,108,.3); }
+.thr-hint.active { background: var(--ok-bg); color: var(--ok); border-color: rgba(31,143,122,.3); }
 
 /* ── Hue bar ── */
 .hue-bar-wrap { padding: 0 8px; }
