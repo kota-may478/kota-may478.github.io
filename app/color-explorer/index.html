@@ -293,7 +293,7 @@ header {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 6.8px;
+  bottom: 9.8px;
   height: 6px;
   background-color: var(--accent-bright);
   z-index: -1;
@@ -395,7 +395,7 @@ header {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 5.7px; /* pixel-measured: the line's top edge sits on the Latin baseline */
+  bottom: 7.2px; /* re-measured: the line's top edge sits on the Latin baseline */
   height: 6px;
   background-color: var(--accent-bright);
   z-index: -1;
@@ -403,7 +403,6 @@ header {
 .hero p {
   font-size: 16px;
   color: var(--text2);
-  max-width: 600px;
   line-height: 1.7;
 }
 
@@ -439,33 +438,12 @@ header {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 6.8px; /* pixel-measured: the line's top edge sits on the Latin baseline */
+  bottom: 9.8px; /* re-measured at 24px: the line's top edge sits on the Latin baseline */
   height: 6px;
   background-color: var(--accent-bright);
   z-index: -1;
 }
-/* Numbered board headings: the band covers the heading text only, not the
-   number. The number stays a plain text node and the band moves to the
-   inner span that holds the heading text. */
-.sec-label.num::after {
-  display: none;
-}
-.sec-label.num > span {
-  position: relative;
-  z-index: 0;
-  display: inline-block;
-  padding-bottom: 3px;
-}
-.sec-label.num > span::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 6.8px;
-  height: 6px;
-  background-color: var(--accent-bright);
-  z-index: -1;
-}
+/* Numbered board headings carry the band across the number as well. */
 .card-hdr {
   display: flex;
   align-items: center;
@@ -612,17 +590,10 @@ input[type=range]::-moz-range-thumb {
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
+  box-shadow: 0 4px 8px rgba(0,0,0,0.1);
   transition: background-color 0.3s;
 }
 .calc-btn:hover { background: #d0e7e3; }
-.calc-btn::after {
-  content: "";
-  width: 9px; height: 9px;
-  border-top: 2px solid currentColor;
-  border-right: 2px solid currentColor;
-  transform: rotate(45deg);
-  flex: none;
-}
 .calc-btn.running { background: #f2f2f2; color: var(--text3); cursor: default; }
 .calc-status {
   font-family: var(--sans);
@@ -715,7 +686,7 @@ input[type=range]::-moz-range-thumb {
   border-radius: 999px;
   background: var(--surface);
   color: var(--text3);
-  border: 1px solid transparent;
+  border: 1px solid #dddddd;
   cursor: pointer;
   transition: all .15s;
 }
@@ -1212,8 +1183,8 @@ const I18N = {
     hint30: '3.0 WCAG AA大 (推奨)',
     hint45: '4.5 WCAG AA',
     hint70: '7.0 WCAG AAA',
-    step1Title: 'メインカラーの H(色相)',
-    step2Title: 'アクセントカラーの H(色相)',
+    step1Title: 'メインカラーの H (色相)',
+    step2Title: 'アクセントカラーの H (色相)',
     step2Note: 'デフォルトは補色(+180°)。',
     setComp: '補色に設定',
     step3Title: 'メインカラーの S・V',
