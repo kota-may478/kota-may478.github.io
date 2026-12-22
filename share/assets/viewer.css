@@ -1,9 +1,9 @@
 /*
  * Share viewer styles. The look follows the main site (../../styles.css):
  * light grey page, dark #333 header and footer with a centred title and a row
- * of nav buttons, white rounded cards, teal (#54dbc2) heading underline and
- * "tool card" accents. The site stylesheet itself is not loaded so the two
- * stay independent.
+ * of nav buttons, white rounded cards, highlight (#54dbc2) heading underline
+ * and main-colour (#0000ff) accents. The site stylesheet itself is not loaded
+ * so the two stay independent.
  */
 
 /* Icon font used by KiCanvas (its upstream Google Fonts link is patched out). */
@@ -24,10 +24,11 @@
     --text: #222222;
     --muted: #555555;
     --border: #dddddd;
-    --teal: #54dbc2;
-    --teal-hover: #3cbfab;
-    --teal-text: #1f8f7c; /* teal dark enough for text/icons on white */
-    --teal-tint: #f7fefe;
+    --teal: #54dbc2; /* highlight colour: heading underline and focus rings */
+    --main: #0000ff; /* main colour: foreground accents and button ground */
+    --main-hover: #3333ff; /* hover ground for main-colour buttons */
+    --main-text: #0000ff; /* main colour for text/icons on white */
+    --main-tint: #e0e0ff; /* main colour lightened for backgrounds */
     --danger: #c0392b;
     --code-bg: #f2f4f4;
     --card-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
@@ -239,7 +240,7 @@ html[lang="en"] .sv-card > h2::after,
     border: none;
     border-radius: 999px; /* pill shape: height from the font size, width fits the label */
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); /* pressable buttons carry a shadow */
-    background-color: var(--teal);
+    background-color: var(--main);
     color: #fff;
     font: inherit;
     font-size: 0.95rem;
@@ -249,7 +250,7 @@ html[lang="en"] .sv-card > h2::after,
 }
 
 .sv-button:hover {
-    background-color: var(--teal-hover);
+    background-color: var(--main-hover);
 }
 
 .sv-button:disabled {
@@ -310,7 +311,7 @@ html[lang="en"] .sv-card > h2::after,
 }
 
 .sv-check input {
-    accent-color: var(--teal-hover);
+    accent-color: var(--main);
 }
 
 .sv-error {
@@ -382,7 +383,7 @@ html[lang="en"] .sv-card > h2::after,
     font-style: normal;
     line-height: 1;
     font-feature-settings: "liga";
-    color: var(--teal-text);
+    color: var(--main-text);
 }
 
 .sv-entry-icon {
@@ -484,7 +485,7 @@ html[lang="en"] .sv-card > h2::after,
 }
 
 .sv-readme a {
-    color: var(--teal-text);
+    color: var(--main-text);
 }
 
 .sv-readme img {
@@ -505,7 +506,7 @@ html[lang="en"] .sv-card > h2::after,
 }
 
 .sv-readme th {
-    background: var(--teal-tint);
+    background: var(--main-tint);
 }
 
 .sv-readme code {
@@ -531,9 +532,9 @@ html[lang="en"] .sv-card > h2::after,
 .sv-readme blockquote {
     margin: 1em 0;
     padding: 12px 20px;
-    border-left: 4px solid var(--teal);
+    border-left: 4px solid var(--main);
     border-radius: 6px;
-    background: var(--teal-tint);
+    background: var(--main-tint);
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
     color: var(--muted);
 }
