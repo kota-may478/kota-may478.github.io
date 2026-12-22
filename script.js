@@ -188,3 +188,14 @@ function waitForMenuToClose(callback) {
         });
     }
 }
+
+// Achievements: expand / collapse each category box on the home pages
+document.querySelectorAll('.achievement-toggle').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        const group = btn.closest('.achievement-group');
+        const body = group.querySelector('.achievement-body');
+        const open = btn.getAttribute('aria-expanded') === 'true';
+        btn.setAttribute('aria-expanded', String(!open));
+        body.hidden = open;
+    });
+});
