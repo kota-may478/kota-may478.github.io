@@ -532,7 +532,7 @@ header button:hover {
 }
 
 .tool-card:focus-visible {
-    outline: 2px solid #54dbc2;
+    outline: 2px solid #1f8f7a;
     outline-offset: 2px;
 }
 
@@ -554,9 +554,9 @@ header button:hover {
 
 .tool-card-chevron {
     flex: none;
-    width: 24px;
-    height: 24px;
-    fill: #54dbc2;
+    width: 30px;
+    height: 30px;
+    fill: #1f8f7a;
 }
 
 /* Styling for responsive video embeds */
@@ -643,15 +643,24 @@ header button:hover {
 
 .achievement-chevron {
     flex: none; /* Keep the chevron size fixed */
-    width: 20px; /* Chevron size */
-    height: 20px; /* Chevron size */
-    fill: #54dbc2; /* Same main colour as the tool card chevron */
+    width: 26px; /* Chevron size */
+    height: 26px; /* Chevron size */
+    fill: #1f8f7a; /* Same main colour as the tool card chevron */
     margin-left: auto; /* Push the chevron to the right edge */
     transition: transform 0.2s; /* Rotate smoothly when opening */
 }
 
 .achievement-toggle[aria-expanded="true"] .achievement-chevron {
     transform: rotate(90deg); /* Point down while the box is open */
+}
+
+.achievement-body {
+    /* When the box opens, a line appears where the closed box's bottom
+       edge was (10px below the heading row, the closed state's bottom
+       padding), spanning the full width between the side borders. */
+    border-top: 1px solid #dddddd;
+    margin: 10px -20px 0;
+    padding: 0 20px;
 }
 
 .achievement-body ol {
