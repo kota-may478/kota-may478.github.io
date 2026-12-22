@@ -9,14 +9,15 @@
 /* Design aligned with kota-fujimoto.com (styles.css):
    Arial throughout; page background #f4f4f4; white surfaces with
    10px radius and soft shadow; #333 header/footer bands; teal
-   accent #54dbc2 with darker teal #1f8f7c; gray scale
+   highlight #54dbc2 for heading marker lines, main colour
+   #007d66 for foreground accents; gray scale
    #333 / #555 / #777 / #ddd. Light only, as on the main site. */
 
 :root {
   --bg: #f4f4f4;
   --surface: #ffffff;
   --surface2: #f7fefe;
-  --surface3: #eafaf7;
+  --surface3: #d3f5ef;
   --border: #dddddd;
   --border2: rgba(0,0,0,0.08);
   --text: #333333;
@@ -27,9 +28,9 @@
   --ok-mid: #1f8f7c;
   --warn: #856404;
   --warn-bg: #fff3cd;
-  --fail: #8b2222;
-  --fail-bg: #fce8e8;
-  --accent: #1f8f7c;
+  --fail: #52000f;
+  --fail-bg: #f5d7dd;
+  --accent: #007d66;
   --accent-bright: #54dbc2;
   --radius: 10px;
   --radius-sm: 6px;
@@ -54,7 +55,7 @@ header {
   background: #333;
   color: #fff;
   padding: 0 1.5rem;
-  height: 56px;
+  min-height: 64px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -66,10 +67,12 @@ header {
 }
 .logo {
   font-family: var(--sans);
-  font-size: 14px;
+  font-size: clamp(16px, 4.5vw, 32px);
   font-weight: 700;
   color: #fff;
-  /* Centered in the header, like the title on the main site */
+  /* Centered in the header, like the title on the main site.
+     Size matches the top page header title (h1: Arial bold at 2em = 32px);
+     the clamp only shrinks it on narrow screens so the long title fits. */
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
@@ -81,9 +84,6 @@ header {
   gap: 8px;
   flex-shrink: 0;
   margin-left: auto;
-}
-@media (max-width: 600px) {
-  .logo { font-size: 12px; }
 }
 .header-tag {
   font-family: var(--sans);
@@ -97,7 +97,7 @@ header {
   width: 32px; height: 32px;
   border-radius: 0;
   border: none;
-  background: #555;
+  background: transparent;
   color: #fff;
   padding: 5px 10px;
   font-size: 13.3333px;
@@ -110,7 +110,7 @@ header {
   user-select: none;
   -webkit-user-select: none;
 }
-.icon-btn:hover { background: #777; }
+.icon-btn:hover { background: #555; }
 .icon-btn:active { transform: scale(.92); }
 .lang-btn {
   font-family: var(--sans);
@@ -118,19 +118,19 @@ header {
   padding: 5px 10px;
   border-radius: 0;
   border: none;
-  background: #555;
+  background: transparent;
   color: #fff;
   cursor: pointer;
   transition: background-color 0.3s;
   white-space: nowrap;
 }
-.lang-btn:hover { background: #777; }
+.lang-btn:hover { background: #555; }
 .home-btn {
   font-family: var(--sans);
   font-size: 12px;
   padding: 5px 10px;
   border: none;
-  background: #555;
+  background: transparent;
   color: #fff;
   cursor: pointer;
   transition: background-color 0.3s;
@@ -138,7 +138,24 @@ header {
   text-decoration: none;
   flex-shrink: 0;
 }
-.home-btn:hover { background: #777; }
+.home-btn:hover { background: #555; }
+
+/* Hamburger trigger for the settings menu: three white bars,
+   the same construction as the top page's #hamburger-icon */
+#settingsBtn {
+  flex-direction: column;
+  gap: 5px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+}
+#settingsBtn .hb-line {
+  display: block;
+  width: 24px;
+  height: 3px;
+  background: #fff;
+  flex-shrink: 0;
+}
 
 /* ── Settings panel ── */
 .settings-overlay {
@@ -153,7 +170,8 @@ header {
 .settings-overlay.open { display: flex; }
 .settings-panel {
   position: relative;
-  background: var(--surface);
+  background: #333;
+  color: #fff;
   border-left: 1px solid var(--border);
   width: 300px;
   max-width: 92vw;
@@ -167,9 +185,9 @@ header {
 }
 .settings-panel h2 {
   font-family: var(--sans);
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
-  color: var(--text);
+  color: #fff;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -195,9 +213,9 @@ header {
 .settings-panel h2 button:hover { background: #777; }
 .settings-section-title {
   font-family: var(--sans);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
-  color: var(--text);
+  color: #fff;
   margin-bottom: 8px;
 }
 .settings-row {
@@ -209,8 +227,8 @@ header {
 }
 .settings-row:last-child { margin-bottom: 0; }
 .settings-row label {
-  font-size: 12px;
-  color: var(--text2);
+  font-size: 14px;
+  color: #ddd;
   flex: 1;
 }
 .color-picker-wrap {
@@ -293,7 +311,7 @@ html[lang="en"] .hero h1::after {
   bottom: 1px;
 }
 .hero p {
-  font-size: 14px;
+  font-size: 16px;
   color: var(--text2);
   max-width: 600px;
   line-height: 1.7;
@@ -310,10 +328,13 @@ html[lang="en"] .hero h1::after {
 .card-sm {
   padding: .85rem 1rem;
   margin-top: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
 }
 .sec-label {
   font-family: var(--sans);
-  font-size: 13px;
+  font-size: 20px;
   font-weight: 700;
   color: var(--text);
   margin-bottom: 8px;
@@ -342,51 +363,7 @@ html[lang="en"] .sec-label::after {
   justify-content: space-between;
   margin-bottom: 6px;
 }
-.card-title { font-size: 13px; font-weight: 500; color: var(--text); }
-
-/* ── Step label ── */
-.step-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 20px 0 8px;
-}
-.step-num {
-  width: 22px; height: 22px;
-  border-radius: 50%;
-  background: var(--ok-mid);
-  color: #fff;
-  font-family: var(--sans);
-  font-size: 10px;
-  font-weight: 500;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.step-title {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text2);
-  position: relative;
-  z-index: 0;
-  display: inline-block;
-  padding-bottom: 3px;
-}
-/* Marker line under the step heading, same construction as section h2 on the main site */
-.step-title::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 5px;
-  height: 6px;
-  background-color: var(--accent-bright);
-  z-index: -1;
-}
-html[lang="en"] .step-title::after {
-  bottom: 1px;
-}
+.card-title { font-size: 16px; font-weight: 500; color: var(--text); }
 
 /* ── Sliders & Controls ── */
 .slider-row {
@@ -398,7 +375,7 @@ html[lang="en"] .step-title::after {
 .slider-row:last-child { margin-bottom: 0; }
 .slider-row label {
   font-family: var(--sans);
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text2);
   width: 16px;
   flex-shrink: 0;
@@ -430,10 +407,11 @@ input[type=range]::-moz-range-thumb {
   background: var(--text);
   cursor: pointer;
   border: 2px solid var(--surface);
+  box-shadow: 0 1px 4px rgba(0,0,0,.2);
 }
 .sval {
   font-family: var(--sans);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--text);
   width: 36px;
@@ -444,7 +422,7 @@ input[type=range]::-moz-range-thumb {
 .sval:hover { color: var(--accent); text-decoration: underline; text-decoration-style: dashed; }
 .sval-input {
   font-family: var(--sans);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--text);
   width: 36px;
@@ -461,9 +439,10 @@ input[type=range]::-moz-range-thumb {
 .sval-input::-webkit-outer-spin-button { -webkit-appearance: none; }
 .sb {
   width: 26px; height: 26px;
-  border-radius: var(--radius-sm);
+  border-radius: 50%;
   border: 1px solid var(--border);
-  background: var(--surface2);
+  background: var(--surface);
+  box-shadow: 0 2px 4px rgba(0,0,0,.15);
   color: var(--text);
   font-size: 11px;
   cursor: pointer;
@@ -476,13 +455,14 @@ input[type=range]::-moz-range-thumb {
   touch-action: none;
   transition: background .1s;
 }
-.sb:hover { background: var(--surface3); }
+.sb:hover { background: var(--surface); filter: brightness(.97); }
 .sb:active { transform: scale(.92); }
 .rb {
   width: 26px; height: 26px;
-  border-radius: var(--radius-sm);
+  border-radius: 50%;
   border: 1px solid var(--border);
-  background: var(--surface2);
+  background: var(--surface);
+  box-shadow: 0 2px 4px rgba(0,0,0,.15);
   color: var(--text3);
   font-size: 14px;
   cursor: pointer;
@@ -492,10 +472,10 @@ input[type=range]::-moz-range-thumb {
   flex-shrink: 0;
   transition: background .1s, color .1s;
 }
-.rb:hover { background: var(--surface3); color: var(--text); }
+.rb:hover { background: var(--surface); filter: brightness(.97); color: var(--text); }
 .rb:active { transform: scale(.92); }
 .link-btn {
-  font-size: 11px;
+  font-size: 12px;
   font-family: var(--sans);
   color: var(--text3);
   background: none;
@@ -512,20 +492,29 @@ input[type=range]::-moz-range-thumb {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 0 18px;
-  height: 36px;
-  border-radius: 0;
+  padding: 0 22px;
+  height: 40px;
+  border-radius: 999px;
   border: none;
-  background: #333;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+  background: #007d66;
   color: #fff;
   font-family: var(--sans);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
   transition: background-color 0.3s;
 }
-.calc-btn:hover { background: #555; }
+.calc-btn:hover { background: #009e81; }
+.calc-btn::after {
+  content: "";
+  width: 9px; height: 9px;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  transform: rotate(45deg);
+  flex: none;
+}
 .calc-btn.running { background: #ddd; color: var(--text3); cursor: default; }
 .calc-status {
   font-family: var(--sans);
@@ -537,7 +526,7 @@ input[type=range]::-moz-range-thumb {
 .badge {
   display: inline-block;
   font-family: var(--sans);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
   padding: 2px 8px;
   border-radius: var(--radius-sm);
@@ -545,9 +534,9 @@ input[type=range]::-moz-range-thumb {
 .badge.pass { background: var(--ok-bg); color: var(--ok); }
 .badge.warn { background: var(--warn-bg); color: var(--warn); }
 .badge.fail { background: var(--fail-bg); color: var(--fail); }
-.ok-badge { font-family: var(--sans); font-size: 11px; font-weight: 500; padding: 2px 9px; border-radius: var(--radius-sm); background: var(--ok-bg); color: var(--ok); }
-.ng-badge { font-family: var(--sans); font-size: 11px; font-weight: 500; padding: 2px 9px; border-radius: var(--radius-sm); background: var(--fail-bg); color: var(--fail); }
-.pending-badge { font-family: var(--sans); font-size: 11px; font-weight: 500; padding: 2px 9px; border-radius: var(--radius-sm); background: var(--bg); color: var(--text3); }
+.ok-badge { font-family: var(--sans); font-size: 12px; font-weight: 500; padding: 2px 9px; border-radius: var(--radius-sm); background: var(--ok-bg); color: var(--ok); }
+.ng-badge { font-family: var(--sans); font-size: 12px; font-weight: 500; padding: 2px 9px; border-radius: var(--radius-sm); background: var(--fail-bg); color: var(--fail); }
+.pending-badge { font-family: var(--sans); font-size: 12px; font-weight: 500; padding: 2px 9px; border-radius: var(--radius-sm); background: var(--bg); color: var(--text3); }
 
 /* ── Two-col layout ── */
 .row2 {
@@ -558,6 +547,7 @@ input[type=range]::-moz-range-thumb {
 }
 @media (max-width: 600px) {
   .row2 { grid-template-columns: 1fr; }
+  .row2 > .card { margin-bottom: 0; }
   .card { padding: 20px; }
   .hero { padding: 20px 24px; }
 }
@@ -585,8 +575,8 @@ input[type=range]::-moz-range-thumb {
   accent-color: var(--ok-mid);
   cursor: pointer;
 }
-.clbl { font-size: 12px; color: var(--text); line-height: 1.4; }
-.clbl span { font-size: 10px; color: var(--text3); display: block; font-family: var(--sans); }
+.clbl { font-size: 14px; color: var(--text); line-height: 1.4; }
+.clbl span { font-size: 12px; color: var(--text3); display: block; font-family: var(--sans); }
 
 /* ── Threshold ── */
 .thr-section {
@@ -595,18 +585,18 @@ input[type=range]::-moz-range-thumb {
   border-top: 1px solid var(--border2);
 }
 .thr-title {
-  font-size: 12px; font-weight: 500; color: var(--text); margin-bottom: 3px;
+  font-size: 14px; font-weight: 500; color: var(--text); margin-bottom: 3px;
   position: relative; z-index: 0; display: inline-block; padding-bottom: 3px;
 }
-.thr-desc { font-size: 11px; color: var(--text3); margin-bottom: 9px; font-family: var(--sans); }
+.thr-desc { font-size: 13px; color: var(--text3); margin-bottom: 9px; font-family: var(--sans); }
 .thr-row { display: flex; align-items: center; gap: 7px; }
 .thr-hints { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 .thr-hint {
   font-family: var(--sans);
-  font-size: 10px;
+  font-size: 12px;
   padding: 2px 9px;
-  border-radius: var(--radius-sm);
-  background: var(--surface2);
+  border-radius: 999px;
+  background: var(--surface);
   color: var(--text3);
   border: 1px solid transparent;
   cursor: pointer;
@@ -636,7 +626,6 @@ input[type=range]::-moz-range-thumb {
   flex: 1 1 260px;
   max-width: 340px;
 }
-#judgeMapCard canvas.map { cursor: default; }
 
 /* ── Map ── */
 .map-outer {
@@ -654,14 +643,14 @@ input[type=range]::-moz-range-thumb {
   flex-direction: column;
   justify-content: space-between;
   font-family: var(--sans);
-  font-size: 8px;
+  font-size: 10px;
   color: var(--text3);
 }
 .axis-s {
   display: flex;
   justify-content: space-between;
   font-family: var(--sans);
-  font-size: 8px;
+  font-size: 10px;
   color: var(--text3);
   padding: 0 1px;
   margin-bottom: 2px;
@@ -701,20 +690,20 @@ canvas.map {
   align-items: center;
   gap: 7px;
   font-family: var(--sans);
-  font-size: 10px;
+  font-size: 12px;
   color: var(--text3);
   margin-bottom: 4px;
 }
 .leg { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
-.map-note { font-family: var(--sans); font-size: 10px; color: var(--text3); margin-bottom: 5px; }
-.stale-note { font-family: var(--sans); font-size: 10px; color: var(--warn); margin-top: 4px; min-height: 15px; }
+.map-note { font-family: var(--sans); font-size: 12px; color: var(--text3); margin-bottom: 5px; }
+.stale-note { font-family: var(--sans); font-size: 12px; color: var(--warn); margin-top: 4px; min-height: 15px; }
 
 /* ── Map hint box ── */
 .map-hint-box {
   font-family: var(--sans);
-  font-size: 10px;
+  font-size: 12px;
   color: var(--text2);
-  background: var(--surface2);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 8px 10px;
@@ -735,7 +724,7 @@ canvas.map {
 }
 .hexlbl {
   font-family: var(--sans);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--text2);
   text-align: center;
@@ -755,20 +744,20 @@ canvas.map {
   padding: 5px 18px;
   border-radius: var(--radius-sm);
 }
-.judge-text { font-size: 13px; color: var(--text2); }
+.judge-text { font-size: 14px; color: var(--text2); }
 .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 8px; }
-.dc { border-radius: var(--radius-sm); padding: 8px 10px; border: 1px solid var(--border); background: var(--surface2); position: relative; }
+.dc { border-radius: var(--radius-sm); padding: 8px 10px; border: 1px solid var(--border); background: var(--surface); position: relative; }
 .dc-num { font-family: var(--sans); font-size: 15px; font-weight: 500; color: var(--text); }
-.dc-lbl { font-size: 10px; color: var(--text2); margin-top: 3px; }
+.dc-lbl { font-size: 12px; color: var(--text2); margin-top: 3px; }
 .sim-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 8px; }
 @media (max-width: 480px) { .sim-grid { grid-template-columns: 1fr; } }
 .sim-chip { border-radius: var(--radius-sm); padding: 8px 10px; border: 1px solid var(--border); background: var(--surface2); position: relative; }
-.sim-lbl { font-family: var(--sans); font-size: 10px; color: var(--text3); margin-bottom: 5px; }
+.sim-lbl { font-family: var(--sans); font-size: 12px; color: var(--text3); margin-bottom: 5px; }
 .sim-dots { display: flex; gap: 6px; align-items: center; }
 .sim-dot { width: 20px; height: 20px; border-radius: 4px; flex-shrink: 0; border: 1px solid var(--border2); }
 .sub-label {
   font-family: var(--sans);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--text3);
   margin: 14px 0 6px;
@@ -796,8 +785,6 @@ html[lang="en"] .thr-title::after {
 .excluded-mask { position: absolute; inset: 0; border-radius: var(--radius-sm); background: rgba(50,50,50,0.3); pointer-events: none; }
 
 /* ── Divider ── */
-.divider { height: 1px; background: var(--border); margin: 20px 0; }
-
 /* ── Footer (same band as the main site: #333, white text) ── */
 footer {
   text-align: center;
@@ -813,10 +800,7 @@ footer .fseg { white-space: nowrap; }
 
 /* ── Mobile: hide lang / version in header; PC calc btn ── */
 @media (max-width: 600px) {
-  #headerLangBtn,
   .header-tag { display: none; }
-  #settingsBtn { width: 33px; height: 33px; }
-  #settingsBtn svg { width: 20px; height: 20px; }
 }
 </style>
 </head>
@@ -859,8 +843,7 @@ footer .fseg { white-space: nowrap; }
     Color Explorer with Constraint
   </div>
   <div class="header-right">
-    <button class="lang-btn" id="headerLangBtn" title="Switch language">EN / JA</button>
-    <button class="icon-btn" id="settingsBtn" title="Settings"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 0 1-3.5-3.5 3.5 3.5 0 0 1 3.5-3.5 3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.92.07-1.08-.07-1.08 2.32-1.82c.21-.16.27-.46.13-.7l-2.2-3.81c-.13-.23-.42-.32-.65-.23l-2.73 1.1c-.57-.44-1.19-.81-1.86-1.07l-.42-2.91A.54.54 0 0 0 13.48 1h-4.4c-.27 0-.49.19-.53.45l-.42 2.91c-.67.26-1.28.63-1.86 1.07L3.54 4.33c-.24-.09-.52 0-.65.23L.69 8.37c-.14.24-.08.54.13.7L3.14 10.9c-.04.34-.07.68-.07 1.08s.03.74.07 1.08L.82 14.88c-.21.16-.27.46-.13.7l2.2 3.81c.13.23.42.32.65.23l2.73-1.1c.57.44 1.19.81 1.86 1.07l.42 2.91c.04.26.26.45.53.45h4.4c.27 0 .49-.19.53-.45l.42-2.91c.67-.26 1.28-.63 1.86-1.07l2.73 1.1c.24.09.52 0 .65-.23l2.2-3.81c.14-.24.08-.54-.13-.7l-2.32-1.82z"/></svg></button>
+    <button class="icon-btn" id="settingsBtn" title="Settings" aria-label="Settings"><span class="hb-line"></span><span class="hb-line"></span><span class="hb-line"></span></button>
   </div>
 </header>
 
@@ -871,18 +854,18 @@ footer .fseg { white-space: nowrap; }
   </div>
 
   <!-- Constraint conditions -->
-  <div class="sec-label" id="labelConstraints"></div>
   <div class="card">
+    <div class="sec-label" id="labelConstraints"></div>
     <div class="cbox-grid" id="cboxes"></div>
     <div class="thr-section">
       <div class="thr-title" id="thrTitle"></div>
       <div class="thr-desc" id="thrDesc"></div>
       <div class="thr-row">
-        <button class="sb" id="bThrm">&#8592;</button>
+        <button class="sb" id="bThrm"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
         <input type="range" id="slThr" min="1.0" max="7.0" value="3.0" step="0.1" style="flex:1;">
-        <button class="sb" id="bThrp">&#8594;</button>
+        <button class="sb" id="bThrp"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
         <span class="sval" id="vThr">3.0</span>
-        <button class="rb" id="rThr" title="Reset">&#8635;</button>
+        <button class="rb" id="rThr" title="Reset"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
       </div>
       <div class="thr-hints">
         <button class="thr-hint" id="hint10"></button>
@@ -894,34 +877,34 @@ footer .fseg { white-space: nowrap; }
   </div>
 
   <!-- Step 1: Main H -->
-  <div class="step-row"><span class="step-num">1</span><span class="step-title" id="step1Title"></span></div>
   <div class="card">
+    <div class="sec-label">1. <span id="step1Title"></span></div>
     <div class="slider-row">
       <label>H</label>
-      <button class="sb" id="bHm">&#8592;</button>
+      <button class="sb" id="bHm"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
       <div class="hue-slider-stack">
         <div class="hue-bar-wrap"><canvas class="hue-bar" id="hueBarM" width="600" height="14"></canvas></div>
-        <input type="range" id="slH" min="0" max="360" value="168" step="1">
+        <input type="range" id="slH" min="0" max="360" value="240" step="1">
       </div>
-      <button class="sb" id="bHp">&#8594;</button>
-      <span class="sval" id="vH">168</span>
-      <button class="rb" id="rH" title="Reset">&#8635;</button>
+      <button class="sb" id="bHp"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
+      <span class="sval" id="vH">240</span>
+      <button class="rb" id="rH" title="Reset"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
     </div>
   </div>
 
   <!-- Step 2: Accent H -->
-  <div class="step-row"><span class="step-num">2</span><span class="step-title" id="step2Title"></span></div>
   <div class="card">
+    <div class="sec-label">2. <span id="step2Title"></span></div>
     <div class="slider-row">
       <label>H</label>
-      <button class="sb" id="bAHm">&#8592;</button>
+      <button class="sb" id="bAHm"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
       <div class="hue-slider-stack">
         <div class="hue-bar-wrap"><canvas class="hue-bar" id="hueBarA" width="600" height="14"></canvas></div>
-        <input type="range" id="slAH" min="0" max="360" value="348" step="1">
+        <input type="range" id="slAH" min="0" max="360" value="60" step="1">
       </div>
-      <button class="sb" id="bAHp">&#8594;</button>
-      <span class="sval" id="vAH">348</span>
-      <button class="rb" id="rAH" title="Reset">&#8635;</button>
+      <button class="sb" id="bAHp"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
+      <span class="sval" id="vAH">60</span>
+      <button class="rb" id="rAH" title="Reset"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
     </div>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
       <span style="font-size:11px;color:var(--text3);font-family:var(--mono);" id="step2Note"></span>
@@ -932,8 +915,8 @@ footer .fseg { white-space: nowrap; }
   <!-- Step 3 & 4: S-V maps -->
   <div class="row2">
     <!-- Main SV -->
-    <div>
-      <div class="step-row" style="margin-top:0;"><span class="step-num">3</span><span class="step-title" id="step3Title"></span></div>
+    <div class="card">
+      <div class="sec-label">3. <span id="step3Title"></span></div>
       <div class="card-hdr">
         <div class="map-note" id="mapMNote1"></div>
         <div id="mainOkBadge"><span class="pending-badge" id="pendingBadgeM"></span></div>
@@ -945,8 +928,8 @@ footer .fseg { white-space: nowrap; }
         <div class="map-wrap">
           <canvas class="map" id="mapM" width="240" height="240"></canvas>
           <svg class="map-cursor-svg" id="cursorM" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">
-            <circle class="cursor-outer" id="cursorMOuter" cx="120" cy="120" r="4"/>
-            <circle class="cursor-inner" id="cursorMInner" cx="120" cy="120" r="1.5"/>
+            <circle class="cursor-outer" id="cursorMOuter" cx="239" cy="0" r="4"/>
+            <circle class="cursor-inner" id="cursorMInner" cx="239" cy="0" r="1.5"/>
           </svg>
         </div>
       </div>
@@ -955,21 +938,21 @@ footer .fseg { white-space: nowrap; }
         <div class="leg" style="background:#ddd;margin-left:8px;"></div><span id="legendNG1"></span>
       </div>
       <div class="stale-note" id="mainStale"></div>
-      <div class="card card-sm">
+      <div class="card-sm">
         <div class="slider-row">
           <label>S</label>
-          <button class="sb" id="bMSm">&#8592;</button>
-          <input type="range" id="slMS" min="0" max="100" value="72" step="1">
-          <button class="sb" id="bMSp">&#8594;</button>
-          <span class="sval" id="vMS">72</span>
-          <button class="rb" id="rM" title="Reset">&#8635;</button>
+          <button class="sb" id="bMSm"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
+          <input type="range" id="slMS" min="0" max="100" value="100" step="1">
+          <button class="sb" id="bMSp"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
+          <span class="sval" id="vMS">100</span>
+          <button class="rb" id="rM" title="Reset"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
         </div>
         <div class="slider-row">
           <label>V</label>
-          <button class="sb" id="bMVm">&#8592;</button>
-          <input type="range" id="slMV" min="0" max="100" value="42" step="1">
-          <button class="sb" id="bMVp">&#8594;</button>
-          <span class="sval" id="vMV">42</span>
+          <button class="sb" id="bMVm"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
+          <input type="range" id="slMV" min="0" max="100" value="100" step="1">
+          <button class="sb" id="bMVp"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
+          <span class="sval" id="vMV">100</span>
           <span style="width:26px;flex-shrink:0;display:inline-block;"></span>
         </div>
         <div class="swatch" id="swM"></div>
@@ -983,8 +966,8 @@ footer .fseg { white-space: nowrap; }
     </div>
 
     <!-- Accent SV -->
-    <div>
-      <div class="step-row" style="margin-top:0;"><span class="step-num">4</span><span class="step-title" id="step4Title"></span></div>
+    <div class="card">
+      <div class="sec-label">4. <span id="step4Title"></span></div>
       <div class="card-hdr">
         <div class="map-note" id="mapANote1"></div>
         <div id="accentOkBadge"></div>
@@ -996,8 +979,8 @@ footer .fseg { white-space: nowrap; }
         <div class="map-wrap">
           <canvas class="map" id="mapA" width="240" height="240"></canvas>
           <svg class="map-cursor-svg" id="cursorA" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">
-            <circle class="cursor-outer" id="cursorAOuter" cx="120" cy="120" r="4"/>
-            <circle class="cursor-inner" id="cursorAInner" cx="120" cy="120" r="1.5"/>
+            <circle class="cursor-outer" id="cursorAOuter" cx="239" cy="0" r="4"/>
+            <circle class="cursor-inner" id="cursorAInner" cx="239" cy="0" r="1.5"/>
           </svg>
         </div>
       </div>
@@ -1006,21 +989,21 @@ footer .fseg { white-space: nowrap; }
         <div class="leg" style="background:#ddd;margin-left:8px;"></div><span id="legendNG2"></span>
       </div>
       <div style="min-height:19px;"></div>
-      <div class="card card-sm" style="margin-top:8px;">
+      <div class="card-sm">
         <div class="slider-row">
           <label>S</label>
-          <button class="sb" id="bASm">&#8592;</button>
-          <input type="range" id="slAS" min="0" max="100" value="80" step="1">
-          <button class="sb" id="bASp">&#8594;</button>
-          <span class="sval" id="vAS">80</span>
-          <button class="rb" id="rA" title="Reset">&#8635;</button>
+          <button class="sb" id="bASm"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
+          <input type="range" id="slAS" min="0" max="100" value="100" step="1">
+          <button class="sb" id="bASp"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
+          <span class="sval" id="vAS">100</span>
+          <button class="rb" id="rA" title="Reset"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
         </div>
         <div class="slider-row">
           <label>V</label>
-          <button class="sb" id="bAVm">&#8592;</button>
-          <input type="range" id="slAV" min="0" max="100" value="34" step="1">
-          <button class="sb" id="bAVp">&#8594;</button>
-          <span class="sval" id="vAV">34</span>
+          <button class="sb" id="bAVm"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
+          <input type="range" id="slAV" min="0" max="100" value="100" step="1">
+          <button class="sb" id="bAVp"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
+          <span class="sval" id="vAV">100</span>
           <span style="width:26px;flex-shrink:0;display:inline-block;"></span>
         </div>
         <div class="swatch" id="swA"></div>
@@ -1029,46 +1012,11 @@ footer .fseg { white-space: nowrap; }
     </div>
   </div>
 
-  <div class="divider"></div>
-
   <!-- Judge -->
-  <div class="sec-label" id="labelJudge"></div>
-  <div class="card" id="judgeCard"></div>
-  <div class="card" id="judgeMapCard">
-    <div class="sub-label" id="judgeMapTitle" style="margin-top:0;"></div>
-    <div class="map-note" id="judgeMapNote"></div>
-    <div class="judge-maps">
-      <div class="judge-map-box">
-        <div class="map-note" id="judgeMapMNote"></div>
-        <div class="map-outer">
-          <div class="axis-v"><span>V=100</span><span>V=50</span><span>V=0</span></div>
-          <div class="axis-s"><span>S=0</span><span>S=100</span></div>
-          <div class="map-wrap">
-            <canvas class="map" id="mapJM" width="240" height="240"></canvas>
-            <svg class="map-cursor-svg" id="cursorJM" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">
-              <circle class="cursor-outer" id="cursorJMOuter" cx="120" cy="120" r="4"/>
-              <circle class="cursor-inner" id="cursorJMInner" cx="120" cy="120" r="1.5"/>
-            </svg>
-          </div>
-        </div>
-      </div>
-      <div class="judge-map-box">
-        <div class="map-note" id="judgeMapANote"></div>
-        <div class="map-outer">
-          <div class="axis-v"><span>V=100</span><span>V=50</span><span>V=0</span></div>
-          <div class="axis-s"><span>S=0</span><span>S=100</span></div>
-          <div class="map-wrap">
-            <canvas class="map" id="mapJA" width="240" height="240"></canvas>
-            <svg class="map-cursor-svg" id="cursorJA" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">
-              <circle class="cursor-outer" id="cursorJAOuter" cx="120" cy="120" r="4"/>
-              <circle class="cursor-inner" id="cursorJAInner" cx="120" cy="120" r="1.5"/>
-            </svg>
-          </div>
-        </div>
-      </div>
-    </div>
+  <div class="card">
+    <div class="sec-label" id="labelJudge"></div>
+    <div id="judgeCard"></div>
   </div>
-
 </div>
 
 <footer>
@@ -1137,6 +1085,7 @@ const I18N = {
     ],
     simNames: ['Protanopia', 'Deuteranopia', 'Tritanopia', 'Achromatopsia'],
     dcLabels: ['Main / White', 'Main / Bg', 'Accent / White', 'Main / Accent'],
+    dcThr: '(threshold: {v})',
     settingsTitle: 'Settings',
     settingsBgLabel: 'Background colors',
     settingsLightBgLabel: 'Page background',
@@ -1154,9 +1103,9 @@ const I18N = {
     hint30: '3.0 WCAG AA大 (推奨)',
     hint45: '4.5 WCAG AA',
     hint70: '7.0 WCAG AAA',
-    step1Title: 'メインカラーの H（色相）',
-    step2Title: 'アクセントカラーの H（色相）',
-    step2Note: 'デフォルトは補色（+180°）。',
+    step1Title: 'メインカラーの H(色相)',
+    step2Title: 'アクセントカラーの H(色相)',
+    step2Note: 'デフォルトは補色(+180°)。',
     setComp: '補色に設定',
     step3Title: 'メインカラーの S・V',
     step4Title: 'アクセントカラーの S・V',
@@ -1164,28 +1113,28 @@ const I18N = {
     mapMNote2: 'OK = 制約を満たすアクセント(S,V)が存在する',
     mapANote1: '緑の領域内に点を置くと全条件クリア',
     mapANote2: '現在のメイン(S,V)・アクセントHに対してリアルタイム更新',
-    legendMOk: 'OK（アクセント解あり）',
+    legendMOk: 'OK(アクセント解あり)',
     legendAOk: '全条件OK',
     legendNG: 'NG',
     pendingM: '未計算',
     staleMsg: '※ H・条件・閾値が変わりました。再計算してください。',
     needRecalc: '要再計算',
-    calcBtn: 'メインマップを計算する（50×50 グリッド）',
+    calcBtn: 'メインマップを計算する(50×50 グリッド)',
     recalcBtn: '再計算する',
     calcRunning: '計算中...',
     calcDone: '完了',
     labelJudge: '総合判定 / 詳細',
     judgeMapTitle: 'S-V マップ',
     judgeMapNote: 'ステップ3・4と同じ S-V マップです。メインカラーは「メインマップを計算する」を実行した後に領域が表示されます。',
-    judgeMapM: 'メインカラー（現在の H）',
-    judgeMapA: 'アクセントカラー（現在の H）',
+    judgeMapM: 'メインカラー(現在の H)',
+    judgeMapA: 'アクセントカラー(現在の H)',
     noCondition: '条件未選択',
     allOk: '選択した全条件をクリアしています',
     notAchieved: ' 件が未達です',
     subContrast: 'コントラスト比',
     subSim: '色覚シミュレーション比',
     threshold: '閾値',
-    excludedNote: '* = 制約条件から除外中（判定に影響しない）',
+    excludedNote: '* = 制約条件から除外中(判定に影響しない)',
     okRegionNone: 'OK 領域なし',
     mapHint: 'メインカラーの点を移動させると、そのメインカラーの(H, S, V)に対して制約条件を満たすアクセントカラーの(S, V)の組がOK領域として表示されます。\n「メインマップを計算する」のボタンを押すと、現状のHにおいてアクセントカラーの(S, V)の組に解が存在するメイン(S, V)の領域を表示できます。',
     judgeGood: '良好',
@@ -1194,13 +1143,14 @@ const I18N = {
       { id:'c2', label:'メイン / 背景 (AA)',   detail:'コントラスト比 ≥ 4.5' },
       { id:'c3', label:'アクセント / 白 (AA)', detail:'コントラスト比 ≥ 4.5' },
       { id:'c4', label:'メイン / アクセント',  detail:'コントラスト比 ≥ 3.0' },
-      { id:'c5', label:'第1色覚（赤弱）',      detail:'シミュレーション比 ≥ 閾値' },
-      { id:'c6', label:'第2色覚（緑弱）',      detail:'シミュレーション比 ≥ 閾値' },
-      { id:'c7', label:'第3色覚（青弱）',      detail:'シミュレーション比 ≥ 閾値' },
+      { id:'c5', label:'第1色覚(赤弱)',      detail:'シミュレーション比 ≥ 閾値' },
+      { id:'c6', label:'第2色覚(緑弱)',      detail:'シミュレーション比 ≥ 閾値' },
+      { id:'c7', label:'第3色覚(青弱)',      detail:'シミュレーション比 ≥ 閾値' },
       { id:'c8', label:'全色盲',              detail:'シミュレーション比 ≥ 閾値' },
     ],
-    simNames: ['第1色覚（赤弱）', '第2色覚（緑弱）', '第3色覚（青弱）', '全色盲'],
+    simNames: ['第1色覚(赤弱)', '第2色覚(緑弱)', '第3色覚(青弱)', '全色盲'],
     dcLabels: ['メイン / 白', 'メイン / 背景', 'アクセント / 白', 'メイン / アクセント'],
+    dcThr: '(閾値: {v})',
     settingsTitle: '設定',
     settingsBgLabel: '背景色',
     settingsLightBgLabel: 'ページの背景',
@@ -1213,7 +1163,12 @@ const I18N = {
 // ══════════════════════════════════════════════
 // State
 // ══════════════════════════════════════════════
-const DEFS = { H:168, AH:348, MS:72, MV:42, AS:80, AV:34, Thr:3.0 };
+const DEFS = { H:240, MS:100, MV:100, AS:100, AV:100, Thr:3.0 };
+DEFS.AH = (DEFS.H + 180) % 360; // Accent hue defaults to the main hue's complement (+180 deg)
+// Contrast-ratio thresholds of conditions c1..c4, in dcLabels order.
+// Single definition: evalPoint judges against these and the judge board
+// prints them next to each value.
+const CR_THRS = [4.5, 4.5, 4.5, 3.0];
 const BG = '#F0F7F5', W = '#FFFFFF';
 const RES_M = 50, RES_A = 50;
 const DEFAULT_LIGHT_BG = '#f4f4f4';
@@ -1275,10 +1230,6 @@ function applyLang() {
   document.getElementById('legendNG2').textContent   = t.legendNG;
   document.getElementById('pendingBadgeM').textContent = t.pendingM;
   document.getElementById('labelJudge').textContent  = t.labelJudge;
-  document.getElementById('judgeMapTitle').textContent = t.judgeMapTitle;
-  document.getElementById('judgeMapNote').textContent  = t.judgeMapNote;
-  document.getElementById('judgeMapMNote').textContent = t.judgeMapM;
-  document.getElementById('judgeMapANote').textContent = t.judgeMapA;
   document.getElementById('mapMHintBox').textContent = t.mapHint;
   // calc btn text based on state
   if (!calcRunning && !gridMData) {
@@ -1311,8 +1262,6 @@ function applyLang() {
   document.getElementById('settingsLightBgLabel').textContent = t.settingsLightBgLabel;
   document.getElementById('resetColorsBtn').textContent       = t.resetColorsBtn;
   document.getElementById('settingsLangLabel').textContent    = t.settingsLangLabel;
-  // header lang button shows the OTHER language
-  document.getElementById('headerLangBtn').textContent = lang === 'ja' ? 'EN' : 'JA';
   // stale note if visible
   const staleEl = document.getElementById('mainStale');
   if (staleEl.textContent) staleEl.textContent = t.staleMsg;
@@ -1366,8 +1315,8 @@ function evalPoint(mH, mS, mV, aH, aS, aV, checked, thr) {
     return { smH: rgb2hex(...sm), saH: rgb2hex(...sa), ratio: cratio(rgb2hex(...sm), rgb2hex(...sa)) };
   });
   const scores = [
-    cratio(mHex, W) >= 4.5, cratio(mHex, BG) >= 4.5,
-    cratio(aHex, W) >= 4.5, cratio(mHex, aHex) >= 3.0,
+    cratio(mHex, W) >= CR_THRS[0], cratio(mHex, BG) >= CR_THRS[1],
+    cratio(aHex, W) >= CR_THRS[2], cratio(mHex, aHex) >= CR_THRS[3],
     ...simData.map(d => d.ratio >= thr),
   ];
   let pass = 0, total = 0;
@@ -1593,10 +1542,10 @@ function updateJudge() {
   }).join('');
 
   const crVals = [res.crMW, res.crMBG, res.crAW, res.crMA];
-  const crThrs = [4.5, 4.5, 4.5, 3.0];
+  const crThrs = CR_THRS;
   const dcHtml = crVals.map((v, i) =>
     `<div class="dc"><div class="dc-num">${f2(v)} <span class="badge ${bw(v, crThrs[i])}">${v >= crThrs[i] ? 'OK' : 'NG'}</span></div>
-    <div class="dc-lbl">${t.dcLabels[i]}</div>${checked[i] ? '' : '<div class="excluded-mask"></div>'}</div>`
+    <div class="dc-lbl">${t.dcLabels[i]} <span style="font-size:10px;">${t.dcThr.replace('{v}', crThrs[i].toFixed(1))}</span></div>${checked[i] ? '' : '<div class="excluded-mask"></div>'}</div>`
   ).join('');
 
   document.getElementById('judgeCard').innerHTML = `
@@ -1611,25 +1560,6 @@ function updateJudge() {
     <div class="sub-label" style="margin-top:14px;">${t.subSim} <span style="font-size:10px;font-weight:400;">(${t.threshold}: ${thr.toFixed(1)})</span></div>
     <div class="sim-grid">${simHtml}</div>
   `;
-}
-
-// ── Judge board S-V maps: display only, reusing the grids computed for Steps 3 and 4 ──
-function setJudgeCursor(suffix, s, v) {
-  const cx = s / 100 * 239;
-  const cy = (1 - v / 100) * 239;
-  const outer = document.getElementById('cursor' + suffix + 'Outer');
-  const inner = document.getElementById('cursor' + suffix + 'Inner');
-  if (outer) { outer.setAttribute('cx', cx); outer.setAttribute('cy', cy); }
-  if (inner) { inner.setAttribute('cx', cx); inner.setAttribute('cy', cy); }
-}
-
-function drawJudgeMaps() {
-  if (gridMData) drawMap('mapJM', gridMData.grid, RES_M, gv('slMS'), gv('slMV'));
-  else drawEmptyMap('mapJM');
-  setJudgeCursor('JM', gv('slMS'), gv('slMV'));
-  if (lastAccentGrid) drawMap('mapJA', lastAccentGrid, RES_A, gv('slAS'), gv('slAV'));
-  else drawEmptyMap('mapJA');
-  setJudgeCursor('JA', gv('slAS'), gv('slAV'));
 }
 
 function markStale() {
@@ -1656,7 +1586,6 @@ function update() {
   if (gridMData) drawMap('mapM', gridMData.grid, RES_M, gv('slMS'), gv('slMV'));
   else drawEmptyMap('mapM', gv('slMS'), gv('slMV'));
   updateCursor('mapM', gv('slMS'), gv('slMV'));
-  drawJudgeMaps();
 }
 
 // ── Calc button ──
@@ -1670,8 +1599,7 @@ function doCalc() {
       : `<span class="ng-badge">${I18N[lang].okRegionNone}</span>`;
     drawMap('mapM', gridMData.grid, RES_M, gv('slMS'), gv('slMV'));
     updateCursor('mapM', gv('slMS'), gv('slMV'));
-    drawJudgeMaps();
-  });
+    });
 }
 document.getElementById('calcBtnM').addEventListener('click', doCalc);
 
@@ -1822,9 +1750,6 @@ function switchLang(newLang) {
   applyLang();
   update();
 }
-document.getElementById('headerLangBtn').addEventListener('click', () => {
-  switchLang(lang === 'ja' ? 'en' : 'ja');
-});
 document.getElementById('settingsLangEn').addEventListener('click', () => switchLang('en'));
 document.getElementById('settingsLangJa').addEventListener('click', () => switchLang('ja'));
 

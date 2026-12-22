@@ -506,7 +506,7 @@ header button:hover {
     margin-top: 20px;
     margin-bottom: 20px;
     padding: 16px 20px;
-    background-color: #f7fefe;
+    background-color: #ffffff; /* Same white as the other cards (sections) on the top page */
     /* Border adopted from the judge board of Color Explorer
        (1px solid #dddddd, with the same 6px corner radius) */
     border: 1px solid #dddddd;
@@ -526,7 +526,7 @@ header button:hover {
 
 /* The whole card is the link (same look as the item list on /share/). */
 .tool-card:hover {
-    background-color: #eafaf7;
+    background-color: #ffffff; /* Keep the card background aligned with the other cards also on hover */
     box-shadow: 0 3px 8px rgba(0, 0, 0, 0.1);
 }
 
@@ -555,7 +555,7 @@ header button:hover {
     flex: none;
     width: 24px;
     height: 24px;
-    fill: #1f8f7c;
+    fill: #007d66;
 }
 
 /* Styling for responsive video embeds */
@@ -575,4 +575,65 @@ header button:hover {
     width: 100%;
     height: 100%;
     border: none;
+}
+
+/* Contact icons: drop shadow following the icon shape */
+.contact-icons a {
+    display: inline-block; /* Anchor box for the icon shadow */
+}
+
+.contact-icons a img {
+    filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.3)); /* Shadow under each icon */
+}
+
+/* Achievements: one rounded box per category, opened by its button */
+.achievement-group {
+    border: 1px solid #dddddd; /* Gray border, same as the tool card */
+    border-radius: 10px; /* Rounded corners, same as the sections */
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); /* Shadow, as on selectable cards */
+    margin-top: 20px; /* Space above each box */
+    padding: 6px 20px 10px; /* Inner spacing */
+    background-color: #fff; /* Board background colour */
+}
+
+.achievement-heading {
+    margin: 0; /* The button row carries the spacing */
+}
+
+.achievement-toggle {
+    display: flex; /* Title, count and chevron in one row */
+    align-items: center; /* Centre the row vertically */
+    gap: 10px; /* Space between title, count and chevron */
+    width: 100%; /* The whole header row is the button */
+    background: none; /* No fill; the box itself is the surface */
+    border: none; /* No border; the box carries the border */
+    padding: 10px 0; /* Clickable height */
+    font: inherit; /* Same type as the h3 it sits in */
+    color: inherit; /* Same colour as the surrounding text */
+    text-align: left; /* Title starts at the left edge */
+    cursor: pointer; /* Show it is pressable */
+}
+
+.achievement-count {
+    color: #555; /* Quieter than the title */
+    font-weight: normal; /* Only the title is bold */
+    white-space: nowrap; /* Keep the count on one line */
+}
+
+.achievement-chevron {
+    flex: none; /* Keep the chevron size fixed */
+    width: 20px; /* Chevron size */
+    height: 20px; /* Chevron size */
+    fill: #007d66; /* Same main colour as the tool card chevron */
+    margin-left: auto; /* Push the chevron to the right edge */
+    transition: transform 0.2s; /* Rotate smoothly when opening */
+}
+
+.achievement-toggle[aria-expanded="true"] .achievement-chevron {
+    transform: rotate(90deg); /* Point down while the box is open */
+}
+
+.achievement-body ol {
+    margin-top: 6px; /* Small gap under the button row */
+    margin-bottom: 10px; /* Gap above the box bottom edge */
 }
