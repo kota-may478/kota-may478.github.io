@@ -703,7 +703,7 @@ header button:hover {
 /* Phone width: the achievements box interior takes the small-board space */
 @media (max-width: 768px) {
     .achievement-group {
-        padding: 20px;
+        padding: 10px 20px;
     }
 
     .achievement-body {
@@ -711,6 +711,7 @@ header button:hover {
         margin-right: -20px;
         padding-left: 18px;
         padding-right: 19px;
+        padding-bottom: 10px;
     }
 }
 
