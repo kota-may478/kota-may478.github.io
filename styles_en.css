@@ -7,6 +7,10 @@ body {
     background-color: #f2f2f2; /* Page background: my_gl */
 }
 
+a, button {
+    -webkit-tap-highlight-color: transparent; /* No blue flash on tap, matching the PC behaviour */
+}
+
 /* Styling for the header section */
 header {
     position: sticky; /* Stay at the top of the viewport while scrolling */
@@ -506,7 +510,7 @@ header button:hover {
     gap: 16px;
     margin-top: 20px;
     margin-bottom: 20px;
-    padding: 16px 20px;
+    padding: 20px 40px;
     background-color: #ffffff; /* Same white as the other cards (sections) on the top page */
     /* Border adopted from the judge board of Color Explorer
        (1px solid #dddddd, with the same 6px corner radius).
@@ -601,7 +605,7 @@ header button:hover {
     /* No shadow: the toggle carries a chevron, and a pressable element
        gets either a shadow or a chevron, never both. */
     margin-top: 20px; /* Space above each box */
-    padding: 6px 20px 10px; /* Inner spacing */
+    padding: 20px 40px; /* Inner spacing: 20px vertical, 40px horizontal, the site-wide board rule */
     background-color: #fff; /* Board background colour */
 }
 
@@ -659,12 +663,12 @@ header button:hover {
        edge was (10px below the heading row, the closed state's bottom
        padding), spanning the full width between the side borders. */
     border-top: 1px solid #dddddd;
-    margin: 10px -20px 0;
-    padding: 13px 60px 0 20px;
+    margin: 20px -40px 0;
+    padding: 23px 39px 0 40px;
 }
 
-.achievement-body ol {
+.achievement-group .achievement-body ol {
     margin-top: 6px; /* Small gap under the button row */
-    margin-bottom: 10px; /* Gap above the box bottom edge */
-    padding-left: 57px; /* Tuned so the enumerate number's left edge sits 61px from the box border, matching the right space */
+    margin-bottom: 9px; /* With the group's 20px bottom padding, the gap below the list matches the 30px gap above it (this selector outranks the generic section ol rule) */
+    padding-left: 15.5px; /* Tuned so the enumerate number's left edge sits 40px from the box border, matching the box's own side margin */
 }
