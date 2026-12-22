@@ -384,7 +384,6 @@ html[lang="en"] .sv-card > h2::after,
 
 .sv-nav-button:focus-visible,
 .sv-button:focus-visible,
-.sv-input:focus-visible,
 .sv-entry:focus-visible {
     outline: 2px solid var(--teal);
     outline-offset: 2px;
@@ -421,8 +420,9 @@ html[lang="en"] .sv-card > h2::after,
     border-radius: 4px;
 }
 
-.sv-input:focus {
-    border-color: var(--teal);
+.sv-input:focus-visible {
+    outline: 2px solid var(--teal);
+    outline-offset: 1px;
 }
 
 .sv-check {
