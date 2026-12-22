@@ -2,7 +2,7 @@
  * Share viewer styles. The look follows the main site (../../styles.css):
  * light grey page, dark #333 header and footer with a centred title and a row
  * of nav buttons, white rounded cards, highlight (#54dbc2) heading underline
- * and main-colour (#0000ff) accents. The site stylesheet itself is not loaded
+ * and main-colour (#007d66) accents. The site stylesheet itself is not loaded
  * so the two stay independent.
  */
 
@@ -25,10 +25,10 @@
     --muted: #555555;
     --border: #dddddd;
     --teal: #54dbc2; /* highlight colour: heading underline and focus rings */
-    --main: #0000ff; /* main colour: foreground accents and button ground */
-    --main-hover: #3333ff; /* hover ground for main-colour buttons */
-    --main-text: #0000ff; /* main colour for text/icons on white */
-    --main-tint: #e0e0ff; /* main colour lightened for backgrounds */
+    --main: #007d66; /* main colour: foreground accents and button ground */
+    --main-hover: #009e81; /* hover ground for main-colour buttons */
+    --main-text: #007d66; /* main colour for text/icons on white */
+    --main-tint: #d3f5ef; /* main colour lightened for backgrounds */
     --danger: #c0392b;
     --code-bg: #f2f4f4;
     --card-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
