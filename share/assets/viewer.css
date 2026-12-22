@@ -1,8 +1,8 @@
 /*
  * Share viewer styles. The look follows the main site (../../styles.css):
- * light grey page, dark #333 header and footer with a centred title and a row
- * of nav buttons, white rounded cards, highlight (#54dbc2) heading underline
- * and main-colour (#3f67e0) accents. The site stylesheet itself is not loaded
+ * light grey (my_gl) page, dark my_k (#232323) header and footer with a centred
+ * title and a row of nav buttons, white rounded cards, highlight (#54dbc2)
+ * heading underline and main-colour (#3f3fe0) accents. The site stylesheet itself is not loaded
  * so the two stay independent.
  */
 
@@ -16,21 +16,21 @@
 }
 
 :root {
-    --page-bg: #f4f4f4;
+    --page-bg: #f2f2f2;
     --card-bg: #ffffff;
-    --bar-bg: #333333;
-    --bar-hover: #555555;
+    --bar-bg: #232323;
+    --bar-hover: #6e6e6e;
     --bar-fg: #ffffff;
     --text: #232323;
-    --muted: #555555;
-    --border: #6e6e6e;
+    --muted: #6e6e6e;
+    --border: #f2f2f2;
     --teal: #54dbc2; /* highlight colour: heading underline and focus rings */
-    --main: #3f67e0; /* main colour: foreground accents and button ground */
-    --main-hover: #4775ff; /* hover ground for main-colour buttons */
-    --main-text: #3f67e0; /* main colour for text/icons on white */
-    --main-tint: #d3dbf5; /* main colour lightened for backgrounds */
-    --danger: #c0392b;
-    --code-bg: #f2f4f4;
+    --main: #3f3fe0; /* main colour: foreground accents and button ground */
+    --main-hover: #4747ff; /* hover ground for main-colour buttons */
+    --main-text: #3f3fe0; /* main colour for text/icons on white */
+    --main-tint: #d3d3f5; /* main colour lightened for backgrounds */
+    --danger: #bf4949; /* my_r */
+    --code-bg: #f2f2f2;
     --card-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
     color-scheme: light;
 }
@@ -233,6 +233,14 @@ html[lang="en"] .sv-card > h2::after,
     margin: 20px 0;
 }
 
+/* The last element in a card also carries a bottom margin, so the space
+   from its bottom edge to the card's bottom edge (20px margin + 20px
+   padding = 40px) matches the space above the heading */
+.sv-card > :last-child {
+    margin-bottom: 20px;
+}
+
+
 /* --- buttons and inputs --------------------------------------------------------------- */
 
 .sv-button {
@@ -319,7 +327,7 @@ html[lang="en"] .sv-card > h2::after,
     margin: 0 0 16px;
     padding: 8px 12px;
     border-left: 4px solid var(--danger);
-    background: #fdf3f2;
+    background: #f5d7d7;
     color: var(--danger);
     font-size: 0.95rem;
     border-radius: 4px;
@@ -453,7 +461,7 @@ html[lang="en"] .sv-card > h2::after,
     aspect-ratio: auto;
     /* Upstream uses an aqua debug background and the Nunito font; use the
        KiCad-like light panel colour and the system UI font instead. */
-    background-color: #f4f4f4;
+    background-color: #f2f2f2;
     font-family:
         system-ui, -apple-system, "Segoe UI", "Hiragino Sans",
         "Noto Sans JP", "Yu Gothic UI", sans-serif;

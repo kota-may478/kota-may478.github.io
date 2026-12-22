@@ -4,14 +4,14 @@ body {
     color: #232323; /* Body text colour (my_k) */
     margin: 0; /* Remove default margin */
     padding: 0; /* Remove default padding */
-    background-color: #f4f4f4; /* Set a light gray background color */
+    background-color: #f2f2f2; /* Page background: my_gl */
 }
 
 /* Styling for the header section */
 header {
     position: sticky; /* Stay at the top of the viewport while scrolling */
     top: 0; /* Stick to the top edge */
-    background-color: #333; /* Set a dark gray background color */
+    background-color: #232323; /* Set a dark gray background color */
     color: #fff; /* Set text color to white */
     text-align: center; /* Center-align the text */
     padding: 1rem 0 0 0; /* Add padding to the top */
@@ -48,7 +48,7 @@ nav ul li a {
 
 /* Styling for the links when hovered over */
 nav ul li a:hover {
-    color: #ddd; /* Change color to a lighter gray on hover */
+    color: #f2f2f2; /* Change color to a lighter gray on hover */
 }
 
 /* Styling for general sections on the webpage */
@@ -163,7 +163,7 @@ section ol:last-of-type {
 footer {
     text-align: center; /* Center-align the text */
     padding: 1rem 0; /* Add padding to the top and bottom */
-    background-color: #333; /* Set a dark gray background color */
+    background-color: #232323; /* Set a dark gray background color */
     color: #fff; /* Set text color to white */
 }
 
@@ -171,7 +171,7 @@ footer {
    The language switch is an anchor with the same box as these buttons. */
 nav ul li button,
 nav ul li a.lang-switch {
-    background-color: #333; /* Set a dark gray background color */
+    background-color: #232323; /* Set a dark gray background color */
     color: #fff; /* Set text color to white */
     border: none; /* Remove borders */
     height: 40px; /* Set a fixed height */
@@ -192,7 +192,7 @@ nav ul li a.lang-switch {
 /* Styling for buttons inside the navigation when hovered over */
 nav ul li button:hover,
 nav ul li a.lang-switch:hover {
-    background-color: #555; /* Change background color to a medium gray on hover */
+    background-color: #6e6e6e; /* Header-button hover box: my_gd */
     color: #fff;
 }
 
@@ -200,7 +200,7 @@ nav ul li a.lang-switch:hover {
 header button {
     margin-top: 0px; /* Remove margin from the top */
     margin-bottom: 0; /* Remove margin from the bottom */
-    background-color: #555; /* Set a medium gray background color */
+    background-color: #232323; /* Same colour as the header (my_k), as the nav buttons */
     color: #fff; /* Set text color to white */
     border: none; /* Remove borders */
     padding: 5px 10px; /* Add padding on all sides */
@@ -210,7 +210,7 @@ header button {
 
 /* Styling for buttons inside the header when hovered over */
 header button:hover {
-    background-color: #777; /* Change background color to a lighter gray on hover */
+    background-color: #6e6e6e; /* Header-button hover box: my_gd */
 }
 
 /* Styling for the container holding the profile image */
@@ -509,10 +509,10 @@ header button:hover {
     padding: 16px 20px;
     background-color: #ffffff; /* Same white as the other cards (sections) on the top page */
     /* Border adopted from the judge board of Color Explorer
-       (1px solid #6e6e6e, with the same 6px corner radius).
+       (1px solid my_gl #f2f2f2, with the same 6px corner radius).
        No shadow: the card carries a chevron, and a pressable element
        gets either a shadow or a chevron, never both. */
-    border: 1px solid #6e6e6e;
+    border: 1px solid #f2f2f2;
     border-radius: 6px;
     color: inherit;
     text-decoration: none;
@@ -549,14 +549,14 @@ header button:hover {
 .tool-card-description {
     margin: 0 !important;
     font-size: 0.92rem;
-    color: #555;
+    color: #6e6e6e;
 }
 
 .tool-card-chevron {
     flex: none;
     width: 24px;
     height: 24px;
-    fill: #3f67e0;
+    fill: #3f3fe0;
 }
 
 /* Styling for responsive video embeds */
@@ -596,7 +596,7 @@ header button:hover {
 
 /* Achievements: one rounded box per category, opened by its button */
 .achievement-group {
-    border: 1px solid #6e6e6e; /* Gray border, same as the tool card */
+    border: 1px solid #f2f2f2; /* Light gray border (my_gl), same as the tool card */
     border-radius: 10px; /* Rounded corners, same as the sections */
     /* No shadow: the toggle carries a chevron, and a pressable element
        gets either a shadow or a chevron, never both. */
@@ -608,6 +608,14 @@ header button:hover {
 .achievement-heading {
     margin: 0; /* The button row carries the spacing */
 }
+
+/* The last box in the section also carries a bottom margin, so the
+   space from its bottom edge to the section's bottom edge (20px margin
+   + 20px padding = 40px) matches the space above the heading */
+.achievement-group:last-child {
+    margin-bottom: 20px;
+}
+
 
 .achievement-toggle {
     display: flex; /* Title, count and chevron in one row */
@@ -628,7 +636,7 @@ header button:hover {
 }
 
 .achievement-count {
-    color: #555; /* Quieter than the title */
+    color: #6e6e6e; /* Secondary text: my_gd */
     font-weight: normal; /* Only the title is bold */
     white-space: nowrap; /* Keep the count on one line */
 }
@@ -637,7 +645,7 @@ header button:hover {
     flex: none; /* Keep the chevron size fixed */
     width: 20px; /* Chevron size */
     height: 20px; /* Chevron size */
-    fill: #3f67e0; /* Same main colour as the tool card chevron */
+    fill: #3f3fe0; /* Same main colour as the tool card chevron */
     margin-left: auto; /* Push the chevron to the right edge */
     transition: transform 0.2s; /* Rotate smoothly when opening */
 }

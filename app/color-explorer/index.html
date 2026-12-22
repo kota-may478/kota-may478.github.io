@@ -7,30 +7,31 @@
 <meta name="description" content="Visually explore color palettes satisfying WCAG contrast and color vision simulation constraints on the S-V map.">
 <style>
 /* Design aligned with kota-fujimoto.com (styles.css):
-   Arial throughout; page background #f4f4f4; white surfaces with
-   10px radius and soft shadow; #333 header/footer bands; teal
-   highlight #54dbc2 for heading marker lines, main colour
-   #3f67e0 for foreground accents; text #232323 and border
-   gray #6e6e6e. Light only, as on the main site. */
+   Arial throughout; page background my_gl #f2f2f2; white surfaces
+   with 10px radius and soft shadow; my_k #232323 header/footer
+   bands; teal highlight #54dbc2 for heading marker lines, main
+   colour my_b #3f3fe0 for foreground accents; text my_k #232323,
+   secondary text my_gd #6e6e6e and static borders my_gl #f2f2f2.
+   Light only, as on the main site. */
 
 :root {
-  --bg: #f4f4f4;
+  --bg: #f2f2f2;
   --surface: #ffffff;
-  --surface2: #f7fefe;
-  --surface3: #d3dbf5;
-  --border: #6e6e6e;
+  --surface2: #f2f2f2;
+  --surface3: #d3d3f5;
+  --border: #f2f2f2;
   --border2: rgba(0,0,0,0.08);
   --text: #232323;
-  --text2: #555555;
-  --text3: #777777;
-  --ok: #3f67e0;
-  --ok-bg: #d3dbf5;
+  --text2: #6e6e6e;
+  --text3: #6e6e6e;
+  --ok: #3f3fe0;
+  --ok-bg: #d3d3f5;
   --map-ok: #0a8f5c;
-  --warn: #856404;
-  --warn-bg: #fff3cd;
-  --fail: #d64040;
+  --warn: #bf4949;
+  --warn-bg: #f5d7d7;
+  --fail: #bf4949;
   --fail-bg: #f5d7d7;
-  --accent: #3f67e0;
+  --accent: #3f3fe0;
   --accent-bright: #54dbc2;
   --radius: 10px;
   --radius-sm: 6px;
@@ -50,9 +51,9 @@ body {
   transition: background 0.2s, color 0.2s;
 }
 
-/* ── Header (same band as the main site: #333, white text) ── */
+/* ── Header (same band as the main site: my_k #232323, white text) ── */
 header {
-  background: #333;
+  background: #232323;
   color: #fff;
   padding: 0 1.5rem;
   min-height: 64px;
@@ -88,8 +89,8 @@ header {
 .header-tag {
   font-family: var(--sans);
   font-size: 11px;
-  color: #ddd;
-  border: 1px solid #6e6e6e;
+  color: #f2f2f2;
+  border: 1px solid #f2f2f2;
   border-radius: 20px;
   padding: 2px 10px;
 }
@@ -110,7 +111,7 @@ header {
   user-select: none;
   -webkit-user-select: none;
 }
-.icon-btn:hover { background: #555; }
+.icon-btn:hover { background: #6e6e6e; }
 .icon-btn:active { transform: scale(.92); }
 .lang-btn {
   font-family: var(--sans);
@@ -221,18 +222,55 @@ header {
 .settings-panel a.menu-item:hover {
   background-color: #555;
 }
-.settings-body {
-  padding: 10px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
+/* ── Background colour board: shown over the overlay, to the left of
+   the panel, while the menu is open and its Background color item
+   has been pressed. A white board built by the usual rules — the
+   board name first with the highlight marker line, and the normal
+   shadow ── */
+#bgBoard {
+  position: fixed;
+  top: 76px;
+  left: 16px;
+  width: min(320px, calc(100vw - 230px - 32px));
+  z-index: 15000;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 14px 16px;
+  box-sizing: border-box;
+  display: none;
 }
-.settings-section-title {
+#bgBoard.open {
+  display: block;
+}
+/* Board title with the highlight marker line, same construction as
+   .sec-label on the page boards */
+.bg-board-title {
   font-family: var(--sans);
-  font-size: 14px;
+  font-size: 20px;
   font-weight: 700;
-  color: #fff;
+  color: var(--text);
   margin-bottom: 8px;
+  position: relative;
+  z-index: 0;
+  display: inline-block;
+  padding-bottom: 3px;
+}
+.bg-board-title::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6.8px;
+  height: 6px;
+  background-color: var(--accent-bright);
+  z-index: -1;
+}
+.bg-board-desc {
+  font-size: 13px;
+  color: var(--text2);
+  line-height: 1.6;
+  margin-bottom: 10px;
 }
 .settings-row {
   display: flex;
@@ -245,7 +283,7 @@ header {
 .settings-row:last-child { margin-bottom: 0; }
 .settings-row label {
   font-size: 14px;
-  color: #ddd;
+  color: var(--text);
   flex: 1;
 }
 .color-picker-wrap {
@@ -279,13 +317,13 @@ header {
   padding: 5px 10px;
   border-radius: 0;
   border: none;
-  background: #555;
+  background: #6e6e6e;
   color: #fff;
   cursor: pointer;
   transition: background-color 0.3s;
   width: 100%;
 }
-.reset-colors-btn:hover { background: #777; }
+.reset-colors-btn:hover { background: #232323; }
 
 /* ── Layout ── */
 .container {
@@ -397,7 +435,7 @@ input[type=range] {
   appearance: none;
   height: 4px;
   border-radius: 2px;
-  background: #ddd;
+  background: #f2f2f2;
   outline: none;
   cursor: pointer;
 }
@@ -516,7 +554,7 @@ input[type=range]::-moz-range-thumb {
   white-space: nowrap;
   transition: background-color 0.3s;
 }
-.calc-btn:hover { background: #d3dbf5; }
+.calc-btn:hover { background: #d3d3f5; }
 .calc-btn::after {
   content: "";
   width: 9px; height: 9px;
@@ -525,7 +563,7 @@ input[type=range]::-moz-range-thumb {
   transform: rotate(45deg);
   flex: none;
 }
-.calc-btn.running { background: #ddd; color: var(--text3); cursor: default; }
+.calc-btn.running { background: #f2f2f2; color: var(--text3); cursor: default; }
 .calc-status {
   font-family: var(--sans);
   font-size: 12px;
@@ -554,6 +592,8 @@ input[type=range]::-moz-range-thumb {
   grid-template-columns: 1fr 1fr;
   gap: 14px;
   margin-bottom: 14px;
+  align-items: start; /* Each board keeps its own height, so the space below
+     its last element stays the board's padding, as above its heading */
 }
 @media (max-width: 600px) {
   .row2 { grid-template-columns: 1fr; }
@@ -613,7 +653,7 @@ input[type=range]::-moz-range-thumb {
   transition: all .15s;
 }
 .thr-hint:hover { background: var(--surface3); color: var(--text2); }
-.thr-hint.active { background: var(--ok-bg); color: var(--ok); border-color: rgba(63,103,224,.3); }
+.thr-hint.active { background: var(--ok-bg); color: var(--ok); border-color: rgba(63,63,224,.3); }
 
 /* ── Hue bar ── */
 .hue-bar-wrap { padding: 0 8px; }
@@ -689,11 +729,11 @@ canvas.map {
 }
 .cursor-outer {
   fill: rgba(255,255,255,0.92);
-  stroke: #333333;
+  stroke: #232323;
   stroke-width: 1.5;
 }
 .cursor-inner {
-  fill: #333333;
+  fill: #232323;
 }
 .legend-row {
   display: flex;
@@ -713,10 +753,6 @@ canvas.map {
   font-family: var(--sans);
   font-size: 12px;
   color: var(--text2);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 8px 10px;
   margin-top: 6px;
   line-height: 1.7;
   white-space: pre-line;
@@ -778,20 +814,20 @@ canvas.map {
 }
 /* In-board sub-headings carry no marker line: one board has exactly
    one highlight, on the board's own heading (.sec-label / .hero h1). */
-.excluded-mask { position: absolute; inset: 0; border-radius: var(--radius-sm); background: rgba(50,50,50,0.3); pointer-events: none; }
+.excluded-mask { position: absolute; inset: 0; border-radius: var(--radius-sm); background: rgba(35,35,35,0.3); /* my_k with alpha */ pointer-events: none; }
 
 /* ── Divider ── */
-/* ── Footer (same band as the main site: #333, white text) ── */
+/* ── Footer (same band as the main site: my_k #232323, white text) ── */
 footer {
   text-align: center;
   padding: 1rem 0;
-  background: #333;
+  background: #232323;
   color: #fff;
   font-family: var(--sans);
   font-size: 13px;
 }
 footer a { color: #fff; transition: color 0.3s; }
-footer a:hover { color: #ddd; }
+footer a:hover { color: #f2f2f2; }
 footer .fseg { white-space: nowrap; }
 
 /* ── Mobile: hide lang / version in header; PC calc btn ── */
@@ -807,31 +843,23 @@ footer .fseg { white-space: nowrap; }
 <div class="settings-panel" id="settingsPanel">
   <div id="settingsClose"></div>
   <a class="menu-item" id="homeBtn" href="https://kota-fujimoto.com/">ホーム</a>
-  <div class="settings-body">
-    <div>
-      <div class="settings-section-title" id="settingsBgLabel">Background colors</div>
-      <div class="settings-row">
-        <label id="settingsLightBgLabel">Light mode bg</label>
-        <div class="color-picker-wrap">
-          <input type="color" id="lightBgPicker" value="#f4f4f4">
-          <input type="text" class="hex-input" id="lightBgHex" value="#f4f4f4" maxlength="7">
-        </div>
-      </div>
-      <button class="reset-colors-btn" id="resetColorsBtn" style="margin-top:4px;">Reset to defaults</button>
-    </div>
+  <a class="menu-item" id="bgMenuItem">背景色変更</a>
+  <a class="menu-item" id="langMenuItem">Japanese/English</a>
+</div>
 
-    <div>
-      <div class="settings-section-title" id="settingsLangLabel">Language</div>
-      <div class="settings-row">
-        <label>English</label>
-        <button class="lang-btn" id="settingsLangEn">EN</button>
-      </div>
-      <div class="settings-row">
-        <label>日本語</label>
-        <button class="lang-btn" id="settingsLangJa">JA</button>
-      </div>
+<!-- ── Background colour board: appears over the overlay, to the left
+     of the panel, while the menu's Background color item is pressed ── -->
+<div id="bgBoard">
+  <div class="bg-board-title" id="settingsBgLabel">背景色</div>
+  <p class="bg-board-desc" id="settingsBgDesc"></p>
+  <div class="settings-row">
+    <label id="settingsLightBgLabel">ページの背景</label>
+    <div class="color-picker-wrap">
+      <input type="color" id="lightBgPicker" value="#f2f2f2">
+      <input type="text" class="hex-input" id="lightBgHex" value="#f2f2f2" maxlength="7">
     </div>
   </div>
+  <button class="reset-colors-btn" id="resetColorsBtn" style="margin-top:4px;">デフォルトに戻す</button>
 </div>
 
 <header>
@@ -931,7 +959,7 @@ footer .fseg { white-space: nowrap; }
       </div>
       <div class="legend-row">
         <div class="leg" style="background:var(--map-ok)"></div><span id="legendMOk"></span>
-        <div class="leg" style="background:#ddd;margin-left:8px;"></div><span id="legendNG1"></span>
+        <div class="leg" style="background:#f2f2f2;margin-left:8px;"></div><span id="legendNG1"></span>
       </div>
       <div class="stale-note" id="mainStale"></div>
       <div class="card-sm">
@@ -955,7 +983,7 @@ footer .fseg { white-space: nowrap; }
         <div class="hexlbl" id="hexM"></div>
       </div>
       <div class="map-hint-box" id="mapMHintBox"></div>
-      <div id="calcBtnAreaMobile" style="display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:12px;margin-bottom:4px;">
+      <div id="calcBtnAreaMobile" style="display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:12px;">
         <button class="calc-btn" id="calcBtnM"></button>
         <span class="calc-status" id="calcStatusM"></span>
       </div>
@@ -982,7 +1010,7 @@ footer .fseg { white-space: nowrap; }
       </div>
       <div class="legend-row">
         <div class="leg" style="background:var(--map-ok)"></div><span id="legendAOk"></span>
-        <div class="leg" style="background:#ddd;margin-left:8px;"></div><span id="legendNG2"></span>
+        <div class="leg" style="background:#f2f2f2;margin-left:8px;"></div><span id="legendNG2"></span>
       </div>
       <div style="min-height:19px;"></div>
       <div class="card-sm">
@@ -1083,10 +1111,11 @@ const I18N = {
     dcLabels: ['Main / White', 'Main / Bg', 'Accent / White', 'Main / Accent'],
     dcThr: '(threshold: {v})',
     settingsTitle: 'Settings',
-    settingsBgLabel: 'Background colors',
+    settingsBgLabel: 'Background color',
+    settingsBgDesc: 'The colour of the page background, shown outside the boards. The colour you choose becomes the background of the whole page.',
     settingsLightBgLabel: 'Page background',
     resetColorsBtn: 'Reset to defaults',
-    settingsLangLabel: 'Language',
+    bgMenuItem: 'Background color',
     homeBtn: 'Home',
   },
   ja: {
@@ -1149,9 +1178,10 @@ const I18N = {
     dcThr: '(閾値: {v})',
     settingsTitle: '設定',
     settingsBgLabel: '背景色',
+    settingsBgDesc: 'ページの背景の色です。ボードの外側に表示される色で、選んだ色がそのままページ全体の背景になります。',
     settingsLightBgLabel: 'ページの背景',
     resetColorsBtn: 'デフォルトに戻す',
-    settingsLangLabel: '言語',
+    bgMenuItem: '背景色変更',
     homeBtn: 'ホーム',
   }
 };
@@ -1167,7 +1197,7 @@ DEFS.AH = (DEFS.H + 180) % 360; // Accent hue defaults to the main hue's complem
 const CR_THRS = [4.5, 4.5, 4.5, 3.0];
 const BG = '#F0F7F5', W = '#FFFFFF';
 const RES_M = 50, RES_A = 50;
-const DEFAULT_LIGHT_BG = '#f4f4f4';
+const DEFAULT_LIGHT_BG = '#f2f2f2';
 
 function detectLang() {
   const p = new URLSearchParams(location.search).get('lang');
@@ -1251,11 +1281,13 @@ function applyLang() {
     cboxContainer.appendChild(lbl);
   });
   t.clist.forEach(c => document.getElementById(c.id).addEventListener('change', staleUpdate));
-  // slide menu (settings) strings
+  // slide menu (settings) strings — the background board's text follows
+  // the language too, so it switches in place while the board is open
+  document.getElementById('bgMenuItem').textContent           = t.bgMenuItem;
   document.getElementById('settingsBgLabel').textContent      = t.settingsBgLabel;
+  document.getElementById('settingsBgDesc').textContent       = t.settingsBgDesc;
   document.getElementById('settingsLightBgLabel').textContent = t.settingsLightBgLabel;
   document.getElementById('resetColorsBtn').textContent       = t.resetColorsBtn;
-  document.getElementById('settingsLangLabel').textContent    = t.settingsLangLabel;
   // stale note if visible
   const staleEl = document.getElementById('mainStale');
   if (staleEl.textContent) staleEl.textContent = t.staleMsg;
@@ -1428,9 +1460,9 @@ function drawMap(canvasId, grid, res, curS, curV) {
       const vi = Math.round(py / (CH - 1) * (res - 1));
       const ok = grid[vi * res + si] === 1;
       const idx = (py * CW + px) * 4;
-      img.data[idx]   = ok ? okr : 221;
-      img.data[idx+1] = ok ? okg : 221;
-      img.data[idx+2] = ok ? okb : 221;
+      img.data[idx]   = ok ? okr : 242;
+      img.data[idx+1] = ok ? okg : 242;
+      img.data[idx+2] = ok ? okb : 242;
       img.data[idx+3] = 255;
     }
   }
@@ -1756,14 +1788,18 @@ function switchLang(newLang) {
   applyLang();
   update();
 }
-document.getElementById('settingsLangEn').addEventListener('click', () => switchLang('en'));
-document.getElementById('settingsLangJa').addEventListener('click', () => switchLang('ja'));
+document.getElementById('langMenuItem').addEventListener('click', () => switchLang(lang === 'ja' ? 'en' : 'ja'));
 
 // ══════════════════════════════════════════════
 // Settings panel
 // ══════════════════════════════════════════════
+const bgBoard = document.getElementById('bgBoard');
+function hideBgBoard() { bgBoard.classList.remove('open'); }
+document.getElementById('bgMenuItem').addEventListener('click', () => bgBoard.classList.toggle('open'));
+
 function openSettings() {
   const overlay = document.getElementById('settingsOverlay');
+  hideBgBoard();
   document.getElementById('settingsPanel').classList.add('open');
   overlay.style.display = 'block';
   setTimeout(() => { overlay.style.opacity = '1'; }, 0);
@@ -1772,6 +1808,7 @@ function openSettings() {
 }
 function closeSettings() {
   const overlay = document.getElementById('settingsOverlay');
+  hideBgBoard();
   document.getElementById('settingsPanel').classList.remove('open');
   overlay.style.opacity = '0';
   setTimeout(() => { overlay.style.display = 'none'; }, 200);
