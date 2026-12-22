@@ -9,29 +9,31 @@
 /* Design aligned with kota-fujimoto.com (styles.css):
    Arial throughout; page background my_gl #f2f2f2; white surfaces
    with 10px radius and soft shadow; my_k #232323 header/footer
-   bands; teal highlight #54dbc2 for heading marker lines, main
-   colour my_b #3f3fe0 for foreground accents; text my_k #232323,
-   secondary text my_gd #6e6e6e and static borders my_gl #f2f2f2.
+   bands; highlight and main colour my_bianchi #54dbc2 for heading
+   marker lines (the dark derivative #2f7a6c where it carries text
+   on light grounds), accent colour my_b #3f3fe0; text my_k #232323,
+   secondary text my_gd #6e6e6e and static borders #dddddd.
    Light only, as on the main site. */
 
 :root {
   --bg: #f2f2f2;
   --surface: #ffffff;
   --surface2: #f2f2f2;
-  --surface3: #d3d3f5;
-  --border: #f2f2f2;
-  --border2: rgba(0,0,0,0.08);
+  --surface3: #e0f9f4;
+  --border: #dddddd;
+  --border2: #dddddd;
   --text: #232323;
   --text2: #6e6e6e;
   --text3: #6e6e6e;
-  --ok: #3f3fe0;
-  --ok-bg: #d3d3f5;
+  --ok: #2f7a6c;
+  --ok-bg: #e0f9f4;
   --map-ok: #0a8f5c;
   --warn: #bf4949;
   --warn-bg: #f5d7d7;
   --fail: #bf4949;
   --fail-bg: #f5d7d7;
   --accent: #3f3fe0;
+  --main-ink: #2f7a6c;
   --accent-bright: #54dbc2;
   --radius: 10px;
   --radius-sm: 6px;
@@ -216,22 +218,34 @@ header {
   text-decoration: none;
   padding: 10px 20px;
   padding-left: 40px;
+  box-sizing: content-box;
   transition: background-color 0.3s;
   cursor: pointer;
 }
 .settings-panel a.menu-item:hover {
   background-color: #555;
 }
-/* ── Background colour board: shown over the overlay, to the left of
-   the panel, while the menu is open and its Background color item
-   has been pressed. A white board built by the usual rules — the
-   board name first with the highlight marker line, and the normal
-   shadow ── */
-#bgBoard {
+/* ── Definition boards: opened from the buttons beside the
+   "Main / White" and "Main / Background" condition rows. A white
+   board built by the usual rules — the board name first with the
+   highlight marker line, and the normal shadow — over a faint
+   white overlay; touching the overlay closes the board ── */
+#defOverlay {
   position: fixed;
-  top: 76px;
-  left: 16px;
-  width: min(320px, calc(100vw - 230px - 32px));
+  inset: 0;
+  background: rgba(255,255,255,0.7);
+  z-index: 14000;
+  display: none;
+}
+#defOverlay.open {
+  display: block;
+}
+.def-board {
+  position: fixed;
+  top: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(320px, calc(100vw - 32px));
   z-index: 15000;
   background: var(--surface);
   border-radius: var(--radius);
@@ -240,9 +254,27 @@ header {
   box-sizing: border-box;
   display: none;
 }
-#bgBoard.open {
+.def-board.open {
   display: block;
 }
+/* Small pill button that opens a definition board, at the right
+   end of its condition row */
+.def-btn {
+  font-family: var(--sans);
+  font-size: 12px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid #dddddd;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-left: auto;
+  transition: background-color 0.3s;
+}
+.def-btn:hover { background: #f2f2f2; }
 /* Board title with the highlight marker line, same construction as
    .sec-label on the page boards */
 .bg-board-title {
@@ -314,16 +346,17 @@ header {
 .reset-colors-btn {
   font-family: var(--sans);
   font-size: 12px;
-  padding: 5px 10px;
-  border-radius: 0;
-  border: none;
-  background: #6e6e6e;
-  color: #fff;
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 1px solid #dddddd;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
   cursor: pointer;
   transition: background-color 0.3s;
-  width: 100%;
+  width: auto;
 }
-.reset-colors-btn:hover { background: #232323; }
+.reset-colors-btn:hover { background: #f2f2f2; }
 
 /* ── Layout ── */
 .container {
@@ -546,7 +579,7 @@ input[type=range]::-moz-range-thumb {
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface);
-  color: var(--accent);
+  color: var(--main-ink);
   font-family: var(--sans);
   font-size: 14px;
   font-weight: 500;
@@ -554,7 +587,7 @@ input[type=range]::-moz-range-thumb {
   white-space: nowrap;
   transition: background-color 0.3s;
 }
-.calc-btn:hover { background: #d3d3f5; }
+.calc-btn:hover { background: #e0f9f4; }
 .calc-btn::after {
   content: "";
   width: 9px; height: 9px;
@@ -608,17 +641,24 @@ input[type=range]::-moz-range-thumb {
   grid-template-columns: 1fr 1fr;
   gap: 0 20px;
 }
-@media (max-width: 480px) { .cbox-grid { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .cbox-grid { grid-template-columns: 1fr; } }
 .cbox-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border2);
+}
+.cbox-label {
   display: flex;
   align-items: flex-start;
   gap: 7px;
-  padding: 5px 0;
+  flex: 1;
   cursor: pointer;
-  border-bottom: 1px solid var(--border2);
 }
 .cbox-row:last-child { border-bottom: none; }
-.cbox-row input[type=checkbox] {
+.cbox-label input[type=checkbox] {
   margin-top: 3px;
   flex-shrink: 0;
   width: 14px; height: 14px;
@@ -653,7 +693,7 @@ input[type=range]::-moz-range-thumb {
   transition: all .15s;
 }
 .thr-hint:hover { background: var(--surface3); color: var(--text2); }
-.thr-hint.active { background: var(--ok-bg); color: var(--ok); border-color: rgba(63,63,224,.3); }
+.thr-hint.active { background: var(--ok-bg); color: var(--ok); border-color: rgba(47,122,108,.3); }
 
 /* ── Hue bar ── */
 .hue-bar-wrap { padding: 0 8px; }
@@ -843,17 +883,30 @@ footer .fseg { white-space: nowrap; }
 <div class="settings-panel" id="settingsPanel">
   <div id="settingsClose"></div>
   <a class="menu-item" id="homeBtn" href="https://kota-fujimoto.com/">ホーム</a>
-  <a class="menu-item" id="bgMenuItem">背景色変更</a>
   <a class="menu-item" id="langMenuItem">Japanese/English</a>
 </div>
 
-<!-- ── Background colour board: appears over the overlay, to the left
-     of the panel, while the menu's Background color item is pressed ── -->
-<div id="bgBoard">
+<!-- ── Definition boards: opened from the buttons beside the
+     "Main / White" and "Main / Background" condition rows, over a
+     faint white overlay; touching the overlay closes the board ── -->
+<div id="defOverlay"></div>
+<div class="def-board" id="whiteDefBoard">
+  <div class="bg-board-title" id="whiteDefLabel">白色</div>
+  <p class="bg-board-desc" id="whiteDefDesc"></p>
+  <div class="settings-row">
+    <label id="whiteRowLabel">白</label>
+    <div class="color-picker-wrap">
+      <input type="color" id="whitePicker" value="#ffffff">
+      <input type="text" class="hex-input" id="whiteHex" value="#ffffff" maxlength="7">
+    </div>
+  </div>
+  <button class="reset-colors-btn" id="whiteResetBtn" style="margin-top:4px;">デフォルトに戻す</button>
+</div>
+<div class="def-board" id="bgDefBoard">
   <div class="bg-board-title" id="settingsBgLabel">背景色</div>
   <p class="bg-board-desc" id="settingsBgDesc"></p>
   <div class="settings-row">
-    <label id="settingsLightBgLabel">ページの背景</label>
+    <label id="settingsLightBgLabel">背景</label>
     <div class="color-picker-wrap">
       <input type="color" id="lightBgPicker" value="#f2f2f2">
       <input type="text" class="hex-input" id="lightBgHex" value="#f2f2f2" maxlength="7">
@@ -1112,10 +1165,14 @@ const I18N = {
     dcThr: '(threshold: {v})',
     settingsTitle: 'Settings',
     settingsBgLabel: 'Background color',
-    settingsBgDesc: 'The colour of the page background, shown outside the boards. The colour you choose becomes the background of the whole page.',
-    settingsLightBgLabel: 'Page background',
+    settingsBgDesc: 'The background colour used by the "Main / Background" check. The colour you choose also becomes the background of the whole page.',
+    settingsLightBgLabel: 'Background',
     resetColorsBtn: 'Reset to defaults',
-    bgMenuItem: 'Background color',
+    defWhiteBtn: 'Change white definition',
+    defBgBtn: 'Change background definition',
+    whiteDefLabel: 'White',
+    whiteDefDesc: 'The white used by the "Main / White" and "Accent / White" checks. The colour you choose is used for those checks as it is.',
+    whiteRowLabel: 'White',
     homeBtn: 'Home',
   },
   ja: {
@@ -1178,10 +1235,14 @@ const I18N = {
     dcThr: '(閾値: {v})',
     settingsTitle: '設定',
     settingsBgLabel: '背景色',
-    settingsBgDesc: 'ページの背景の色です。ボードの外側に表示される色で、選んだ色がそのままページ全体の背景になります。',
-    settingsLightBgLabel: 'ページの背景',
+    settingsBgDesc: '「メイン / 背景」の判定で使う背景の色です。選んだ色がそのままページ全体の背景にもなります。',
+    settingsLightBgLabel: '背景',
     resetColorsBtn: 'デフォルトに戻す',
-    bgMenuItem: '背景色変更',
+    defWhiteBtn: '白色定義変更',
+    defBgBtn: '背景色定義変更',
+    whiteDefLabel: '白色',
+    whiteDefDesc: '「メイン / 白」と「アクセント / 白」の判定で使う白の色です。選んだ色がそのまま判定に使われます。',
+    whiteRowLabel: '白',
     homeBtn: 'ホーム',
   }
 };
@@ -1195,7 +1256,7 @@ DEFS.AH = (DEFS.H + 180) % 360; // Accent hue defaults to the main hue's complem
 // Single definition: evalPoint judges against these and the judge board
 // prints them next to each value.
 const CR_THRS = [4.5, 4.5, 4.5, 3.0];
-const BG = '#F0F7F5', W = '#FFFFFF';
+let BG = '#f2f2f2', W = '#FFFFFF';
 const RES_M = 50, RES_A = 50;
 const DEFAULT_LIGHT_BG = '#f2f2f2';
 
@@ -1213,11 +1274,16 @@ const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 try {
   const lb = localStorage.getItem('cec_light_bg'); if (lb && HEX_COLOR_RE.test(lb)) customLightBg = lb;
 } catch(e){}
+BG = customLightBg;
+try {
+  const wd = localStorage.getItem('cec_white_def'); if (wd && HEX_COLOR_RE.test(wd)) W = wd;
+} catch(e){}
 
 // ══════════════════════════════════════════════
 // Background
 // ══════════════════════════════════════════════
 function applyCustomBg() {
+  BG = customLightBg;
   document.body.style.setProperty('--bg', customLightBg);
   try { localStorage.setItem('cec_light_bg', customLightBg); } catch(e){}
 }
@@ -1274,20 +1340,26 @@ function applyLang() {
   const cboxContainer = document.getElementById('cboxes');
   cboxContainer.innerHTML = '';
   t.clist.forEach(c => {
-    const lbl = document.createElement('label');
-    lbl.className = 'cbox-row';
-    lbl.innerHTML = `<input type="checkbox" id="${c.id}" ${prevChecked[c.id] ? 'checked' : ''}>
-      <span class="clbl">${c.label}<span>${c.detail}</span></span>`;
-    cboxContainer.appendChild(lbl);
+    const row = document.createElement('div');
+    row.className = 'cbox-row';
+    let defBtn = '';
+    if (c.id === 'c1') defBtn = `<button type="button" class="def-btn" id="defWhiteBtn">${t.defWhiteBtn}</button>`;
+    if (c.id === 'c2') defBtn = `<button type="button" class="def-btn" id="defBgBtn">${t.defBgBtn}</button>`;
+    row.innerHTML = `<label class="cbox-label"><input type="checkbox" id="${c.id}" ${prevChecked[c.id] ? 'checked' : ''}>
+      <span class="clbl">${c.label}<span>${c.detail}</span></span></label>${defBtn}`;
+    cboxContainer.appendChild(row);
   });
   t.clist.forEach(c => document.getElementById(c.id).addEventListener('change', staleUpdate));
   // slide menu (settings) strings — the background board's text follows
   // the language too, so it switches in place while the board is open
-  document.getElementById('bgMenuItem').textContent           = t.bgMenuItem;
   document.getElementById('settingsBgLabel').textContent      = t.settingsBgLabel;
   document.getElementById('settingsBgDesc').textContent       = t.settingsBgDesc;
   document.getElementById('settingsLightBgLabel').textContent = t.settingsLightBgLabel;
   document.getElementById('resetColorsBtn').textContent       = t.resetColorsBtn;
+  document.getElementById('whiteDefLabel').textContent        = t.whiteDefLabel;
+  document.getElementById('whiteDefDesc').textContent         = t.whiteDefDesc;
+  document.getElementById('whiteRowLabel').textContent        = t.whiteRowLabel;
+  document.getElementById('whiteResetBtn').textContent        = t.resetColorsBtn;
   // stale note if visible
   const staleEl = document.getElementById('mainStale');
   if (staleEl.textContent) staleEl.textContent = t.staleMsg;
@@ -1793,13 +1865,37 @@ document.getElementById('langMenuItem').addEventListener('click', () => switchLa
 // ══════════════════════════════════════════════
 // Settings panel
 // ══════════════════════════════════════════════
-const bgBoard = document.getElementById('bgBoard');
-function hideBgBoard() { bgBoard.classList.remove('open'); }
-document.getElementById('bgMenuItem').addEventListener('click', () => bgBoard.classList.toggle('open'));
+// ── Definition boards ──
+const defOverlay = document.getElementById('defOverlay');
+const whiteDefBoard = document.getElementById('whiteDefBoard');
+const bgDefBoard = document.getElementById('bgDefBoard');
+function closeDefBoards() {
+  whiteDefBoard.classList.remove('open');
+  bgDefBoard.classList.remove('open');
+  defOverlay.classList.remove('open');
+}
+function openDefBoard(board) {
+  closeSettings();
+  closeDefBoards();
+  if (board === whiteDefBoard) {
+    document.getElementById('whitePicker').value = W;
+    document.getElementById('whiteHex').value    = W;
+  } else {
+    document.getElementById('lightBgPicker').value = customLightBg;
+    document.getElementById('lightBgHex').value    = customLightBg;
+  }
+  board.classList.add('open');
+  defOverlay.classList.add('open');
+}
+document.getElementById('cboxes').addEventListener('click', e => {
+  if (e.target.id === 'defWhiteBtn') openDefBoard(whiteDefBoard);
+  if (e.target.id === 'defBgBtn')    openDefBoard(bgDefBoard);
+});
+defOverlay.addEventListener('click', closeDefBoards);
 
 function openSettings() {
   const overlay = document.getElementById('settingsOverlay');
-  hideBgBoard();
+  closeDefBoards();
   document.getElementById('settingsPanel').classList.add('open');
   overlay.style.display = 'block';
   setTimeout(() => { overlay.style.opacity = '1'; }, 0);
@@ -1808,7 +1904,7 @@ function openSettings() {
 }
 function closeSettings() {
   const overlay = document.getElementById('settingsOverlay');
-  hideBgBoard();
+  closeDefBoards();
   document.getElementById('settingsPanel').classList.remove('open');
   overlay.style.opacity = '0';
   setTimeout(() => { overlay.style.display = 'none'; }, 200);
@@ -1827,6 +1923,7 @@ document.getElementById('lightBgPicker').addEventListener('input', e => {
   customLightBg = e.target.value;
   document.getElementById('lightBgHex').value = customLightBg;
   applyCustomBg();
+  staleUpdate();
 });
 document.getElementById('lightBgHex').addEventListener('input', e => {
   const v = e.target.value.trim();
@@ -1834,6 +1931,7 @@ document.getElementById('lightBgHex').addEventListener('input', e => {
     customLightBg = v;
     document.getElementById('lightBgPicker').value = v;
     applyCustomBg();
+    staleUpdate();
   }
 });
 document.getElementById('resetColorsBtn').addEventListener('click', () => {
@@ -1841,7 +1939,32 @@ document.getElementById('resetColorsBtn').addEventListener('click', () => {
   document.getElementById('lightBgPicker').value = customLightBg;
   document.getElementById('lightBgHex').value    = customLightBg;
   applyCustomBg();
+  staleUpdate();
   try { localStorage.removeItem('cec_light_bg'); localStorage.removeItem('cec_dark'); localStorage.removeItem('cec_dark_bg'); } catch(e){}
+});
+
+// Color pickers — white definition
+document.getElementById('whitePicker').addEventListener('input', e => {
+  W = e.target.value;
+  document.getElementById('whiteHex').value = W;
+  try { localStorage.setItem('cec_white_def', W); } catch(e){}
+  staleUpdate();
+});
+document.getElementById('whiteHex').addEventListener('input', e => {
+  const v = e.target.value.trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(v)) {
+    W = v;
+    document.getElementById('whitePicker').value = v;
+    try { localStorage.setItem('cec_white_def', W); } catch(e){}
+    staleUpdate();
+  }
+});
+document.getElementById('whiteResetBtn').addEventListener('click', () => {
+  W = '#FFFFFF';
+  document.getElementById('whitePicker').value = W;
+  document.getElementById('whiteHex').value    = W;
+  try { localStorage.removeItem('cec_white_def'); } catch(e){}
+  staleUpdate();
 });
 
 // ══════════════════════════════════════════════
