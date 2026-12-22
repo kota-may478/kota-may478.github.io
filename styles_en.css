@@ -62,7 +62,9 @@ section {
     background-color: #fff; /* Set a white background color */
     border-radius: 10px; /* Round the corners */
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); /* Add a subtle shadow */
-    max-width: 800px; /* Limit the maximum width */
+    box-sizing: border-box; /* Width includes the padding, so the side margins are exact */
+    max-width: 880px; /* Limit the maximum width: 800px of content plus 40px of padding on each side */
+    width: min(880px, calc(100% - 40px)); /* Keep at least 20px of side margin at any width */
     animation: fadeIn 1.5s; /* Apply a fade-in animation */
 }
 
@@ -404,7 +406,7 @@ header button:hover {
 
     /* Adjust the margins for sections on small screens */
     section {
-        margin: 20px 24px; /* Add margin to the top and bottom; horizontal margins match Color Explorer's 24px inset */
+        margin: 20px; /* 20px on every side at phone width */
     }
 
     /* Narrow screens: boards take the small-board horizontal space */
@@ -516,14 +518,14 @@ header button:hover {
     gap: 16px;
     margin-top: 20px;
     margin-bottom: 20px;
-    padding: 20px 40px;
+    padding: 25px 40px;
     background-color: #ffffff; /* Same white as the other cards (sections) on the top page */
     /* Border adopted from the judge board of Color Explorer
        (1px solid #dddddd, with the same 6px corner radius).
        No shadow: the card carries a chevron, and a pressable element
        gets either a shadow or a chevron, never both. */
     border: 1px solid #dddddd;
-    border-radius: 6px;
+    border-radius: 10px;
     color: inherit;
     text-decoration: none;
     transition: background-color 0.3s;
@@ -575,7 +577,7 @@ header button:hover {
     width: 100%;
     aspect-ratio: 16 / 9;
     margin-top: 24px;
-    border-radius: 6px;
+    border-radius: 10px;
     overflow: hidden;
 }
 
@@ -681,10 +683,7 @@ header button:hover {
 
 /* Narrow screens: the tool card takes the small-board horizontal space */
 @media (max-width: 768px) {
-    .tool-card {
-        padding-left: 20px;
-        padding-right: 20px;
-    }
+    .tool-card { padding: 20px; }
 }
 /* Phone width: the achievements box interior takes the small-board space */
 @media (max-width: 768px) {
@@ -698,4 +697,11 @@ header button:hover {
         padding-left: 18px;
         padding-right: 19px;
     }
+}
+
+@media (min-width: 769px) {
+    /* PC margins are measured from the elements themselves: 30px vertical, 40px horizontal */
+    section h2 { margin-top: 2.5px; }
+    section > :last-child { margin-bottom: 10px; }
+    section > p:last-child, section > ul:last-child { margin-bottom: 15px; }
 }
