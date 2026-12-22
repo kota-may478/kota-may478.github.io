@@ -404,7 +404,7 @@ header button:hover {
 
     /* Adjust the margins for sections on small screens */
     section {
-        margin: 20px 10px; /* Add margin to the top and bottom, reduce horizontal margins */
+        margin: 20px 24px; /* Add margin to the top and bottom; horizontal margins match Color Explorer's 24px inset */
     }
 
     /* Narrow screens: boards take the small-board horizontal space */
@@ -684,5 +684,18 @@ header button:hover {
     .tool-card {
         padding-left: 20px;
         padding-right: 20px;
+    }
+}
+/* Phone width: the achievements box interior takes the small-board space */
+@media (max-width: 768px) {
+    .achievement-group {
+        padding: 20px;
+    }
+
+    .achievement-body {
+        margin-left: -20px;
+        margin-right: -20px;
+        padding-left: 18px;
+        padding-right: 19px;
     }
 }
