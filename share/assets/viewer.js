@@ -620,7 +620,7 @@ export function startViewer({ root, source, devBanner = false }) {
         // only; the item views have Back instead. The dev page has no form.
         homeButton.hidden = !(source.requiresCredentials && state.files && view === "dir");
         // Before a project is open (form, loading) nothing sits in the start
-        // column, so narrow layouts move the title to the left.
+        // column; the title stays centred on the bar either way.
         header.classList.toggle("sv-header--no-start", !state.files);
         app.classList.toggle("sv-app--kicad", view === "kicad");
         refreshTitle();
