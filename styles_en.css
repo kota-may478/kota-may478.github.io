@@ -145,12 +145,9 @@ section ol:last-of-type {
 }
 
 /* Body copy: justified rag (headings/nav excluded via selectors) */
-#about p.bio-text,
 #career .no-bullet li,
 #publications ol > li,
-#achievements ol > li,
-#projects .project-description,
-.tool-card-description {
+#achievements ol > li {
     text-align: justify;
     text-wrap: pretty;
     text-align-last: left; /* do not stretch the last (or only) line */
@@ -566,7 +563,20 @@ header button:hover {
     font-size: 20px;
 }
 
+/* Description prose follows the article 1302 paragraph form: no
+   first-line indent, left aligned, 20px between paragraphs, and a
+   20px block indent under a middle heading. */
+#projects .project-description {
+    margin: 0;
+    padding-left: 20px;
+}
+
+#projects .project-description + .project-description {
+    margin-top: 20px;
+}
+
 .tool-card-description {
+    padding-left: 20px;
     margin: 0 !important;
     font-size: 18px;
     color: #6e6e6e;
