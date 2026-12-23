@@ -98,12 +98,12 @@ section h2::after {
 
 /* Adjust the position of the decorative line for Japanese language */
 .lang-ja section h2::after {
-    bottom: calc(0.0417em + 3px); /* Font-size relative: (4px - 3px padding) / 24px = 0.0417em, so the line follows the heading size */
+    bottom: calc(0.0417em + 7.5px); /* Calibrated so the band top meets the lowercase baseline at 24px with line-height 1.5 (measured) */
 }
 
 /* Adjust the position of the decorative line for English language */
 .lang-en section h2::after {
-    bottom: calc(0.0417em + 0px); /* Same baseline as the Japanese pages; the 3px difference is the h2 padding-bottom */
+    bottom: calc(0.0417em + 4.5px); /* Same baseline as the Japanese pages; the 3px difference is the h2 padding-bottom */
 }
 
 /* Styling for the h2 header in the contact section */
@@ -564,11 +564,9 @@ header button:hover {
 }
 
 /* Description prose follows the article 1302 paragraph form: no
-   first-line indent, left aligned, 20px between paragraphs, and a
-   20px block indent under a middle heading. */
+   first-line indent, left aligned, and 20px between paragraphs. */
 #projects .project-description {
     margin: 0;
-    padding-left: 20px;
 }
 
 #projects .project-description + .project-description {
@@ -576,7 +574,6 @@ header button:hover {
 }
 
 .tool-card-description {
-    padding-left: 20px;
     margin: 0 !important;
     font-size: 18px;
     color: #6e6e6e;
