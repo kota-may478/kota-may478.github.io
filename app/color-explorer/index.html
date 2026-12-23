@@ -450,10 +450,11 @@ header {
 /* Numbered board headings carry the band across the number as well. */
 .card-hdr {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  margin-bottom: 6px;
+  margin-bottom: 5px;
 }
+.map-notes .map-note { margin-bottom: 0; }
 .card-title { font-size: 16px; font-weight: 500; color: var(--text); }
 
 /* ── Sliders & Controls ── */
@@ -685,7 +686,7 @@ input[type=range]::-moz-range-thumb {
   border-top: 1px solid var(--border2);
 }
 .thr-title {
-  font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 3px;
+  font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 0;
   position: relative; z-index: 0; display: inline-block; padding-bottom: 3px;
 }
 .thr-desc { font-size: 13px; color: var(--text3); margin-bottom: 9px; font-family: var(--sans); }
@@ -1007,10 +1008,12 @@ footer p { margin: 1em 0; line-height: normal; } /* Same spacing as the top page
     <div class="card">
       <div class="sec-label num">3. <span id="step3Title"></span></div>
       <div class="card-hdr">
-        <div class="map-note" id="mapMNote1"></div>
+        <div class="map-notes">
+          <div class="map-note" id="mapMNote1"></div>
+          <div class="map-note" id="mapMNote2"></div>
+        </div>
         <div id="mainOkBadge"><span class="pending-badge" id="pendingBadgeM"></span></div>
       </div>
-      <div class="map-note" id="mapMNote2"></div>
       <div class="map-outer">
         <div class="axis-v"><span>V=100</span><span>V=50</span><span>V=0</span></div>
         <div class="axis-s"><span>S=0</span><span>S=100</span></div>
@@ -1058,10 +1061,12 @@ footer p { margin: 1em 0; line-height: normal; } /* Same spacing as the top page
     <div class="card">
       <div class="sec-label num">4. <span id="step4Title"></span></div>
       <div class="card-hdr">
-        <div class="map-note" id="mapANote1"></div>
+        <div class="map-notes">
+          <div class="map-note" id="mapANote1"></div>
+          <div class="map-note" id="mapANote2"></div>
+        </div>
         <div id="accentOkBadge"></div>
       </div>
-      <div class="map-note" id="mapANote2"></div>
       <div class="map-outer">
         <div class="axis-v"><span>V=100</span><span>V=50</span><span>V=0</span></div>
         <div class="axis-s"><span>S=0</span><span>S=100</span></div>
