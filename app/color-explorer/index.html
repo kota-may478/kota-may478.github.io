@@ -667,6 +667,7 @@ input[type=range]::-moz-range-thumb {
   cursor: pointer;
 }
 .cbox-row:last-child { border-bottom: none; }
+@media (min-width: 641px) { .cbox-row:nth-last-child(-n+2) { border-bottom: none; } }
 .cbox-label input[type=checkbox] {
   margin-top: 3px;
   flex-shrink: 0;
@@ -679,7 +680,7 @@ input[type=range]::-moz-range-thumb {
 
 /* ── Threshold ── */
 .thr-section {
-  margin-top: 14px;
+  margin-top: 15px;
   padding-top: 12px;
   border-top: 1px solid var(--border2);
 }
@@ -856,7 +857,7 @@ canvas.map {
   font-family: var(--sans);
   font-size: 13px;
   font-weight: 700;
-  color: var(--text3);
+  color: var(--text); /* Sub-headings take the heading colour (my_k), like the board names */
   margin: 14px 0 6px;
   position: relative;
   z-index: 0;
