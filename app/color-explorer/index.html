@@ -384,7 +384,7 @@ header {
      site the section gets a stacking context from .fade-in's transform) */
   z-index: 0;
   display: inline-block;
-  font-size: clamp(20px, 3vw, 28px);
+  font-size: 24px; /* Board headings are 24px at every width, as on the top page */
   font-weight: 700;
   margin-bottom: .5rem;
   padding-bottom: 3px;
@@ -396,7 +396,7 @@ header {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(0.3375em - 2.25px); /* fitted at both ends of the clamp range (28px: 7.2px, 20px: 4.5px) so the line follows the heading size */
+  bottom: calc(0.3375em - 2.25px); /* em-based, so the line follows the heading size */
   height: 6px;
   background-color: var(--accent-bright);
   z-index: -1;
