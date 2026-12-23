@@ -5,6 +5,8 @@ body {
     margin: 0; /* Remove default margin */
     padding: 0; /* Remove default padding */
     background-color: #f2f2f2; /* Page background: my_gl */
+    font-size: 18px; /* Body copy size (article 1302 heading hierarchy) */
+    line-height: 1.5; /* 1.5 times the text size */
 }
 
 a, button {
@@ -70,11 +72,17 @@ section {
 
 /* Styling for the h2 headers inside sections */
 section h2 {
+    font-size: 24px; /* Board name size, fixed at every width */
     position: relative; /* Set position context for pseudo-elements */
     display: inline-block; /* Allow for width to fit content */
     margin-top: 0;
     margin-bottom: 20px;
     /* padding-bottom: 1.5px; /* Add padding to the bottom */
+}
+
+/* Middle headings inside boards (article 1302 heading hierarchy) */
+section h3 {
+    font-size: 20px;
 }
 
 /* Styling for a decorative line under h2 headers */
@@ -555,12 +563,12 @@ header button:hover {
 
 .tool-card-title {
     margin: 0 0 8px 0;
-    font-size: 1rem;
+    font-size: 20px;
 }
 
 .tool-card-description {
     margin: 0 !important;
-    font-size: 0.92rem;
+    font-size: 18px;
     color: #6e6e6e;
 }
 
@@ -654,6 +662,7 @@ header button:hover {
 }
 
 .achievement-count {
+    font-size: 18px; /* Note text stays at the body size */
     color: #6e6e6e; /* Secondary text: my_gd */
     font-weight: normal; /* Only the title is bold */
     white-space: nowrap; /* Keep the count on one line */
