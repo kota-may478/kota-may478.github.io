@@ -691,7 +691,7 @@ input[type=range]::-moz-range-thumb {
 }
 .thr-desc { font-size: 13px; color: var(--text3); margin-bottom: 9px; font-family: var(--sans); }
 .thr-row { display: flex; align-items: center; gap: 7px; }
-.thr-hints { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+.thr-hints { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; justify-content: center; }
 .thr-hint {
   font-family: var(--sans);
   font-size: 12px;
@@ -700,6 +700,7 @@ input[type=range]::-moz-range-thumb {
   background: var(--surface);
   color: var(--text3);
   border: 1px solid #dddddd;
+  box-shadow: 0 4px 8px rgba(0,0,0,0.1);
   cursor: pointer;
   transition: all .15s;
 }
