@@ -39,7 +39,7 @@ header h1 {
     position: absolute; /* Centred in the band, like the Color Explorer title */
     left: 50%;
     transform: translateX(-50%);
-    font-size: clamp(16px, 4.5vw, 32px); /* Same sizing as the Color Explorer title */
+    font-size: clamp(24px, 4.5vw, 32px); /* Same sizing as the Color Explorer title, with a 24px floor so the short name stays legible on phones */
     font-weight: 700;
     line-height: 1.6;
     white-space: nowrap;
