@@ -82,7 +82,7 @@ export function startUnlock   (check                                          , 
       body.dataset.unlockFailed = String(Number(body.dataset.unlockFailed ?? 0) + 1);
       password.value = "";
       submit.disabled = false;
-      say("パスワードが違います", "failure");
+      say("パスワードが違います。", "failure");
       password.focus();
       return;
     }
