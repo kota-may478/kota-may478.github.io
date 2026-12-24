@@ -85,7 +85,7 @@ export function startUnlock   (check                                          , 
       password.value = "";
       submit.disabled = false;
       submit.textContent = "開く";
-      say("パスワードが違います。", "failure");
+      say("パスワードが異なります。", "failure");
       password.focus();
       return;
     }
