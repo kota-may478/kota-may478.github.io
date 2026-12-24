@@ -891,6 +891,17 @@ footer p { margin: 1em 0; line-height: normal; } /* Same spacing as the top page
 @media (max-width: 768px) {
   .card-sm, .dc, .sim-chip { padding: 20px; }
 }
+
+/* Board spacing by margins: board padding is 0 and the inner gaps are the children's margins */
+.hero, .card { padding: 0; display: flow-root; }
+.hero > *, .card > * { margin-left: 40px; margin-right: 40px; }
+.hero > :first-child, .card > :first-child { margin-top: 30px; }
+.hero > :last-child, .card > :last-child { margin-bottom: 30px; }
+@media (max-width: 768px) {
+  .hero > *, .card > * { margin-left: 20px; margin-right: 20px; }
+  .hero > :first-child, .card > :first-child { margin-top: 20px; }
+  .hero > :last-child, .card > :last-child { margin-bottom: 20px; }
+}
 </style>
 </head>
 <body>
