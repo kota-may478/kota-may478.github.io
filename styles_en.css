@@ -529,6 +529,7 @@ header button:hover {
 .image-caption {
     text-align: center; /* Center-align the text */
     margin-top: 5px; /* Add margin to the top */
+    margin-bottom: 0; /* The flex gap alone carries the space to the next figure (10px) */
 }
 
 /* Styling to clear floats */
