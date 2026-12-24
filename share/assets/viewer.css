@@ -25,9 +25,9 @@
     --muted: #6e6e6e;
     --border: #dddddd;
     --teal: #54dbc2; /* highlight colour: heading underline and focus rings */
-    --main: #1f8f7a; /* main colour my_bianchid: foreground accents */
+    --main: #218572; /* main colour my_g: foreground accents */
     --main-hover: #1a7565; /* hover ground for main-colour buttons */
-    --main-text: #1f8f7a; /* my_bianchid, for text/icons on white */
+    --main-text: #218572; /* my_g, for text/icons on white */
     --main-tint: #d0e7e3; /* main colour lightened for backgrounds */
     --danger: #bf4949; /* my_r */
     --code-bg: #f2f2f2;
