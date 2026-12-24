@@ -367,7 +367,7 @@ html[lang="en"] .sv-card > h2::after,
     background-color: #ffffff;
     color: #232323;
     font: inherit;
-    font-size: 0.95rem;
+    font-size: 18px;
     font-weight: bold;
     cursor: pointer;
     transition: background-color 0.3s;
@@ -396,23 +396,31 @@ html[lang="en"] .sv-card > h2::after,
 }
 
 .sv-form > p {
-    color: var(--muted);
-    font-size: 0.95rem;
+    color: var(--text);
+    font-size: 18px;
+    margin: 0 0 20px;
 }
 
 .sv-field {
     display: block;
-    margin-bottom: 16px;
-    font-size: 0.95rem;
+    margin-bottom: 20px;
+    font-size: 20px;
     font-weight: bold;
+}
+
+/* The show-password toggle belongs to the password field's group:
+   it sits 10px below the password input, not 20px */
+.sv-form > label:nth-of-type(2) {
+    margin-bottom: 10px;
 }
 
 .sv-input {
     display: block;
     width: 100%;
-    margin-top: 6px;
+    margin-top: 10px;
     padding: 9px 12px;
     font: inherit;
+    font-size: 18px;
     font-weight: normal;
     color: var(--text);
     background: #fff;
@@ -430,8 +438,8 @@ html[lang="en"] .sv-card > h2::after,
     align-items: center;
     gap: 6px;
     margin-bottom: 20px;
-    font-size: 0.9rem;
-    color: var(--muted);
+    font-size: 18px;
+    color: var(--text);
 }
 
 .sv-check input {
@@ -444,7 +452,7 @@ html[lang="en"] .sv-card > h2::after,
     border-left: 4px solid var(--danger);
     background: #f3dddd;
     color: var(--danger);
-    font-size: 0.95rem;
+    font-size: 18px;
     border-radius: 4px;
 }
 
