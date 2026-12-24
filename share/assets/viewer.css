@@ -322,6 +322,10 @@ body {
 /* A paragraph directly under the card heading does not add its own
    margin-top: the heading's margin-bottom already sets the 20px gap
    (the heading is inline-block, so the two margins would stack). */
+.sv-card:not(.sv-readme) > h2 {
+    margin-bottom: 10px; /* Below the card's heading: 10px to its first element */
+}
+
 .sv-card > h2 + p {
     margin-top: 0;
 }
