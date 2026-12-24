@@ -1,3 +1,13 @@
+// On reload, always start at the very top instead of restoring the previous scroll position.
+// Other navigation types (back/forward, a fresh open) keep the browser's own behaviour.
+if (performance.getEntriesByType('navigation')[0]?.type === 'reload') {
+    if ('scrollRestoration' in history) {
+        history.scrollRestoration = 'manual';
+    }
+    window.scrollTo(0, 0);
+    window.addEventListener('load', () => window.scrollTo(0, 0));
+}
+
 // Global flag to indicate if the menu is open (1 for open, 0 for closed, 0.5 for in transition)
 let flag_open = 0; 
 
