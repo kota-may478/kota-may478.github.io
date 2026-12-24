@@ -387,7 +387,7 @@ body {
 
 .sv-form > p {
     color: var(--muted);
-    font-size: 0.95rem;
+    font-size: 18px;
 }
 
 .sv-field {
@@ -420,11 +420,15 @@ body {
     align-items: center;
     gap: 6px;
     margin-bottom: 20px;
-    font-size: 0.9rem;
+    font-size: 18px;
     color: var(--muted);
 }
 
 .sv-check input {
+    width: 18px; /* as large as the 18px label text beside it */
+    height: 18px;
+    flex: none;
+    margin: 0;
     accent-color: var(--main-text);
 }
 
