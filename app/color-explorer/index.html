@@ -385,19 +385,14 @@ header {
   font-size: 24px; /* Board headings are 24px at every width, as on the top page */
   font-weight: 700;
   margin-bottom: 20px;
-  padding-bottom: 3px;
+  padding-bottom: 6px;
+  background-image: linear-gradient(var(--accent-bright), var(--accent-bright));
+  background-size: 100% 6px;
+  background-repeat: no-repeat;
+  background-position: 0 calc(100% - 8px);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
   line-height: 1.3;
-}
-/* Marker line under the heading, as under section h2 on the main site */
-.hero h1::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(0.3375em - 2.25px); /* em-based, so the line follows the heading size */
-  height: 6px;
-  background-color: var(--accent-bright);
-  z-index: -1;
 }
 .hero p {
   font-size: 18px;
@@ -432,18 +427,13 @@ header {
   position: relative;
   z-index: 0;
   display: inline-block;
-  padding-bottom: 3px;
-}
-/* Marker line under the board heading, same construction as section h2 on the main site */
-.sec-label::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(0.283em + 3px); /* font-size relative: (9.8px - 3px padding) / 24px = 0.283em, so the line follows the heading size */
-  height: 6px;
-  background-color: var(--accent-bright);
-  z-index: -1;
+  padding-bottom: 6px;
+  background-image: linear-gradient(var(--accent-bright), var(--accent-bright));
+  background-size: 100% 6px;
+  background-repeat: no-repeat;
+  background-position: 0 calc(100% - 12px);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 /* Numbered board headings carry the band across the number as well. */
 .card-hdr {
