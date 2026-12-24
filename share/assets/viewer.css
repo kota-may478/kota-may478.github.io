@@ -81,8 +81,8 @@ body {
     grid-template-columns: 1fr minmax(0, auto) 1fr;
     align-items: center;
     column-gap: 12px;
-    min-height: 60px;
-    padding: 10px 16px;
+    min-height: 64px;
+    padding: 0 24px;
     background-color: var(--bar-bg);
     color: var(--bar-fg);
     /* Stays at the top while scrolling, with the same shadow as the site's
@@ -106,8 +106,8 @@ body {
 .sv-title {
     cursor: pointer; /* click scrolls to the top, as on the site */
     margin: 0;
-    line-height: 40px;
-    font-size: 2em; /* same as the site's header title */
+    line-height: 1.6;
+    font-size: clamp(16px, 4.5vw, 32px); /* same as CE's header title */
     text-align: center;
     white-space: nowrap;
     overflow: hidden;
@@ -134,23 +134,22 @@ body {
 
 /* --- hamburger menu (same construction as the site's other pages) --- */
 .sv-hb {
-    width: 40px;
-    height: 40px;
+    width: 30px;
+    height: 20px;
     border: none;
     background: transparent;
     cursor: pointer;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 5px;
+    justify-content: space-between;
     padding: 0;
 }
 
 .sv-hb span {
     display: block;
-    width: 22px;
-    height: 2px;
+    width: 30px;
+    height: 4px;
     background: var(--bar-fg);
 }
 
@@ -322,6 +321,10 @@ body {
 /* A paragraph directly under the card heading does not add its own
    margin-top: the heading's margin-bottom already sets the 20px gap
    (the heading is inline-block, so the two margins would stack). */
+.sv-card:not(.sv-readme) > h2 {
+    margin-bottom: 10px; /* Below the card's heading: 10px to its first element */
+}
+
 .sv-card > h2 + p {
     margin-top: 0;
 }
@@ -743,12 +746,8 @@ body {
     }
 
     .sv-header {
-        padding: 8px 10px;
+        padding: 0 24px;
         column-gap: 8px;
-    }
-
-    .sv-title {
-        font-size: 1.4em;
     }
 
     /* The title stays centred on every screen, as on the site's other
