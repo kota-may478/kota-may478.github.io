@@ -20,20 +20,35 @@ header {
     background-color: #232323; /* Set a dark gray background color */
     color: #fff; /* Set text color to white */
     text-align: center; /* Center-align the text */
-    padding: 1rem 0 0 0; /* Add padding to the top */
+    padding: 0; /* The two bands inside carry their own heights */
     z-index: 9999; /* Ensure the header is on top of other elements */
     box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1); /* Add a subtle shadow */
 }
 
+/* The name band of the header, built like the Color Explorer header */
+.site-bar {
+    position: relative; /* Anchor for the centred title and the hamburger icon */
+    min-height: 64px; /* Same height as the Color Explorer header */
+    padding: 0 24px; /* Same side padding as the Color Explorer header */
+    display: flex;
+    align-items: center;
+}
+
 /* Styling for the main title in the header */
 header h1 {
-    height: 30px; /* Set a fixed height */
-    line-height: 30px; /* Vertically center the text */
+    position: absolute; /* Centred in the band, like the Color Explorer title */
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: clamp(16px, 4.5vw, 32px); /* Same sizing as the Color Explorer title */
+    font-weight: 700;
+    line-height: 1.6;
+    white-space: nowrap;
     margin: 0; /* Remove default margin */
 }
 
 /* Styling for the navigation list */
 nav ul {
+    margin: 0; /* No gap between the name band and the choices band */
     padding: 0; /* Remove default padding */
     list-style-type: none; /* Remove bullet points */
     overflow: hidden; /* Hide overflowing content */
@@ -213,7 +228,8 @@ nav ul li a.lang-switch {
     color: #fff; /* Set text color to white */
     border: none; /* Remove borders */
     height: 40px; /* Set a fixed height */
-    padding: 10px 20px; /* Add padding on all sides */
+    line-height: 1.5; /* The text line is 27px, so the padding below centres it in the 40px band */
+    padding: 6.5px 20px; /* (40px - 27px) split evenly above and below; the sides stay 20px */
     cursor: pointer; /* Change cursor to a hand when hovering */
     transition: background-color 0.3s; /* Smooth transition for background color changes */
 }
@@ -222,8 +238,7 @@ nav ul li a.lang-switch {
     display: inline-block;
     box-sizing: border-box;
     vertical-align: top;
-    line-height: normal;
-    font: 18px Roboto, "Noto Sans JP", sans-serif;
+    font: 18px/1.5 Roboto, "Noto Sans JP", sans-serif;
     text-decoration: none;
 }
 
@@ -358,7 +373,7 @@ header button:hover {
     cursor: pointer; /* Change cursor to a hand when hovering */
     position: absolute; /* Position it relative to its nearest positioned ancestor */
     top: 50%; /* Position it at the vertical center */
-    right: 20px; /* 20px from the right edge */
+    right: 24px; /* Inside the band's side padding, like the Color Explorer header */
     transform: translateY(-50%); /* Vertically center it */
 }
 
@@ -465,22 +480,7 @@ header button:hover {
         display: none; /* Hide it */
     }
 
-    /* Adjust the styling for the header on small screens */
-    header {
-        padding-top: 20px; /* Add padding to the top */
-        padding-bottom: 20px; /* Add padding to the bottom */
-        position: fixed; /* Fix it to the viewport */
-        top: 0; /* Start from the top edge */
-        left: 0; /* Start from the left edge */
-        width: 100%; /* Take the full width of the viewport */
-        z-index: 9999; /* Ensure it's on top of other elements */
-        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1); /* Add a subtle shadow */
-    }
 
-    /* Adjust the padding for the body on small screens */
-    body {
-        padding-top: 70px; /* Add padding to the top to account for the fixed header */
-    }
 }
 
 /* Styling for an overlay (presumably used when the slide-out menu is open) */
