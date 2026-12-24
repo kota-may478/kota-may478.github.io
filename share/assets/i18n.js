@@ -18,7 +18,7 @@ export const MESSAGES = {
         "form.description":
             "共有されたIDとパスワードを入力してください。",
         "form.projectName": "ID",
-        "form.password": "パスワード",
+        "form.password": "Password",
         "form.showPassword": "パスワードを表示",
         "form.submit": "開く",
         "form.working": "復号しています…",
