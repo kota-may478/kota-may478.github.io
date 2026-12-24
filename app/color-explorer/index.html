@@ -474,6 +474,7 @@ header {
 }
 input[type=range] {
   flex: 1;
+  min-width: 0;
   -webkit-appearance: none;
   appearance: none;
   height: 4px;
@@ -632,6 +633,10 @@ input[type=range]::-moz-range-thumb {
   align-items: start; /* Each board keeps its own height, so the space below
      its last element stays the board's padding, as above its heading */
 }
+.row2 > .card {
+  min-width: 0; /* a board never grows past its column: wide inner rows
+                   (the legend row) wrap instead of widening the board */
+}
 @media (max-width: 600px) {
   .row2 { grid-template-columns: 1fr; }
   .row2 > .card { margin-bottom: 0; }
@@ -650,6 +655,9 @@ input[type=range]::-moz-range-thumb {
 }
 @media (max-width: 768px) {
   .container { padding-left: 20px; padding-right: 20px; }
+}
+@media (max-width: 768px) {
+  .def-btns { margin-left: 0; }
 }
 @media (max-width: 640px) { .cbox-grid { grid-template-columns: 1fr; } }
 .cbox-row {
