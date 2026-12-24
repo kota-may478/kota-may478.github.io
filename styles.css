@@ -494,13 +494,9 @@ header button:hover {
     margin-bottom: 0;
 }
 
-/* Styling for the description of a project */
-.project-description {
-    padding-bottom: 20px; /* Add padding to the bottom */
-}
-
 /* Styling for the images of a project */
 .project-images {
+    margin-top: 20px;
     display: flex; /* Use flexbox for layout */
     flex-direction: row; /* Stack children horizontally */
     flex-wrap: wrap;
@@ -579,13 +575,14 @@ header button:hover {
 }
 
 /* Description prose follows the article 1302 paragraph form: no
-   first-line indent, left aligned, and 20px between paragraphs. */
+   first-line indent, left aligned, and 10px between paragraphs,
+   the same as the gap below the project title. */
 #projects .project-description {
     margin: 0;
 }
 
 #projects .project-description + .project-description {
-    margin-top: 20px;
+    margin-top: 10px;
 }
 
 .tool-card-description {
