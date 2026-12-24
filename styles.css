@@ -60,22 +60,30 @@ nav ul li a:hover {
 /* Styling for general sections on the webpage */
 section {
     margin: 20px auto; /* Add margin to top and bottom, center horizontally */
-    padding: 30px 40px; /* Add padding on all sides */
+    display: flow-root; /* Keep the children's margins inside the board */
     background-color: #fff; /* Set a white background color */
     border-radius: 10px; /* Round the corners */
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); /* Add a subtle shadow */
-    box-sizing: border-box; /* Width includes the padding, so the side margins are exact */
-    max-width: 880px; /* Limit the maximum width: 800px of content plus 40px of padding on each side */
+    box-sizing: border-box; /* Width includes the border, so the side margins are exact */
+    max-width: 880px; /* Limit the maximum width: the children's side margins sit inside it */
     width: min(880px, calc(100% - 40px)); /* Keep at least 20px of side margin at any width */
     animation: fadeIn 1.5s; /* Apply a fade-in animation */
 }
+
+/* Inner spacing of a board is specified with the children's margins,
+   not the board's padding, so every gap is a single margin value */
+section > * {
+    margin-left: 40px; /* Board's left inner space */
+    margin-right: 40px; /* Board's right inner space */
+}
+
 
 /* Styling for the h2 headers inside sections */
 section h2 {
     font-size: 24px; /* Board name size, fixed at every width */
     position: relative; /* Set position context for pseudo-elements */
     display: inline-block; /* Allow for width to fit content */
-    margin-top: 0;
+    margin-top: 30px; /* The board's top inner space, as the heading's own margin */
     margin-bottom: 20px;
     padding-bottom: 3px; /* Add padding to the bottom */
 }
@@ -118,23 +126,23 @@ section#contact h2 {
 
 /* Styling for h3 headers inside sections */
 section h3 {
-    margin: 0; /* Remove default margin */
+    margin-top: 0; /* Remove default margin */
+    margin-bottom: 0; /* Remove default margin */
 }
 
 /* Styling for paragraphs inside sections */
 section p {
-    margin: 0; /* Remove default margin */
     margin-top: 20px; /* Add margin to the top */
     margin-bottom: 20px; /* Add margin to the bottom */
 }
 
 /* Styling for the last unordered list inside sections */
-section ul:last-of-type {
+section ul:last-of-type:not(:last-child) {
     margin-bottom: 0;
 }
 
 /* Styling for the last ordered list inside sections */
-section ol:last-of-type {
+section ol:last-of-type:not(:last-child) {
     margin-bottom: 0;
 }
 
@@ -326,10 +334,17 @@ header button:hover {
     line-height: 1; /* Neutral box for the centering math */
 }
 
-/* Space above the second and later affiliations.
-   Specificity must beat `.no-bullet li` (0,1,1), hence the class pair. */
-.no-bullet li.affiliation-gap {
-    margin-top: 13px; /* Half of the 26px gap between the photo and the list */
+/* The about list: the photo, the list and the bio text are separate
+   groups with 20px between them, and every row gap inside the list
+   is 10px. Spacing here is margins only. */
+#about .no-bullet {
+    margin-top: 10px; /* With the photo's own 10px bottom margin, the gap below the photo is 20px */
+    margin-left: 1.1em; /* The marker space, carried as a margin */
+    padding-left: 0;
+}
+
+#about .no-bullet li + li {
+    margin-top: 10px; /* Every row gap inside the list */
 }
 
 /* Styling for the hamburger menu icon (hidden by default) */
@@ -433,10 +448,16 @@ header button:hover {
         margin: 20px; /* 20px on every side at phone width */
     }
 
-    /* Narrow screens: boards take the small-board horizontal space */
-    section {
-        padding: 20px;
+    /* Narrow screens: the board's inner spaces shrink to 20px */
+    section h2 {
+        margin-top: 20px;
     }
+
+    section > * {
+        margin-left: 20px;
+        margin-right: 20px;
+    }
+
 
     /* Hide the navigation on small screens */
     nav {
@@ -494,18 +515,18 @@ header button:hover {
 /* The last project block ends the section, so give it the same
    bottom margin as the last element of the other sections */
 #projects .project-content:last-of-type {
-    margin-bottom: 0;
+    margin-bottom: 30px; /* The board's bottom inner space */
 }
 
 /* Styling for the images of a project */
 .project-images {
-    margin-top: 20px;
+    margin-top: 10px; /* Inside the project group: 10px below the description */
     display: flex; /* Use flexbox for layout */
     flex-direction: row; /* Stack children horizontally */
     flex-wrap: wrap;
     justify-content: center;
     /*justify-content: center; /* Center children horizontally */
-    gap: 20px; /* Add space between children */
+    gap: 10px; /* Space between the figures: inside the project group, so 10px */
     align-items: flex-end; /* Align children to the end vertically */
 }
 
@@ -514,7 +535,7 @@ header button:hover {
     display: flex; /* Use flexbox for layout */
     flex-direction: column; /* Stack children vertically */
     align-items: center; /* Center children horizontally */
-    margin-bottom: 20px; /* Add margin to the bottom */
+    margin-bottom: 0; /* The flex gap carries the space between the figures */
 }
 
 /* Styling for the caption of an image */
@@ -606,7 +627,7 @@ header button:hover {
     position: relative;
     width: 100%;
     aspect-ratio: 16 / 9;
-    margin-top: 24px;
+    margin-top: 10px; /* Inside the project group: 10px below the figures */
     border-radius: 10px;
     overflow: hidden;
 }
@@ -645,7 +666,7 @@ header button:hover {
     /* Space above each box comes from the previous box (see the
        .achievement-group + .achievement-group rule below); the first
        box follows the heading's own margin, so no margin-top here. */
-    padding: 20px 40px; /* Inner spacing: 20px vertical, 40px horizontal, the site-wide board rule */
+    padding: 0; /* Inner spacing is the children's margins; the heading row's own padding carries its space */
     background-color: #fff; /* Board background colour */
 }
 
@@ -657,23 +678,17 @@ header button:hover {
     margin: 0; /* The button row carries the spacing */
 }
 
-/* The last box in the section also carries a bottom margin, so the
-   space from its bottom edge to the section's bottom edge (20px margin
-   + 20px padding = 40px) matches the space above the heading */
-.achievement-group:last-child {
-    margin-bottom: 0;
-}
 
 
 .achievement-toggle {
     display: flex; /* Title, count and chevron in one row */
     align-items: center; /* Centre the row vertically */
     gap: 10px; /* Space between title, count and chevron */
-    width: calc(100% + 80px); /* The button covers the whole box, padding included */
-    margin: -20px -40px; /* Pull the button over the box's padding */
+    width: 100%; /* The button covers the whole box */
+    margin: 0; /* The box carries no padding, so no pull-over is needed */
     background: none; /* No fill; the box itself is the surface */
     border: none; /* No border; the box carries the border */
-    padding: 30px 40px; /* The box's padding plus the button's own 10px */
+    padding: 30px 40px; /* The button's own padding: the heading row's inner space */
     font: inherit; /* Same type as the h3 it sits in */
     color: inherit; /* Same colour as the surrounding text */
     text-align: left; /* Title starts at the left edge */
@@ -706,16 +721,17 @@ header button:hover {
 
 .achievement-body {
     /* When the box opens, a line appears where the closed box's bottom
-       edge was (10px below the heading row, the closed state's bottom
-       padding), spanning the full width between the side borders. */
+       edge was, spanning the full width between the side borders. */
     border-top: 1px solid #dddddd;
-    margin: 20px -40px 0;
-    padding: 23px 39px 0 40px;
+    margin: 0 0 29px; /* With the group's border below it, the space under the list is 30px */
+    padding: 0; /* The list carries the top and side spacing as its own margins */
 }
 
 .achievement-group .achievement-body ol {
-    margin-top: 6px; /* Small gap under the button row */
-    margin-bottom: 9px; /* With the group's 20px bottom padding, the gap below the list matches the 30px gap above it (this selector outranks the generic section ol rule) */
+    margin-top: 29px; /* Gap under the line: with the line's own 1px the first item sits 30px below it */
+    margin-bottom: 0; /* The body's bottom margin carries the space below the list */
+    margin-left: 40px; /* Left inner space of the box */
+    margin-right: 39px; /* Right inner space of the box */
     padding-left: 15.5px; /* Tuned so the enumerate number's left edge sits 40px from the box border, matching the box's own side margin */
 }
 
@@ -725,24 +741,26 @@ header button:hover {
 }
 /* Phone width: the achievements box interior takes the small-board space */
 @media (max-width: 768px) {
-    .achievement-group {
-        padding: 10px 20px;
-    }
-
     .achievement-toggle {
-        width: calc(100% + 40px);
-        margin: -10px -20px;
         padding: 20px;
     }
 
-    .achievement-body {
-        margin-top: 10px;
-        margin-left: -20px;
-        margin-right: -20px;
-        padding-left: 18px;
-        padding-right: 19px;
-        padding-bottom: 10px;
+    .achievement-group .achievement-body ol {
+        margin-left: 18px;
+        margin-right: 19px;
     }
 }
 
-section > :last-child { margin-bottom: 0; }
+section > :last-child { margin-bottom: 30px; /* The board's bottom inner space */ }
+/* Phone width: the board's bottom inner space (placed last so it
+   outranks the base last-child rule at the end of the file) */
+@media (max-width: 768px) {
+    section > :last-child {
+        margin-bottom: 20px;
+    }
+
+    #projects .project-content:last-of-type {
+        margin-bottom: 20px;
+    }
+}
+
