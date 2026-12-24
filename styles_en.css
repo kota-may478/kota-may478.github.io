@@ -654,10 +654,11 @@ header button:hover {
     display: flex; /* Title, count and chevron in one row */
     align-items: center; /* Centre the row vertically */
     gap: 10px; /* Space between title, count and chevron */
-    width: 100%; /* The whole header row is the button */
+    width: calc(100% + 80px); /* The button covers the whole box, padding included */
+    margin: -20px -40px; /* Pull the button over the box's padding */
     background: none; /* No fill; the box itself is the surface */
     border: none; /* No border; the box carries the border */
-    padding: 10px 0; /* Clickable height */
+    padding: 30px 40px; /* The box's padding plus the button's own 10px */
     font: inherit; /* Same type as the h3 it sits in */
     color: inherit; /* Same colour as the surrounding text */
     text-align: left; /* Title starts at the left edge */
@@ -711,6 +712,12 @@ header button:hover {
 @media (max-width: 768px) {
     .achievement-group {
         padding: 10px 20px;
+    }
+
+    .achievement-toggle {
+        width: calc(100% + 40px);
+        margin: -10px -20px;
+        padding: 20px;
     }
 
     .achievement-body {
