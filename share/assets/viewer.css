@@ -107,7 +107,7 @@ body {
     cursor: pointer; /* click scrolls to the top, as on the site */
     margin: 0;
     line-height: 1.6;
-    font-size: clamp(16px, 4.5vw, 32px); /* same as CE's header title */
+    font-size: clamp(24px, 4.5vw, 32px); /* same as the top page name */
     text-align: center;
     white-space: nowrap;
     overflow: hidden;
