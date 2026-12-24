@@ -867,12 +867,16 @@ canvas.map {
 /* ── Footer (same band as the main site: my_k #232323, white text) ── */
 footer {
   text-align: center;
-  padding: 1rem 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 64px;
+  padding: 0;
   background: #232323;
   color: #fff;
   font-family: var(--sans);
 }
-footer p { margin: 1em 0; line-height: 1.5; } /* Same spacing as the top page footer */
+footer p { margin: 0; line-height: 1.5; } /* Same spacing as the top page footer */
 
 /* ── Mobile: hide lang / version in header; PC calc btn ── */
 @media (max-width: 600px) {
