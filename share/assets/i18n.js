@@ -45,7 +45,7 @@ export const MESSAGES = {
         "readme.diagramZoom": "クリックで拡大／縮小",
         "readme.diagramAlt": "図（Mermaid）",
 
-        "error.credentials": "IDかパスワードが違います。",
+        "error.credentials": "IDかパスワードが異なります。",
         "error.network": "データを取得できませんでした。",
         "error.format": "データの形式が正しくありません。",
         "error.unsupported":
