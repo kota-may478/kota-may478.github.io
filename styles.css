@@ -85,33 +85,18 @@ section h2 {
     display: inline-block; /* Allow for width to fit content */
     margin-top: 30px; /* The board's top inner space, as the heading's own margin */
     margin-bottom: 20px;
-    padding-bottom: 3px; /* Add padding to the bottom */
+    padding-bottom: 6px; /* The band's zone under the text */
+    background-image: linear-gradient(#54dbc2, #54dbc2); /* The highlight band, as the heading's own background (the CE definition-board form) */
+    background-size: 100% 6px;
+    background-repeat: no-repeat;
+    background-position: 0 calc(100% - 9px);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
 }
 
 /* Middle headings inside boards (article 1302 heading hierarchy) */
 section h3 {
     font-size: 20px;
-}
-
-/* Styling for a decorative line under h2 headers */
-section h2::after {
-    content: ""; /* Necessary for pseudo-elements */
-    position: absolute; /* Position relative to the h2 */
-    left: 0; /* Start from the left edge */
-    right: 0; /* End at the right edge */
-    height: 6px; /* Set a fixed height */
-    background-color: #54dbc2; /* Set a teal background color */
-    z-index: -1; /* Place it behind the text */
-}
-
-/* Adjust the position of the decorative line for Japanese language */
-.lang-ja section h2::after {
-    bottom: calc(0.0417em + 4.5px); /* Calibrated so the band top meets the lowercase baseline at 24px with line-height 1.5 (measured with the embedded Roboto and Noto Sans JP) */
-}
-
-/* Adjust the position of the decorative line for English language */
-.lang-en section h2::after {
-    bottom: calc(0.0417em + 4.5px); /* Same baseline as the Japanese pages; the 3px difference is the h2 padding-bottom */
 }
 
 /* Styling for the h2 header in the contact section */
