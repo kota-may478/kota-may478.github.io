@@ -590,7 +590,7 @@ input[type=range]::-moz-range-thumb {
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface);
-  color: var(--main-ink);
+  color: var(--text);
   font-family: var(--sans);
   font-size: 18px;
   font-weight: 500;
@@ -657,7 +657,7 @@ input[type=range]::-moz-range-thumb {
   .container { padding-left: 20px; padding-right: 20px; }
 }
 @media (max-width: 768px) {
-  .def-btns { margin-left: 0; }
+  .sub-label-row .def-btns { flex-basis: 100%; margin-left: 0; }
 }
 @media (max-width: 640px) { .cbox-grid { grid-template-columns: 1fr; } }
 .cbox-row {
@@ -1181,7 +1181,7 @@ const I18N = {
     pendingM: 'Not computed',
     staleMsg: '※ H / conditions / threshold changed. Please recalculate.',
     needRecalc: 'Recalc needed',
-    calcBtn: 'Calculate main map (50×50 grid)',
+    calcBtn: 'Calculate main map',
     recalcBtn: 'Recalculate',
     calcRunning: 'Calculating…',
     calcDone: 'Done',
@@ -1254,7 +1254,7 @@ const I18N = {
     pendingM: '未計算',
     staleMsg: '※ H・条件・閾値が変わりました。再計算してください。',
     needRecalc: '要再計算',
-    calcBtn: 'メインマップを計算する(50×50 グリッド)',
+    calcBtn: 'メインマップを計算する',
     recalcBtn: '再計算する',
     calcRunning: '計算中...',
     calcDone: '完了',
