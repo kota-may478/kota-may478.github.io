@@ -358,6 +358,10 @@ body {
     background-color: #f2f2f2;
 }
 
+.sv-button:active {
+    box-shadow: none; /* the shadow goes away while the button is pressed */
+}
+
 .sv-button:disabled {
     opacity: 0.6;
     cursor: progress;
