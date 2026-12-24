@@ -306,16 +306,17 @@ header button:hover {
 }
 
 /* The about list: the photo, the list and the bio text are separate
-   groups with 20px between them, and every row gap inside the list
-   is 10px. Spacing here is margins only. */
+   groups with 20px between them. Rows inside one affiliation flow at
+   the natural line pitch with no extra gap, and affiliations are 20px
+   apart on this board. Spacing here is margins only. */
 #about .no-bullet {
     margin-top: 10px; /* With the photo's own 10px bottom margin, the gap below the photo is 20px */
     margin-left: 1.1em; /* The marker space, carried as a margin */
     padding-left: 0;
 }
 
-#about .no-bullet li + li {
-    margin-top: 10px; /* Every row gap inside the list */
+#about .no-bullet li.affiliation-title:not(:first-child) {
+    margin-top: 20px; /* Between affiliations: 20px on this board */
 }
 
 /* Styling for the hamburger menu icon (hidden by default) */
