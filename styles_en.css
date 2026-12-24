@@ -1,6 +1,6 @@
 /* Styling for the entire body of the webpage */
 body {
-    font-family: Arial, sans-serif; /* Set the default font for the webpage */
+    font-family: Roboto, "Noto Sans JP", sans-serif; /* Set the default font for the webpage */
     color: #232323; /* Body text colour (my_k) */
     margin: 0; /* Remove default margin */
     padding: 0; /* Remove default padding */
@@ -106,7 +106,7 @@ section h2::after {
 
 /* Adjust the position of the decorative line for Japanese language */
 .lang-ja section h2::after {
-    bottom: calc(0.0417em + 7.5px); /* Calibrated so the band top meets the lowercase baseline at 24px with line-height 1.5 (measured) */
+    bottom: calc(0.0417em + 4.5px); /* Calibrated so the band top meets the lowercase baseline at 24px with line-height 1.5 (measured with the embedded Roboto and Noto Sans JP) */
 }
 
 /* Adjust the position of the decorative line for English language */
