@@ -711,8 +711,8 @@ export function startViewer({ root, source, devBanner = false }) {
                 el("label", { class: "sv-field" }, [el("span", { i18n: "form.projectName" }), nameInput]),
                 el("label", { class: "sv-field" }, [el("span", { i18n: "form.password" }), passInput]),
                 el("label", { class: "sv-check" }, [showPass, el("span", { i18n: "form.showPassword" })]),
-                error,
                 submit,
+                error,
             ],
         );
         views.form.replaceChildren(form);
