@@ -245,12 +245,17 @@ body {
     background-color: var(--bar-bg);
     color: var(--bar-fg);
     text-align: center;
-    padding: 1rem 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 64px;
+    padding: 0;
 }
 
 .sv-footer p {
     margin: 0;
-    font-size: 14px;
+    font-size: 18px;
+    line-height: 1.5;
 }
 
 /* --- cards (the site's <section> style) ----------------------------------------- */
