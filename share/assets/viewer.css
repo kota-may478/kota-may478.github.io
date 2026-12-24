@@ -757,3 +757,16 @@ html[lang="en"] .sv-card > h2::after,
 
 .sv-card > :first-child { margin-top: 0; }
 .sv-card > :last-child { margin-bottom: 0; }
+
+/* Board spacing by margins: card padding is 0 and the inner gaps are the children's margins */
+.sv-card { padding: 0; display: flow-root; }
+.sv-card > * { margin-left: 40px; margin-right: 40px; }
+.sv-card > p { margin-left: 40px; margin-right: 40px; }
+.sv-card > :first-child { margin-top: 30px; }
+.sv-card > :last-child { margin-bottom: 30px; }
+@media (max-width: 768px) {
+  .sv-card > * { margin-left: 20px; margin-right: 20px; }
+  .sv-card > p { margin-left: 20px; margin-right: 20px; }
+  .sv-card > :first-child { margin-top: 20px; }
+  .sv-card > :last-child { margin-bottom: 20px; }
+}
