@@ -610,7 +610,7 @@ input[type=range]::-moz-range-thumb {
 .ok-badge { font-family: var(--sans); font-size: 18px; font-weight: 500; padding: 2px 9px; border-radius: var(--radius-sm); background: var(--ok-bg); color: var(--ok); }
 .ng-badge { font-family: var(--sans); font-size: 18px; font-weight: 500; padding: 2px 9px; border-radius: var(--radius-sm); background: var(--fail-bg); color: var(--fail); }
 .pending-badge { font-family: var(--sans); font-size: 18px; font-weight: 500; padding: 2px 9px; border-radius: var(--radius-sm); background: var(--bg); color: var(--text3); }
-#mainOkBadge, #accentOkBadge { margin-left: auto; line-height: 1.5; }
+#mainOkBadge, #accentOkBadge { margin-left: auto; line-height: 1.5; flex-shrink: 0; white-space: nowrap; }
 
 /* ── Two-col layout ── */
 .row2 {
@@ -770,13 +770,15 @@ canvas.map {
 .legend-row {
   display: flex;
   align-items: center;
-  gap: 7px;
+  flex-wrap: wrap;
+  gap: 10px;
   font-family: var(--sans);
   font-size: 18px;
   color: var(--text3);
   margin-bottom: 4px;
 }
 .leg { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+.legend-row > span { white-space: nowrap; }
 .map-note { font-family: var(--sans); font-size: 18px; color: var(--text3); margin-bottom: 5px; }
 .stale-note { font-family: var(--sans); font-size: 18px; color: var(--warn); margin-top: 4px; min-height: 15px; }
 
@@ -1032,7 +1034,7 @@ footer p { margin: 1em 0; line-height: normal; } /* Same spacing as the top page
       </div>
       <div class="legend-row">
         <div class="leg" style="background:var(--map-ok)"></div><span id="legendMOk"></span>
-        <div class="leg" style="background:#f2f2f2;margin-left:8px;"></div><span id="legendNG1"></span>
+        <div class="leg" style="background:#f2f2f2"></div><span id="legendNG1"></span>
         <div id="mainOkBadge"><span class="pending-badge" id="pendingBadgeM"></span></div>
       </div>
       <div class="stale-note" id="mainStale"></div>
@@ -1085,7 +1087,7 @@ footer p { margin: 1em 0; line-height: normal; } /* Same spacing as the top page
       </div>
       <div class="legend-row">
         <div class="leg" style="background:var(--map-ok)"></div><span id="legendAOk"></span>
-        <div class="leg" style="background:#f2f2f2;margin-left:8px;"></div><span id="legendNG2"></span>
+        <div class="leg" style="background:#f2f2f2"></div><span id="legendNG2"></span>
         <div id="accentOkBadge"></div>
       </div>
       <div style="min-height:19px;"></div>
@@ -1150,7 +1152,7 @@ const I18N = {
     mapMNote2: 'OK = a valid accent (S,V) solution exists',
     mapANote1: 'Place point in green region to pass all conditions',
     mapANote2: 'Updates in real time for current main (S,V) and accent H',
-    legendMOk: 'OK (accent solution exists)',
+    legendMOk: 'OK: accent solution exists',
     legendAOk: 'All conditions OK',
     legendNG: 'NG',
     pendingM: 'Not computed',
@@ -1223,7 +1225,7 @@ const I18N = {
     mapMNote2: 'OK = 制約を満たすアクセント(S,V)が存在する',
     mapANote1: '緑の領域内に点を置くと全条件クリア',
     mapANote2: '現在のメイン(S,V)・アクセントHに対してリアルタイム更新',
-    legendMOk: 'OK(アクセント解あり)',
+    legendMOk: 'OK: アクセント解あり',
     legendAOk: '全条件OK',
     legendNG: 'NG',
     pendingM: '未計算',
