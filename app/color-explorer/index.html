@@ -462,6 +462,7 @@ header {
   margin-bottom: 10px;
 }
 .slider-row:last-child { margin-bottom: 0; }
+.card-sm .slider-row { gap: 10px; }
 .slider-row label {
   font-family: var(--sans);
   font-size: 18px;
@@ -618,7 +619,7 @@ input[type=range]::-moz-range-thumb {
 .ok-badge { font-family: var(--sans); font-size: 18px; font-weight: 500; padding: 2px 9px; border-radius: var(--radius-sm); background: var(--ok-bg); color: var(--ok); }
 .ng-badge { font-family: var(--sans); font-size: 18px; font-weight: 500; padding: 2px 9px; border-radius: var(--radius-sm); background: var(--fail-bg); color: var(--fail); }
 .pending-badge { font-family: var(--sans); font-size: 18px; font-weight: 500; padding: 2px 9px; border-radius: var(--radius-sm); background: var(--bg); color: var(--text3); }
-#mainOkBadge, #accentOkBadge { position: absolute; top: 0; right: 10px; transform: translateY(-50%); z-index: 3; line-height: 1.5; }
+#mainOkBadge, #accentOkBadge { margin-left: auto; line-height: 1.5; }
 
 /* ── Two-col layout ── */
 .row2 {
@@ -719,7 +720,7 @@ input[type=range]::-moz-range-thumb {
 /* ── Map ── */
 .map-outer {
   position: relative;
-  padding-left: 32px;
+  padding-left: 38px;
   margin-bottom: 5px;
 }
 .axis-v {
@@ -742,7 +743,7 @@ input[type=range]::-moz-range-thumb {
   font-size: 18px;
   color: var(--text3);
   padding: 0 1px;
-  margin-bottom: 13px;
+  margin-bottom: 10px;
   line-height: 1;
 }
 canvas.map {
@@ -1031,7 +1032,6 @@ footer p { margin: 1em 0; line-height: normal; } /* Same spacing as the top page
         <div class="axis-v"><span>V=100</span><span>V=50</span><span>V=0</span></div>
         <div class="axis-s"><span>S=0</span><span>S=100</span></div>
         <div class="map-wrap">
-          <div id="mainOkBadge"><span class="pending-badge" id="pendingBadgeM"></span></div>
           <canvas class="map" id="mapM" width="240" height="240"></canvas>
           <svg class="map-cursor-svg" id="cursorM" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">
             <circle class="cursor-outer" id="cursorMOuter" cx="239" cy="0" r="4"/>
@@ -1042,6 +1042,7 @@ footer p { margin: 1em 0; line-height: normal; } /* Same spacing as the top page
       <div class="legend-row">
         <div class="leg" style="background:var(--map-ok)"></div><span id="legendMOk"></span>
         <div class="leg" style="background:#f2f2f2;margin-left:8px;"></div><span id="legendNG1"></span>
+        <div id="mainOkBadge"><span class="pending-badge" id="pendingBadgeM"></span></div>
       </div>
       <div class="stale-note" id="mainStale"></div>
       <div class="card-sm">
@@ -1084,7 +1085,6 @@ footer p { margin: 1em 0; line-height: normal; } /* Same spacing as the top page
         <div class="axis-v"><span>V=100</span><span>V=50</span><span>V=0</span></div>
         <div class="axis-s"><span>S=0</span><span>S=100</span></div>
         <div class="map-wrap">
-          <div id="accentOkBadge"></div>
           <canvas class="map" id="mapA" width="240" height="240"></canvas>
           <svg class="map-cursor-svg" id="cursorA" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">
             <circle class="cursor-outer" id="cursorAOuter" cx="239" cy="0" r="4"/>
@@ -1095,6 +1095,7 @@ footer p { margin: 1em 0; line-height: normal; } /* Same spacing as the top page
       <div class="legend-row">
         <div class="leg" style="background:var(--map-ok)"></div><span id="legendAOk"></span>
         <div class="leg" style="background:#f2f2f2;margin-left:8px;"></div><span id="legendNG2"></span>
+        <div id="accentOkBadge"></div>
       </div>
       <div style="min-height:19px;"></div>
       <div class="card-sm">
