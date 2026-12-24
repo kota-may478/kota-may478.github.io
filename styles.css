@@ -343,8 +343,8 @@ header button:hover {
     padding-left: 0;
 }
 
-#about .no-bullet li.affiliation-title:not(:first-child) {
-    margin-top: 10px; /* Between affiliations: rows inside one affiliation flow as plain list lines */
+#about .no-bullet li + li {
+    margin-top: 10px; /* Every row gap inside the list */
 }
 
 /* Styling for the hamburger menu icon (hidden by default) */
@@ -612,7 +612,7 @@ header button:hover {
 .tool-card-description {
     margin: 0 !important;
     font-size: 18px;
-    color: #6e6e6e;
+    color: #232323;
 }
 
 .tool-card-chevron {
