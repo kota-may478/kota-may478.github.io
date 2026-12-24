@@ -682,15 +682,15 @@ input[type=range]::-moz-range-thumb {
 
 /* ── Threshold ── */
 .thr-section {
-  margin-top: 15px;
+  margin-top: 20px;
   padding-top: 12px;
   border-top: 1px solid var(--border2);
 }
 .thr-title {
-  font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 0;
+  font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 10px;
   position: relative; z-index: 0; display: inline-block; padding-bottom: 3px;
 }
-.thr-desc { font-size: 13px; color: var(--text3); margin-bottom: 9px; font-family: var(--sans); }
+.thr-desc { font-size: 13px; color: var(--text3); margin-bottom: 10px; font-family: var(--sans); }
 .thr-row { display: flex; align-items: center; gap: 7px; }
 .thr-hints { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; justify-content: center; }
 .thr-hint.active { box-shadow: none; }
@@ -863,12 +863,15 @@ canvas.map {
   font-size: 13px;
   font-weight: 700;
   color: var(--text); /* Sub-headings take the heading colour (my_k), like the board names */
-  margin: 14px 0 6px;
+  margin: 20px 0 10px;
   position: relative;
   z-index: 0;
-  display: inline-block;
+  display: block;
   padding-bottom: 3px;
 }
+/* Directly after the board heading, the heading's own margin-bottom already
+   sets the 20px gap, so the sub-heading adds no margin-top there. */
+.sec-label + .sub-label { margin-top: 0; }
 /* In-board sub-headings carry no marker line: one board has exactly
    one highlight, on the board's own heading (.sec-label / .hero h1). */
 .excluded-mask { position: absolute; inset: 0; border-radius: 10px; background: rgba(35,35,35,0.3); /* my_k with alpha */ pointer-events: none; }
@@ -961,7 +964,10 @@ footer p { margin: 1em 0; line-height: normal; } /* Same spacing as the top page
   <!-- Constraint conditions -->
   <div class="card">
     <div class="sec-label" id="labelConstraints"></div>
-    <div class="cbox-grid" id="cboxes"></div>
+    <div class="sub-label" id="labelContrastGroup"></div>
+    <div class="cbox-grid" id="cboxesA"></div>
+    <div class="sub-label" id="labelSimGroup"></div>
+    <div class="cbox-grid" id="cboxesB"></div>
     <div class="thr-section">
       <div class="thr-title" id="thrTitle"></div>
       <div class="thr-desc" id="thrDesc"></div>
@@ -1141,6 +1147,8 @@ const I18N = {
     heroTitle: 'Color Palette Design Tool',
     heroDesc: 'Visually explore color palettes that satisfy WCAG contrast ratio and color vision simulation constraints on the S-V map. Fix the main and accent color hues, then find valid accent colors within the constraint-satisfying regions.',
     labelConstraints: 'Constraint conditions',
+    headContrast: 'Contrast ratio constraints',
+    headSim: 'Color vision simulation constraints',
     thrTitle: 'Color vision simulation — discrimination threshold',
     thrDesc: 'Applied to color vision simulation conditions: contrast ratio above this value is treated as "distinguishable"',
     hint10: '1.0 No limit',
@@ -1211,6 +1219,8 @@ const I18N = {
     heroTitle: '配色設計ツール',
     heroDesc: 'WCAGコントラスト比・色覚シミュレーションの制約条件を満たすカラーパレットを、S-Vマップ上で視覚的に探索できます。メインカラーとアクセントカラーのHを固定し、制約を満たすアクセントカラーの有効領域を確認しながら色を決めてください。',
     labelConstraints: '制約条件',
+    headContrast: 'コントラスト比の制約',
+    headSim: '色覚シミュレーションの制約',
     thrTitle: '色覚シミュレーション 識別閾値',
     thrDesc: '色覚の条件に適用 — この値以上のコントラスト比を「識別可」とします',
     hint10: '1.0 制限なし',
@@ -1332,6 +1342,8 @@ function applyLang() {
   document.getElementById('heroTitle').textContent   = t.heroTitle;
   document.getElementById('heroDesc').textContent    = t.heroDesc;
   document.getElementById('labelConstraints').textContent = t.labelConstraints;
+  document.getElementById('labelContrastGroup').textContent = t.headContrast;
+  document.getElementById('labelSimGroup').textContent = t.headSim;
   document.getElementById('thrTitle').textContent    = t.thrTitle;
   document.getElementById('thrDesc').textContent     = t.thrDesc;
   document.getElementById('hint10').textContent = t.hint10;
@@ -1369,8 +1381,10 @@ function applyLang() {
     const el = document.getElementById(c.id);
     prevChecked[c.id] = el ? el.checked : true;
   });
-  const cboxContainer = document.getElementById('cboxes');
-  cboxContainer.innerHTML = '';
+  const cboxA = document.getElementById('cboxesA');
+  const cboxB = document.getElementById('cboxesB');
+  cboxA.innerHTML = '';
+  cboxB.innerHTML = '';
   t.clist.forEach(c => {
     const row = document.createElement('div');
     row.className = 'cbox-row';
@@ -1379,7 +1393,7 @@ function applyLang() {
     if (c.id === 'c2') defBtn = `<button type="button" class="def-btn" id="defBgBtn">${t.defBgBtn}</button>`;
     row.innerHTML = `<label class="cbox-label"><input type="checkbox" id="${c.id}" ${prevChecked[c.id] ? 'checked' : ''}>
       <span class="clbl">${c.label}<span>${c.detail}</span></span></label>${defBtn}`;
-    cboxContainer.appendChild(row);
+    (['c1','c2','c3','c4'].includes(c.id) ? cboxA : cboxB).appendChild(row);
   });
   t.clist.forEach(c => document.getElementById(c.id).addEventListener('change', staleUpdate));
   // slide menu (settings) strings — the background board's text follows
@@ -1699,7 +1713,7 @@ function updateJudge() {
     </div>
     <div class="sub-label">${t.subContrast}</div>
     <div class="detail-grid">${dcHtml}</div>
-    <div class="sub-label" style="margin-top:14px;">${t.subSim} <span style="font-size:10px;font-weight:400;">(${t.threshold}: ${thr.toFixed(1)})</span></div>
+    <div class="sub-label">${t.subSim} <span style="font-size:10px;font-weight:400;">(${t.threshold}: ${thr.toFixed(1)})</span></div>
     <div class="sim-grid">${simHtml}</div>
   `;
 }
@@ -1919,9 +1933,11 @@ function openDefBoard(board) {
   board.classList.add('open');
   defOverlay.classList.add('open');
 }
-document.getElementById('cboxes').addEventListener('click', e => {
-  if (e.target.id === 'defWhiteBtn') openDefBoard(whiteDefBoard);
-  if (e.target.id === 'defBgBtn')    openDefBoard(bgDefBoard);
+[document.getElementById('cboxesA'), document.getElementById('cboxesB')].forEach(grid => {
+  grid.addEventListener('click', e => {
+    if (e.target.id === 'defWhiteBtn') openDefBoard(whiteDefBoard);
+    if (e.target.id === 'defBgBtn')    openDefBoard(bgDefBoard);
+  });
 });
 defOverlay.addEventListener('click', closeDefBoards);
 
