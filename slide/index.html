@@ -463,14 +463,16 @@ body[data-gridlines="1"] .ed-empty-slot{outline:none}
 .ed-unlock label{gap:10px;color:var(--ab-text);font-size:20px;font-weight:700}
 .ed-unlock input{font-size:18px;font-weight:400}
 .ed-body .ed-unlock button{margin-top:0}
+.ed-unlock-group{display:flex;flex-direction:column;align-items:center;gap:10px}
+.ed-unlock h1{line-height:1.5;padding-bottom:6px;background-image:linear-gradient(#54dbc2,#54dbc2);background-size:100% 6px;background-repeat:no-repeat;background-position:0 calc(100% - 6px)}
 </style>
 </head>
 <body class="ed-body">
 <form class="ed-unlock" data-unlock><div class="ed-unlock-card">
 <div class="ed-unlock-head"><span class="ed-logo" role="img" aria-label="いるかの印"></span>
 <h1>My Slide Maker</h1></div>
-<label>パスワード <input type="password" autocomplete="current-password" data-unlock-password></label>
-<button type="submit" data-unlock-submit>解錠</button>
+<div class="ed-unlock-group"><label>Password <input type="password" autocomplete="current-password" data-unlock-password></label>
+<button type="submit" data-unlock-submit>解錠</button></div>
 <p class="ed-message" data-unlock-message></p>
 </div></form>
 <header class="ed-top">
