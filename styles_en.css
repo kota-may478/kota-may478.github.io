@@ -84,7 +84,7 @@ section h2 {
     position: relative; /* Set position context for pseudo-elements */
     display: inline-block; /* Allow for width to fit content */
     margin-top: 30px; /* The board's top inner space, as the heading's own margin */
-    margin-bottom: 20px;
+    margin-bottom: 10px;
     padding-bottom: 6px; /* The band's zone under the text */
     background-image: linear-gradient(#54dbc2, #54dbc2); /* The highlight band, as the heading's own background (the CE definition-board form) */
     background-size: 100% 6px;
@@ -102,7 +102,7 @@ section h3 {
 
 /* Styling for the h2 header in the contact section */
 section#contact h2 {
-    margin-bottom: 20px; /* Add margin to the bottom */
+    margin-bottom: 10px; /* Add margin to the bottom */
 }
 
 /* Styling for the icons in the contact section */
@@ -118,8 +118,13 @@ section h3 {
 
 /* Styling for paragraphs inside sections */
 section p {
-    margin-top: 20px; /* Add margin to the top */
-    margin-bottom: 20px; /* Add margin to the bottom */
+    margin-top: 10px; /* Add margin to the top */
+    margin-bottom: 10px; /* Add margin to the bottom */
+}
+
+/* The bio text is its own group below the photo and the list */
+#about p.bio-text {
+    margin-top: 20px;
 }
 
 /* Styling for the last unordered list inside sections */
