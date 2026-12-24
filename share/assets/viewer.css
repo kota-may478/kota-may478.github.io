@@ -292,12 +292,10 @@ body {
     }
 }
 
-/*
- * Teal underline behind h2, copied from the site's `section h2` rules:
- * 24px Arial with line-height: normal (not the body's 1.6, which would move
- * the bar down), padding-bottom 3px, and a 6px bar positioned so its top
- * edge sits on the Latin baseline (bottom: 4px, measured on the site;
- * the English variant drops the padding-bottom, hence bottom: 1px).
+/* The heading band follows the site's current form: the band is the
+ * heading's own background (a 6px bar at the bottom of the heading's
+ * box), as on CE's definition-board titles. One form serves both
+ * languages; the position is measured with the embedded fonts.
  */
 .sv-card > h2,
 .sv-readme h2 {
@@ -305,36 +303,16 @@ body {
     display: inline-block;
     margin-top: 20px;
     margin-bottom: 0.83em; /* browser default for h2, as on the site */
-    padding-bottom: 3px;
+    padding-bottom: 6px;
+    background-image: linear-gradient(var(--teal), var(--teal));
+    background-size: 100% 6px;
+    background-repeat: no-repeat;
+    background-position: 0 calc(100% - 6px);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
     font-size: 1.5em;
     line-height: normal;
     z-index: 0;
-}
-
-.sv-card > h2::after,
-.sv-readme h2::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 3px; /* site: .lang-ja section h2::after */
-    height: 6px;
-    background-color: var(--teal);
-    z-index: -1;
-}
-
-/* English, as on index_en.html: styles_en.css drops the h2 padding-bottom
-   (it is commented out there) and .lang-en moves the bar to bottom: 1px.
-   UI headings follow the UI language; README headings follow their own
-   text (see viewer.js). */
-html[lang="en"] .sv-card > h2,
-.sv-readme h2.sv-latin {
-    padding-bottom: 0;
-}
-
-html[lang="en"] .sv-card > h2::after,
-.sv-readme h2.sv-latin::after {
-    bottom: 0px;
 }
 
 .sv-card > p {
