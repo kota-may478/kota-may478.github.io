@@ -684,23 +684,26 @@ export function startViewer({ root, source, devBanner = false }) {
                 novalidate: true,
                 onsubmit: async (event) => {
                     event.preventDefault();
-                    if (!nameInput.value.trim() || !passInput.value) {
-                        error.dataset.i18n = "error.credentials";
-                        applyTranslations(form);
-                        error.hidden = false;
-                        (nameInput.value.trim() ? passInput : nameInput).focus();
-                        return;
-                    }
+                    const emptyField = !nameInput.value.trim() ? nameInput : !passInput.value ? passInput : null;
                     error.hidden = true;
                     submit.disabled = true;
                     submit.dataset.i18n = "form.working";
                     applyTranslations(form);
                     try {
+                        if (emptyField) {
+                            // Like the slide page, the working label shows once before
+                            // the error, even though no unlock is attempted with an
+                            // empty field. 500ms is a chosen interval, long enough
+                            // for the label change to be read.
+                            await new Promise((resolve) => setTimeout(resolve, 500));
+                            throw new SourceError("credentials");
+                        }
                         await unlock({ projectName: nameInput.value, password: passInput.value });
                         passInput.value = "";
                     } catch (err) {
                         error.dataset.i18n = errorKey(err);
                         error.hidden = false;
+                        if (emptyField) emptyField.focus();
                     } finally {
                         submit.disabled = false;
                         submit.dataset.i18n = "form.submit";
