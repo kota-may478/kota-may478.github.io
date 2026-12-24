@@ -319,10 +319,17 @@ header button:hover {
     line-height: 1; /* Neutral box for the centering math */
 }
 
-/* Space above the second and later affiliations.
-   Specificity must beat `.no-bullet li` (0,1,1), hence the class pair. */
-.no-bullet li.affiliation-gap {
-    margin-top: 13px; /* Half of the 26px gap between the photo and the list */
+/* The about list: the photo, the list and the bio text are separate
+   groups with 20px between them, and every row gap inside the list
+   is 10px. Spacing here is margins only. */
+#about .no-bullet {
+    margin-top: 10px; /* With the photo's own 10px bottom margin, the gap below the photo is 20px */
+    margin-left: 1.1em; /* The marker space, carried as a margin */
+    padding-left: 0;
+}
+
+#about .no-bullet li + li {
+    margin-top: 10px; /* Every row gap inside the list */
 }
 
 /* Styling for the hamburger menu icon (hidden by default) */
@@ -498,13 +505,13 @@ header button:hover {
 
 /* Styling for the images of a project */
 .project-images {
-    margin-top: 20px;
+    margin-top: 10px; /* Inside the project group: 10px below the description */
     display: flex; /* Use flexbox for layout */
     flex-direction: row; /* Stack children horizontally */
     flex-wrap: wrap;
     justify-content: center;
     /*justify-content: center; /* Center children horizontally */
-    gap: 20px; /* Add space between children */
+    gap: 10px; /* Space between the figures: inside the project group, so 10px */
     align-items: flex-end; /* Align children to the end vertically */
 }
 
@@ -513,7 +520,7 @@ header button:hover {
     display: flex; /* Use flexbox for layout */
     flex-direction: column; /* Stack children vertically */
     align-items: center; /* Center children horizontally */
-    margin-bottom: 20px; /* Add margin to the bottom */
+    margin-bottom: 0; /* The flex gap carries the space between the figures */
 }
 
 /* Styling for the caption of an image */
@@ -605,7 +612,7 @@ header button:hover {
     position: relative;
     width: 100%;
     aspect-ratio: 16 / 9;
-    margin-top: 24px;
+    margin-top: 10px; /* Inside the project group: 10px below the figures */
     border-radius: 10px;
     overflow: hidden;
 }
