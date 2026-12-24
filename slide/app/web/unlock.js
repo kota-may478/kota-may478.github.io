@@ -63,6 +63,7 @@ export function startUnlock   (check                                          , 
 
   /** 解錠できない状態にして、理由を出す。 */
   function unavailable(reason        )       {
+    submit.textContent = "開く";
     say(reason, "failure");
     password.disabled = true;
     submit.disabled = true;
@@ -71,7 +72,8 @@ export function startUnlock   (check                                          , 
 
   async function unlock(config           , page   , envelope          )                {
     submit.disabled = true;
-    say("開いている…", "other");
+    submit.textContent = "開いている…";
+    say("", "other");
     let secrets         ;
     try {
       secrets = await decryptSecrets(envelope, password.value);
@@ -82,6 +84,7 @@ export function startUnlock   (check                                          , 
       body.dataset.unlockFailed = String(Number(body.dataset.unlockFailed ?? 0) + 1);
       password.value = "";
       submit.disabled = false;
+      submit.textContent = "開く";
       say("パスワードが違います。", "failure");
       password.focus();
       return;
