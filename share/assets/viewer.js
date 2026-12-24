@@ -685,6 +685,9 @@ export function startViewer({ root, source, devBanner = false }) {
                 onsubmit: async (event) => {
                     event.preventDefault();
                     if (!nameInput.value.trim() || !passInput.value) {
+                        error.dataset.i18n = "error.credentials";
+                        applyTranslations(form);
+                        error.hidden = false;
                         (nameInput.value.trim() ? passInput : nameInput).focus();
                         return;
                     }
