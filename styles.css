@@ -199,6 +199,8 @@ footer {
    The language switch is an anchor with the same box as these buttons. */
 nav ul li button,
 nav ul li a.lang-switch {
+    font-family: Roboto, "Noto Sans JP", sans-serif;
+    font-size: 18px;
     background-color: #232323; /* Set a dark gray background color */
     color: #fff; /* Set text color to white */
     border: none; /* Remove borders */
@@ -213,7 +215,7 @@ nav ul li a.lang-switch {
     box-sizing: border-box;
     vertical-align: top;
     line-height: normal;
-    font: 13.3333px Arial, sans-serif;
+    font: 18px Roboto, "Noto Sans JP", sans-serif;
     text-decoration: none;
 }
 
