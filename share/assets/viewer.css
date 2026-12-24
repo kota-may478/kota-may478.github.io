@@ -326,6 +326,12 @@ body {
     margin-top: 0;
 }
 
+/* Board-name headings sit 10px above the next object (the readme's
+   document headings keep the default above). */
+.sv-card:not(.sv-readme) > h2 {
+    margin-bottom: 10px;
+}
+
 /* The last element in a card also carries a bottom margin, so the space
    from its bottom edge to the card's bottom edge (20px margin + 20px
    padding = 40px) matches the space above the heading */
