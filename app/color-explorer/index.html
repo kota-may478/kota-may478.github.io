@@ -1902,7 +1902,7 @@ function switchLang(newLang) {
   applyLang();
   update();
 }
-document.getElementById('langMenuItem').addEventListener('click', () => switchLang(lang === 'ja' ? 'en' : 'ja'));
+document.getElementById('langMenuItem').addEventListener('click', () => { switchLang(lang === 'ja' ? 'en' : 'ja'); closeSettings(); });
 
 // ══════════════════════════════════════════════
 // Settings panel
