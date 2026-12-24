@@ -46,6 +46,7 @@
 
 body {
   font-family: var(--sans);
+  font-size: 18px;
   background: var(--bg);
   color: var(--text);
   min-height: 100vh;
@@ -262,7 +263,7 @@ header {
    end of its condition row */
 .def-btn {
   font-family: var(--sans);
-  font-size: 12px;
+  font-size: 18px;
   padding: 5px 12px;
   border-radius: 999px;
   border: 1px solid #dddddd;
@@ -300,7 +301,7 @@ header {
   z-index: -1;
 }
 .bg-board-desc {
-  font-size: 13px;
+  font-size: 18px;
   color: var(--text2);
   line-height: 1.6;
   margin-bottom: 10px;
@@ -315,7 +316,7 @@ header {
 }
 .settings-row:last-child { margin-bottom: 0; }
 .settings-row label {
-  font-size: 14px;
+  font-size: 18px;
   color: var(--text);
   flex: 1;
 }
@@ -334,7 +335,7 @@ header {
 }
 .color-picker-wrap .hex-input {
   font-family: var(--sans);
-  font-size: 11px;
+  font-size: 18px;
   width: 80px;
   padding: 4px 6px;
   border: 1px solid var(--border);
@@ -351,7 +352,7 @@ header {
 }
 .reset-colors-btn {
   font-family: var(--sans);
-  font-size: 12px;
+  font-size: 18px;
   padding: 6px 16px;
   border-radius: 999px;
   border: 1px solid #dddddd;
@@ -402,7 +403,7 @@ header {
   z-index: -1;
 }
 .hero p {
-  font-size: 16px;
+  font-size: 18px;
   color: var(--text2);
   line-height: 1.7;
 }
@@ -456,7 +457,7 @@ header {
   margin-bottom: 5px;
 }
 .map-notes .map-note { margin-bottom: 0; }
-.card-title { font-size: 16px; font-weight: 500; color: var(--text); }
+.card-title { font-size: 18px; font-weight: 700; color: var(--text); }
 
 /* ── Sliders & Controls ── */
 .slider-row {
@@ -468,7 +469,7 @@ header {
 .slider-row:last-child { margin-bottom: 0; }
 .slider-row label {
   font-family: var(--sans);
-  font-size: 14px;
+  font-size: 18px;
   color: var(--text2);
   width: 16px;
   flex-shrink: 0;
@@ -504,7 +505,7 @@ input[type=range]::-moz-range-thumb {
 }
 .sval {
   font-family: var(--sans);
-  font-size: 14px;
+  font-size: 18px;
   font-weight: 500;
   color: var(--text);
   width: 36px;
@@ -515,7 +516,7 @@ input[type=range]::-moz-range-thumb {
 .sval:hover { color: var(--accent); text-decoration: underline; text-decoration-style: dashed; }
 .sval-input {
   font-family: var(--sans);
-  font-size: 14px;
+  font-size: 18px;
   font-weight: 500;
   color: var(--text);
   width: 36px;
@@ -537,7 +538,7 @@ input[type=range]::-moz-range-thumb {
   background: var(--surface);
   box-shadow: 0 2px 4px rgba(0,0,0,.15);
   color: var(--text);
-  font-size: 11px;
+  font-size: 18px;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -557,7 +558,7 @@ input[type=range]::-moz-range-thumb {
   background: var(--surface);
   box-shadow: 0 2px 4px rgba(0,0,0,.15);
   color: var(--text3);
-  font-size: 14px;
+  font-size: 18px;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -568,7 +569,7 @@ input[type=range]::-moz-range-thumb {
 .rb:hover { background: var(--surface); filter: brightness(.97); color: var(--text); }
 .rb:active { transform: scale(.92); }
 .link-btn {
-  font-size: 12px;
+  font-size: 18px;
   font-family: var(--sans);
   color: var(--text3);
   background: none;
@@ -592,7 +593,7 @@ input[type=range]::-moz-range-thumb {
   background: var(--surface);
   color: var(--main-ink);
   font-family: var(--sans);
-  font-size: 14px;
+  font-size: 18px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -603,7 +604,7 @@ input[type=range]::-moz-range-thumb {
 .calc-btn.running { background: #f2f2f2; color: var(--text3); cursor: default; }
 .calc-status {
   font-family: var(--sans);
-  font-size: 12px;
+  font-size: 18px;
   color: var(--text3);
 }
 
@@ -611,7 +612,7 @@ input[type=range]::-moz-range-thumb {
 .badge {
   display: inline-block;
   font-family: var(--sans);
-  font-size: 12px;
+  font-size: 18px;
   font-weight: 500;
   padding: 2px 8px;
   border-radius: var(--radius-sm);
@@ -619,9 +620,9 @@ input[type=range]::-moz-range-thumb {
 .badge.pass { background: var(--ok-bg); color: var(--ok); }
 .badge.warn { background: var(--warn-bg); color: var(--warn); }
 .badge.fail { background: var(--fail-bg); color: var(--fail); }
-.ok-badge { font-family: var(--sans); font-size: 12px; font-weight: 500; padding: 2px 9px; border-radius: var(--radius-sm); background: var(--ok-bg); color: var(--ok); }
-.ng-badge { font-family: var(--sans); font-size: 12px; font-weight: 500; padding: 2px 9px; border-radius: var(--radius-sm); background: var(--fail-bg); color: var(--fail); }
-.pending-badge { font-family: var(--sans); font-size: 12px; font-weight: 500; padding: 2px 9px; border-radius: var(--radius-sm); background: var(--bg); color: var(--text3); }
+.ok-badge { font-family: var(--sans); font-size: 18px; font-weight: 500; padding: 2px 9px; border-radius: var(--radius-sm); background: var(--ok-bg); color: var(--ok); }
+.ng-badge { font-family: var(--sans); font-size: 18px; font-weight: 500; padding: 2px 9px; border-radius: var(--radius-sm); background: var(--fail-bg); color: var(--fail); }
+.pending-badge { font-family: var(--sans); font-size: 18px; font-weight: 500; padding: 2px 9px; border-radius: var(--radius-sm); background: var(--bg); color: var(--text3); }
 #mainOkBadge, #accentOkBadge { display: flex; align-items: center; }
 
 /* ── Two-col layout ── */
@@ -677,27 +678,17 @@ input[type=range]::-moz-range-thumb {
   accent-color: #1f8f7a;
   cursor: pointer;
 }
-.clbl { font-size: 14px; color: var(--text); line-height: 1.4; }
-.clbl span { font-size: 12px; color: var(--text3); display: block; font-family: var(--sans); }
+.clbl { font-size: 18px; color: var(--text); line-height: 1.4; }
+.clbl span { font-size: 18px; color: var(--text3); display: block; font-family: var(--sans); }
 
 /* ── Threshold ── */
-.thr-section {
-  margin-top: 15px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border2);
-}
-.thr-title {
-  font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 0;
-  position: relative; z-index: 0; display: inline-block; padding-bottom: 3px;
-}
-.thr-desc { font-size: 13px; color: var(--text3); margin-bottom: 9px; font-family: var(--sans); }
 .thr-row { display: flex; align-items: center; gap: 7px; }
 .thr-hints { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; justify-content: center; }
 .thr-hint.active { box-shadow: none; }
 .def-btn:active, .reset-colors-btn:active, .sb:active, .rb:active, .calc-btn:active, .thr-hint:active { box-shadow: none; }
 .thr-hint {
   font-family: var(--sans);
-  font-size: 12px;
+  font-size: 18px;
   padding: 2px 9px;
   border-radius: 999px;
   background: var(--surface);
@@ -748,14 +739,14 @@ input[type=range]::-moz-range-thumb {
   flex-direction: column;
   justify-content: space-between;
   font-family: var(--sans);
-  font-size: 10px;
+  font-size: 18px;
   color: var(--text3);
 }
 .axis-s {
   display: flex;
   justify-content: space-between;
   font-family: var(--sans);
-  font-size: 10px;
+  font-size: 18px;
   color: var(--text3);
   padding: 0 1px;
   margin-bottom: 2px;
@@ -795,18 +786,18 @@ canvas.map {
   align-items: center;
   gap: 7px;
   font-family: var(--sans);
-  font-size: 12px;
+  font-size: 18px;
   color: var(--text3);
   margin-bottom: 4px;
 }
 .leg { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
-.map-note { font-family: var(--sans); font-size: 12px; color: var(--text3); margin-bottom: 5px; }
-.stale-note { font-family: var(--sans); font-size: 12px; color: var(--warn); margin-top: 4px; min-height: 15px; }
+.map-note { font-family: var(--sans); font-size: 18px; color: var(--text3); margin-bottom: 5px; }
+.stale-note { font-family: var(--sans); font-size: 18px; color: var(--warn); margin-top: 4px; min-height: 15px; }
 
 /* ── Map hint box ── */
 .map-hint-box {
   font-family: var(--sans);
-  font-size: 12px;
+  font-size: 18px;
   color: var(--text2);
   margin-top: 6px;
   line-height: 1.7;
@@ -825,7 +816,7 @@ canvas.map {
 }
 .hexlbl {
   font-family: var(--sans);
-  font-size: 14px;
+  font-size: 18px;
   font-weight: 500;
   color: var(--text2);
   text-align: center;
@@ -840,35 +831,38 @@ canvas.map {
 }
 .judge-badge {
   font-family: var(--sans);
-  font-size: 13px;
+  font-size: 18px;
   font-weight: 500;
   padding: 5px 18px;
   border-radius: var(--radius-sm);
 }
-.judge-text { font-size: 14px; color: var(--text2); }
+.judge-text { font-size: 18px; color: var(--text2); }
 .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
 .dc { border-radius: 10px; padding: 30px 40px; border: 1px solid var(--border); background: var(--surface); position: relative; }
-.dc-num { font-family: var(--sans); font-size: 15px; font-weight: 500; color: var(--text); display: flex; align-items: center; gap: 6px; }
-.dc-lbl { font-size: 12px; color: var(--text2); margin-top: 5px; }
+.dc-num { font-family: var(--sans); font-size: 18px; font-weight: 500; color: var(--text); display: flex; align-items: center; gap: 6px; }
+.dc-lbl { font-size: 18px; color: var(--text2); margin-top: 5px; }
 .sim-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
 @media (min-width: 769px) { .detail-grid, .sim-grid { gap: 20px; margin-top: 20px; } }
 @media (max-width: 480px) { .sim-grid { grid-template-columns: 1fr; } }
 @media (max-width: 480px) { .detail-grid { grid-template-columns: 1fr; } }
 .sim-chip { border-radius: 10px; padding: 30px 40px; border: 1px solid var(--border); background: var(--surface); position: relative; }
-.sim-lbl { font-family: var(--sans); font-size: 12px; color: var(--text3); margin-bottom: 5px; }
+.sim-lbl { font-family: var(--sans); font-size: 18px; color: var(--text3); margin-bottom: 5px; }
 .sim-dots { display: flex; gap: 6px; align-items: center; }
 .sim-dot { width: 20px; height: 20px; border-radius: 4px; flex-shrink: 0; border: 1px solid var(--border2); }
 .sub-label {
   font-family: var(--sans);
-  font-size: 13px;
+  font-size: 20px;
   font-weight: 700;
   color: var(--text); /* Sub-headings take the heading colour (my_k), like the board names */
-  margin: 14px 0 6px;
+  margin: 20px 0 10px;
   position: relative;
   z-index: 0;
-  display: inline-block;
+  display: block;
   padding-bottom: 3px;
 }
+/* Directly after the board heading, the heading's own margin-bottom already
+   sets the 20px gap, so the sub-heading adds no margin-top there. */
+.sec-label + .sub-label { margin-top: 0; }
 /* In-board sub-headings carry no marker line: one board has exactly
    one highlight, on the board's own heading (.sec-label / .hero h1). */
 .excluded-mask { position: absolute; inset: 0; border-radius: 10px; background: rgba(35,35,35,0.3); /* my_k with alpha */ pointer-events: none; }
@@ -942,6 +936,23 @@ footer p { margin: 1em 0; line-height: normal; } /* Same spacing as the top page
   </div>
   <button class="reset-colors-btn" id="resetColorsBtn" style="margin-top:4px;">デフォルトに戻す</button>
 </div>
+<div class="def-board" id="thrDefBoard">
+    <div class="bg-board-title" id="thrTitle"></div>
+    <p class="bg-board-desc" id="thrDesc"></p>
+    <div class="thr-row">
+      <button class="sb" id="bThrm"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
+      <input type="range" id="slThr" min="1.0" max="7.0" value="3.0" step="0.1" style="flex:1;">
+      <button class="sb" id="bThrp"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
+      <span class="sval" id="vThr">3.0</span>
+      <button class="rb" id="rThr" title="Reset"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
+    </div>
+    <div class="thr-hints">
+      <button class="thr-hint" id="hint10"></button>
+      <button class="thr-hint" id="hint30"></button>
+      <button class="thr-hint" id="hint45"></button>
+      <button class="thr-hint" id="hint70"></button>
+    </div>
+</div>
 
 <header>
   <div class="logo" id="pageTitle">
@@ -961,24 +972,10 @@ footer p { margin: 1em 0; line-height: normal; } /* Same spacing as the top page
   <!-- Constraint conditions -->
   <div class="card">
     <div class="sec-label" id="labelConstraints"></div>
-    <div class="cbox-grid" id="cboxes"></div>
-    <div class="thr-section">
-      <div class="thr-title" id="thrTitle"></div>
-      <div class="thr-desc" id="thrDesc"></div>
-      <div class="thr-row">
-        <button class="sb" id="bThrm"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
-        <input type="range" id="slThr" min="1.0" max="7.0" value="3.0" step="0.1" style="flex:1;">
-        <button class="sb" id="bThrp"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
-        <span class="sval" id="vThr">3.0</span>
-        <button class="rb" id="rThr" title="Reset"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
-      </div>
-      <div class="thr-hints">
-        <button class="thr-hint" id="hint10"></button>
-        <button class="thr-hint" id="hint30"></button>
-        <button class="thr-hint" id="hint45"></button>
-        <button class="thr-hint" id="hint70"></button>
-      </div>
-    </div>
+    <div class="sub-label" id="labelContrastGroup"></div>
+    <div class="cbox-grid" id="cboxesA"></div>
+    <div class="sub-label" id="labelSimGroup"></div>
+    <div class="cbox-grid" id="cboxesB"></div>
   </div>
 
   <!-- Step 1: Main H -->
@@ -1012,7 +1009,7 @@ footer p { margin: 1em 0; line-height: normal; } /* Same spacing as the top page
       <button class="rb" id="rAH" title="Reset"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
     </div>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-      <span style="font-size:11px;color:var(--text3);font-family:var(--mono);" id="step2Note"></span>
+      <span style="font-size:18px;color:var(--text3);font-family:var(--mono);" id="step2Note"></span>
       <button class="link-btn" id="setCompBtn"></button>
     </div>
   </div>
@@ -1141,6 +1138,8 @@ const I18N = {
     heroTitle: 'Color Palette Design Tool',
     heroDesc: 'Visually explore color palettes that satisfy WCAG contrast ratio and color vision simulation constraints on the S-V map. Fix the main and accent color hues, then find valid accent colors within the constraint-satisfying regions.',
     labelConstraints: 'Constraint conditions',
+    headContrast: 'Contrast ratio constraints',
+    headSim: 'Color vision simulation constraints',
     thrTitle: 'Color vision simulation — discrimination threshold',
     thrDesc: 'Applied to color vision simulation conditions: contrast ratio above this value is treated as "distinguishable"',
     hint10: '1.0 No limit',
@@ -1201,6 +1200,7 @@ const I18N = {
     settingsLightBgLabel: 'Background',
     resetColorsBtn: 'Reset to defaults',
     defWhiteBtn: 'Change white definition',
+    defThrBtn: 'Change threshold definition',
     defBgBtn: 'Change background definition',
     whiteDefLabel: 'White',
     whiteDefDesc: 'The white used by the "Main / White" and "Accent / White" checks. The colour you choose is used for those checks as it is.',
@@ -1211,6 +1211,8 @@ const I18N = {
     heroTitle: '配色設計ツール',
     heroDesc: 'WCAGコントラスト比・色覚シミュレーションの制約条件を満たすカラーパレットを、S-Vマップ上で視覚的に探索できます。メインカラーとアクセントカラーのHを固定し、制約を満たすアクセントカラーの有効領域を確認しながら色を決めてください。',
     labelConstraints: '制約条件',
+    headContrast: 'コントラスト比の制約',
+    headSim: '色覚シミュレーションの制約',
     thrTitle: '色覚シミュレーション 識別閾値',
     thrDesc: '色覚の条件に適用 — この値以上のコントラスト比を「識別可」とします',
     hint10: '1.0 制限なし',
@@ -1271,6 +1273,7 @@ const I18N = {
     settingsLightBgLabel: '背景',
     resetColorsBtn: 'デフォルトに戻す',
     defWhiteBtn: '白色定義変更',
+    defThrBtn: 'しきい値定義変更',
     defBgBtn: '背景色定義変更',
     whiteDefLabel: '白色',
     whiteDefDesc: '「メイン / 白」と「アクセント / 白」の判定で使う白の色です。選んだ色がそのまま判定に使われます。',
@@ -1332,6 +1335,8 @@ function applyLang() {
   document.getElementById('heroTitle').textContent   = t.heroTitle;
   document.getElementById('heroDesc').textContent    = t.heroDesc;
   document.getElementById('labelConstraints').textContent = t.labelConstraints;
+  document.getElementById('labelContrastGroup').textContent = t.headContrast;
+  document.getElementById('labelSimGroup').textContent = t.headSim;
   document.getElementById('thrTitle').textContent    = t.thrTitle;
   document.getElementById('thrDesc').textContent     = t.thrDesc;
   document.getElementById('hint10').textContent = t.hint10;
@@ -1369,17 +1374,20 @@ function applyLang() {
     const el = document.getElementById(c.id);
     prevChecked[c.id] = el ? el.checked : true;
   });
-  const cboxContainer = document.getElementById('cboxes');
-  cboxContainer.innerHTML = '';
+  const cboxA = document.getElementById('cboxesA');
+  const cboxB = document.getElementById('cboxesB');
+  cboxA.innerHTML = '';
+  cboxB.innerHTML = '';
   t.clist.forEach(c => {
     const row = document.createElement('div');
     row.className = 'cbox-row';
     let defBtn = '';
     if (c.id === 'c1') defBtn = `<button type="button" class="def-btn" id="defWhiteBtn">${t.defWhiteBtn}</button>`;
     if (c.id === 'c2') defBtn = `<button type="button" class="def-btn" id="defBgBtn">${t.defBgBtn}</button>`;
+    if (c.id === 'c5') defBtn = `<button type="button" class="def-btn" id="defThrBtn">${t.defThrBtn}</button>`;
     row.innerHTML = `<label class="cbox-label"><input type="checkbox" id="${c.id}" ${prevChecked[c.id] ? 'checked' : ''}>
       <span class="clbl">${c.label}<span>${c.detail}</span></span></label>${defBtn}`;
-    cboxContainer.appendChild(row);
+    (['c1','c2','c3','c4'].includes(c.id) ? cboxA : cboxB).appendChild(row);
   });
   t.clist.forEach(c => document.getElementById(c.id).addEventListener('change', staleUpdate));
   // slide menu (settings) strings — the background board's text follows
@@ -1687,19 +1695,19 @@ function updateJudge() {
   const crThrs = CR_THRS;
   const dcHtml = crVals.map((v, i) =>
     `<div class="dc"><div class="dc-num">${f2(v)} <span class="badge ${bw(v, crThrs[i])}">${v >= crThrs[i] ? 'OK' : 'NG'}</span></div>
-    <div class="dc-lbl">${t.dcLabels[i]} <span style="font-size:10px;">${t.dcThr.replace('{v}', crThrs[i].toFixed(1))}</span></div>${checked[i] ? '' : '<div class="excluded-mask"></div>'}</div>`
+    <div class="dc-lbl">${t.dcLabels[i]} <span>${t.dcThr.replace('{v}', crThrs[i].toFixed(1))}</span></div>${checked[i] ? '' : '<div class="excluded-mask"></div>'}</div>`
   ).join('');
 
   document.getElementById('judgeCard').innerHTML = `
     <div class="judge-overall">
-      <span class="badge judge-badge ${cls}" style="font-size:13px;padding:5px 18px;">
+      <span class="badge judge-badge ${cls}" style="font-size:18px;padding:5px 18px;">
         ${allOk ? t.judgeGood : totalChecked === 0 ? t.noCondition : res.pass + ' / ' + res.total}
       </span>
       <span class="judge-text">${allOk ? t.allOk : totalChecked === 0 ? '' : (res.total - res.pass) + t.notAchieved}</span>
     </div>
     <div class="sub-label">${t.subContrast}</div>
     <div class="detail-grid">${dcHtml}</div>
-    <div class="sub-label" style="margin-top:14px;">${t.subSim} <span style="font-size:10px;font-weight:400;">(${t.threshold}: ${thr.toFixed(1)})</span></div>
+    <div class="sub-label">${t.subSim} <span style="font-size:18px;font-weight:400;">(${t.threshold}: ${thr.toFixed(1)})</span></div>
     <div class="sim-grid">${simHtml}</div>
   `;
 }
@@ -1901,9 +1909,11 @@ document.getElementById('langMenuItem').addEventListener('click', () => switchLa
 const defOverlay = document.getElementById('defOverlay');
 const whiteDefBoard = document.getElementById('whiteDefBoard');
 const bgDefBoard = document.getElementById('bgDefBoard');
+const thrDefBoard = document.getElementById('thrDefBoard');
 function closeDefBoards() {
   whiteDefBoard.classList.remove('open');
   bgDefBoard.classList.remove('open');
+  thrDefBoard.classList.remove('open');
   defOverlay.classList.remove('open');
 }
 function openDefBoard(board) {
@@ -1912,16 +1922,19 @@ function openDefBoard(board) {
   if (board === whiteDefBoard) {
     document.getElementById('whitePicker').value = W;
     document.getElementById('whiteHex').value    = W;
-  } else {
+  } else if (board === bgDefBoard) {
     document.getElementById('lightBgPicker').value = customLightBg;
     document.getElementById('lightBgHex').value    = customLightBg;
   }
   board.classList.add('open');
   defOverlay.classList.add('open');
 }
-document.getElementById('cboxes').addEventListener('click', e => {
-  if (e.target.id === 'defWhiteBtn') openDefBoard(whiteDefBoard);
-  if (e.target.id === 'defBgBtn')    openDefBoard(bgDefBoard);
+[document.getElementById('cboxesA'), document.getElementById('cboxesB')].forEach(grid => {
+  grid.addEventListener('click', e => {
+    if (e.target.id === 'defWhiteBtn') openDefBoard(whiteDefBoard);
+    if (e.target.id === 'defBgBtn')    openDefBoard(bgDefBoard);
+    if (e.target.id === 'defThrBtn')   openDefBoard(thrDefBoard);
+  });
 });
 defOverlay.addEventListener('click', closeDefBoards);
 
