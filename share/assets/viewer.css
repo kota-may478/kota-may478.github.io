@@ -420,7 +420,7 @@ body {
 .sv-check {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 10px;
     margin-bottom: 20px;
     font-size: 18px;
     color: var(--muted);
