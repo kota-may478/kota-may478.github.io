@@ -72,7 +72,7 @@ export function startUnlock   (check                                          , 
 
   async function unlock(config           , page   , envelope          )                {
     submit.disabled = true;
-    submit.textContent = "開いている…";
+    submit.textContent = "復号中…";
     say("", "other");
     let secrets         ;
     try {
