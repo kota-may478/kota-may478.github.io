@@ -443,6 +443,17 @@ header {
   margin-bottom: 5px;
 }
 .map-notes .map-note { margin-bottom: 0; }
+
+/* Steps 3 and 4 sit side by side, and their maps start at the same height:
+   the notes above the maps take different line counts (the accent side
+   wraps to one more line), so both note blocks reserve the taller height.
+   Below 601px the cards stack, so no reservation is needed there. */
+@media (min-width: 601px) {
+  .row2 .map-notes { min-height: 87px; }
+}
+@media (min-width: 601px) and (max-width: 768px) {
+  .row2 .map-notes { min-height: 116px; }
+}
 .card-title { font-size: 18px; font-weight: 700; color: var(--text); }
 
 /* ── Sliders & Controls ── */
