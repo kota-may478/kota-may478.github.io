@@ -21,7 +21,7 @@ export const MESSAGES = {
         "form.password": "Password",
         "form.showPassword": "パスワードを表示",
         "form.submit": "開く",
-        "form.working": "復号しています…",
+        "form.working": "復号中…",
 
         "loading.files": "ファイルを読み込んでいます…",
 
