@@ -427,11 +427,52 @@ body {
 }
 
 .sv-check input {
+    appearance: none;
+    -webkit-appearance: none;
+    display: grid;
+    place-content: center;
     width: 18px; /* as large as the 18px label text beside it */
     height: 18px;
     flex: none;
     margin: 0;
-    accent-color: var(--main-text);
+    background: #fff;
+    border: 1px solid var(--muted);
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+/* The checkbox is drawn by hand (appearance: none above) so that every
+   state stays inside my_color: the browser's built-in checkbox lightens
+   the accent colour while pressed, which flashed a bright teal close to
+   my_bianchi on uncheck. Checked is my_g with a white tick, unchecked is
+   white with a grey border, and the pressed and focus states keep those
+   same colours. */
+.sv-check input:checked {
+    background: var(--main-text);
+    border-color: var(--main-text);
+}
+
+.sv-check input:checked::after {
+    content: "";
+    width: 9px;
+    height: 5px;
+    border-left: 2px solid #fff;
+    border-bottom: 2px solid #fff;
+    transform: rotate(-45deg);
+    margin-top: -2px;
+}
+
+.sv-check input:active {
+    background: var(--code-bg);
+}
+
+.sv-check input:checked:active {
+    background: var(--main-text);
+}
+
+.sv-check input:focus-visible {
+    outline: 2px solid var(--main-text);
+    outline-offset: 1px;
 }
 
 .sv-error {
