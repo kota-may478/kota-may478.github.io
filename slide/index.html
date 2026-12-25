@@ -96,7 +96,7 @@
 <style>
 :root{
   --ab-font:"Roboto","Noto Sans JP",sans-serif;
-  --ab-text:#232323;--ab-text-2:#6e6e6e;--ab-disabled:#a6a6a6;--ab-border:#e3e3e3;--ab-accent:#3f3fe0;
+  --ab-text:#232323;--ab-text-2:#6e6e6e;--ab-disabled:#a6a6a6;--ab-border:#dddddd;--ab-accent:#3f3fe0;
   --ab-hover:#d3d3f5;--ab-on:#e8e8fb;--ab-canvas:#f2f2f2;--ab-selected:#e8e8fb;--ab-toolbar:#f2f2f2;--ab-surface:#fff;
   --ab-error:#BF4949;--ab-warn:#218572;--ab-ok:#3F3FE0;--ab-notice:#fffbe0;
   --ab-error-bg:#f3dddd;--ab-sel-hidden:#b57e00;--ab-guide:#bf4949;--ab-on-accent:#fff;--ab-accent-hover:#2e2eb8;
@@ -409,17 +409,17 @@ body[data-gridlines="1"] .ed-empty-slot{outline:none}
 .ed-unlock h1,.ed-decks h1{font-size:24px;font-weight:400;margin:0;color:var(--ab-text)}
 .ed-unlock label{display:flex;flex-direction:column;gap:4px;color:var(--ab-text-2);font-size:var(--ab-label)}
 .ed-unlock input{width:280px;height:40px;box-sizing:border-box;padding:0 12px;border:1px solid var(--ab-border);border-radius:10px;font:inherit;color:var(--ab-text)}
-.ed-body .ed-unlock button{height:40px;padding:0 24px;border:1px solid #e3e3e3;border-radius:20px;background:#ffffff;color:#232323;font-weight:500;box-shadow:0 4px 8px rgba(0,0,0,0.1);margin-top:5px}
+.ed-body .ed-unlock button{height:40px;padding:0 24px;border:1px solid #dddddd;border-radius:20px;background:#ffffff;color:#232323;font-weight:500;box-shadow:0 4px 8px rgba(0,0,0,0.1);margin-top:5px}
 .ed-body .ed-unlock button:hover{background:#f2f2f2}
 .ed-unlock button:disabled{opacity:0.6;cursor:progress}
 .ed-unlock p{margin:0;color:var(--ab-text-2)}
 .ed-unlock .ed-message:empty{display:none}
 .ed-unlock,.ed-decks{background:#f2f2f2}
-.ed-unlock-card,.ed-decks-card{border-color:#e3e3e3;box-shadow:0 4px 8px rgba(0,0,0,0.1);padding:20px}
-.ed-unlock input{border-color:#e3e3e3}
+.ed-unlock-card,.ed-decks-card{border-color:#dddddd;box-shadow:0 4px 8px rgba(0,0,0,0.1);padding:20px}
+.ed-unlock input{border-color:#dddddd}
 .ed-unlock input:-webkit-autofill{-webkit-box-shadow:0 0 0 100px #d0e7e3 inset}
-.ed-decks li+li{border-top-color:#e3e3e3}
-.ed-body .ed-decks .ed-decks-retry{border-color:#e3e3e3}
+.ed-decks li+li{border-top-color:#dddddd}
+.ed-body .ed-decks .ed-decks-retry{border-color:#dddddd}
 .ed-unlock-card{max-width:calc(100vw - 40px)}
 .ed-unlock-card,.ed-decks-card{border-radius:10px}
 .ed-body .ed-unlock input{width:min(280px,calc(100vw - 120px))}
