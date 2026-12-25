@@ -586,7 +586,7 @@ header button:hover {
 }
 
 .tool-card:focus-visible {
-    outline: 2px solid #1f8f7a;
+    outline: 2px solid #218572;
     outline-offset: 2px;
 }
 
@@ -621,7 +621,7 @@ header button:hover {
     flex: none;
     width: 30px;
     height: 30px;
-    fill: #1f8f7a;
+    fill: #218572;
 }
 
 /* Styling for responsive video embeds */
@@ -712,7 +712,7 @@ header button:hover {
     flex: none; /* Keep the chevron size fixed */
     width: 26px; /* Chevron size */
     height: 26px; /* Chevron size */
-    fill: #1f8f7a; /* Same main colour as the tool card chevron */
+    fill: #218572; /* Same main colour as the tool card chevron */
     margin-left: auto; /* Push the chevron to the right edge */
     transition: transform 0.2s; /* Rotate smoothly when opening */
 }
