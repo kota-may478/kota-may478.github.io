@@ -23,7 +23,7 @@
     --bar-fg: #ffffff;
     --text: #232323;
     --muted: #6e6e6e;
-    --border: #dddddd;
+    --border: #e3e3e3;
     --teal: #54dbc2; /* highlight colour: heading underline and focus rings */
     --main: #218572; /* main colour my_g: foreground accents */
     --main-hover: #1a7565; /* hover ground for main-colour buttons */
@@ -347,7 +347,7 @@ body {
 .sv-button {
     display: inline-block;
     padding: 10px 26px;
-    border: 1px solid #dddddd;
+    border: 1px solid #e3e3e3;
     border-radius: 999px; /* pill shape: height from the font size, width fits the label */
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); /* pressable buttons carry a shadow */
     background-color: #ffffff;
