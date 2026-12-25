@@ -13,7 +13,7 @@
    bands; highlight and main colour my_bianchi #54dbc2 for heading
    marker lines (the dark derivative my_g #218572 where it carries text
    on light grounds), accent colour my_b #3f3fe0; text my_k #232323,
-   secondary text my_gd #6e6e6e and static borders #e3e3e3.
+   secondary text my_gd #6e6e6e and static borders #dddddd.
    Light only, as on the main site. */
 
 :root {
@@ -21,8 +21,8 @@
   --surface: #ffffff;
   --surface2: #f2f2f2;
   --surface3: #d0e7e3;
-  --border: #e3e3e3;
-  --border2: #e3e3e3;
+  --border: #dddddd;
+  --border2: #dddddd;
   --text: #232323;
   --text2: #6e6e6e;
   --text3: #6e6e6e;
@@ -254,7 +254,7 @@ header {
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   padding: 20px;
-  border: 1px solid #e3e3e3; /* Small board: 20px horizontal */
+  border: 1px solid #dddddd; /* Small board: 20px horizontal */
   box-sizing: border-box;
   display: none;
 }
@@ -268,7 +268,7 @@ header {
   font-size: 18px;
   padding: 5px 12px;
   border-radius: 999px;
-  border: 1px solid #e3e3e3;
+  border: 1px solid #dddddd;
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow);
@@ -353,7 +353,7 @@ header {
   font-size: 18px;
   padding: 6px 16px;
   border-radius: 999px;
-  border: 1px solid #e3e3e3;
+  border: 1px solid #dddddd;
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow);
@@ -647,6 +647,7 @@ input[type=range]::-moz-range-thumb {
                    (the legend row) wrap instead of widening the board */
 }
 @media (max-width: 600px) {
+  .legend-row { min-height: 0; }
   .row2 { grid-template-columns: 1fr; }
   .row2 > .card { margin-bottom: 0; }
   .card { padding: 20px; }
@@ -707,7 +708,7 @@ input[type=range]::-moz-range-thumb {
   border-radius: 999px;
   background: var(--surface);
   color: var(--text3);
-  border: 1px solid #e3e3e3;
+  border: 1px solid #dddddd;
   box-shadow: 0 4px 8px rgba(0,0,0,0.1);
   cursor: pointer;
   transition: all .15s;
@@ -801,6 +802,7 @@ canvas.map {
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
+  min-height: 67.6px;
   font-family: var(--sans);
   font-size: 18px;
   color: var(--text3);
@@ -1123,7 +1125,7 @@ footer p { margin: 0; line-height: 1.5; } /* Same spacing as the top page footer
         <div class="leg" style="background:#f2f2f2"></div><span id="legendNG2"></span>
         <div id="accentOkBadge"></div>
       </div>
-      <div style="min-height:19px;"></div>
+      <div style="margin-top:4px;min-height:15px;"></div>
       <div class="card-sm">
         <div class="slider-row">
           <label>S</label>
