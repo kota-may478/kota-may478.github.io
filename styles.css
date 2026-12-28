@@ -659,6 +659,12 @@ header button:hover {
     filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.3)) brightness(0.86);
 }
 
+/* Pressed: the shadow is lost, like every other pressable element;
+   the hover darkening stays */
+.contact-icons a:active img {
+    filter: brightness(0.86);
+}
+
 /* Achievements: one rounded box per category, opened by its button */
 .achievement-group {
     border: 1px solid #dddddd; /* Border colour #dddddd, same as the tool card */
