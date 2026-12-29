@@ -19,7 +19,7 @@
 //   列の境目のドラッグ（帯を出せる表か canResizeTableColumns、1 pt の列幅の並び tableColumnWidths、境目を動かす moveTableColumnBoundary、
 //   書く setTableColumnWidths、最小幅 TABLE_COLUMN_MIN_PT）
 import { assetChoices, canEdit, gridOf, isAssetKind, layoutRect, moveElement, offsetElement, round2, setElementField, updateElement, updateSlide, withKey } from "./core.js";
-import { gridSteps, isSize, roundPos } from "../model/grid.js";
+import { gridSteps, isSize, roundPos, stageBounds } from "../model/grid.js";
 import { stepRangeProblem } from "../model/steps.js";
                                          
                                                             
@@ -199,9 +199,9 @@ export function deleteElement(deck         , slideIndex        , id        )    
  */
 function offsetCopy(deck         , slideIndex        , el            , newId        , pel          , step        , theme       )          {
   if (!canEdit(el, step, "move").ok) return deck;
-  const { width, height } = theme.stage;
+  const b = stageBounds(theme.stage);
   const rects = pel.frames.filter((_, s) => pel.appearAt <= s && s < pel.disappearAt).map((f) => f.rect);
-  const fits = (d        ) => rects.every((r) => r.x + d >= 0 && r.y + d >= 0 && r.x + d + r.w <= width && r.y + d + r.h <= height);
+  const fits = (d        ) => rects.every((r) => r.x + d >= b.x && r.y + d >= b.y && r.x + d + r.w <= b.x + b.w && r.y + d + r.h <= b.y + b.h);
   const d = [DUPLICATE_OFFSET, -DUPLICATE_OFFSET].find(fits);
   return d === undefined ? deck : offsetElement(deck, slideIndex, newId, pel, step, [d, d]);
 }
@@ -312,8 +312,8 @@ export function reorderElement(deck         , slideIndex        , id        , wh
 }
 
 /**
- * 要素を舞台に揃える。要素の矩形（layoutRect。系列の path は series.frame）を、left: x = 0、center: x = (W − w) / 2、right: x = W − w、
- * top: y = 0、middle: y = (H − h) / 2、bottom: y = H − h へ動かす（1 つの軸だけ）。中央の左端・上端が 1 pt に乗らないときは最寄りの 1 pt へ
+ * 要素を舞台に揃える。要素の矩形（layoutRect。系列の path は series.frame）を、left: x = b.x、center: x = b.x + (W − w) / 2、right: x = b.x + W − w、
+ * top: y = b.y、middle: y = b.y + (H − h) / 2、bottom: y = b.y + H − h へ動かす（1 つの軸だけ。b は stageBounds）。中央の左端・上端が 1 pt に乗らないときは最寄りの 1 pt へ
  * 丸める（中間は大きい側）。動かし方は moveElement と同じ。canEdit の move が断る要素は、その理由で断る。動かす量が 0 なら deck そのものを返す。
  */
 export function alignElement(deck         , slideIndex        , id        , pel          , step        , theme       , how       )         {
@@ -323,10 +323,10 @@ export function alignElement(deck         , slideIndex        , id        , pel 
   if (!verdict.ok) return verdict;
   const r = layoutRect(el, pel, step);
   const g = gridOf(theme);
-  const { width: W, height: H } = theme.stage;
+  const b = stageBounds(theme.stage);
   const target                        = {
-    left: [0, r.y], center: [roundPos((W - r.w) / 2, g), r.y], right: [W - r.w, r.y],
-    top: [r.x, 0], middle: [r.x, roundPos((H - r.h) / 2, g)], bottom: [r.x, H - r.h],
+    left: [b.x, r.y], center: [roundPos(b.x + (b.w - r.w) / 2, g), r.y], right: [b.x + b.w - r.w, r.y],
+    top: [r.x, b.y], middle: [r.x, roundPos(b.y + (b.h - r.h) / 2, g)], bottom: [r.x, b.y + b.h - r.h],
   };
   const [dx, dy] = [round2(target[how][0] - r.x), round2(target[how][1] - r.y)];
   if (dx === 0 && dy === 0) return { ok: true, deck };

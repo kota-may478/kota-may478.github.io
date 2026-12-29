@@ -5,10 +5,16 @@
 // 刻みはテーマの stage.unitsPerPt から導く（位置 = unitsPerPt、寸法 = 2 × unitsPerPt）。数値をほかの場所に直書きしない。
 // 幅と高さが偶数 pt なので、標準 9 点の基準点（中央・右・下）も結果として 1 pt の倍数になる。
 // 丸めは Math.round(v ÷ 刻み) × 刻み（中間の値は大きい側へ上がる）。-0 は 0 にする。
+// 座標の原点は舞台の中心（右と下が正）で、0 はグリッドの点に乗る。
                                               
 
 /** グリッドの刻み（units）。pos は位置、size はブロックの幅と高さ。 */
                                                       
+
+/** 舞台の境界（中心原点の座標）。x と y は左上の最小値、幅と高さは stage の寸法のまま。 */
+export function stageBounds(stage                                   )       {
+  return { x: -stage.width / 2, y: -stage.height / 2, w: stage.width, h: stage.height };
+}
 
 /** 寸法の刻みが位置の刻みの何倍か（偶数 pt）。 */
 const SIZE_PER_POS = 2;

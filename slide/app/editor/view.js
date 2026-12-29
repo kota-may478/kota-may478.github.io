@@ -49,6 +49,10 @@ export function saveStatus(f           )                                   {
   return { kind: "saved", text: `${f.last.auto ? "自動保存済み" : "保存済み"} ${f.last.time}` };
 }
 
+export function saveFailureMessage(status        , text        )         {
+  return `保存できなかった（${status}）: ${text.trim()}`;
+}
+
 /** 時刻の文言（HH:MM、手元の時刻）。 */
 export function hhmm(d      )         {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;

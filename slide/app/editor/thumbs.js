@@ -16,7 +16,7 @@
 // 目印: [data-slide-index="<i>"]（枚のボタン。aria-current、data-thumb-rev）、[data-thumb-picture]（絵の入れ物）、
 //   [data-step-list]（ステップの一覧）の [data-step="<s>"]（ステップのボタン。aria-current）
 import { applyStaticStep } from "../player/runtime.js";
-                                                              
+                                                                      
 import { thumbKey } from "./view.js";
 
 /** ドラッグとみなす動きの下限（px）。 */
@@ -50,9 +50,9 @@ const DRAG_MIN = 4;
  * 舞台の section の、ステップ step の静的な状態を当てた複製（見える状態）。section と .el の id 属性と data-steps を外し、
  * 動画は操作部品を外す（再生しない）。サムネイルと PDF の印刷層（print.ts）が使う。
  */
-export function staticClone(doc          , section         , slide        , step        )              {
+export function staticClone(doc          , section         , slide        , step        , stage        )              {
   const clone = doc.importNode(section, true)               ;
-  applyStaticStep(doc, clone, slide, step);
+  applyStaticStep(doc, clone, slide, step, stage);
   clone.removeAttribute("id");
   clone.removeAttribute("data-steps");
   clone.hidden = false;
@@ -61,8 +61,8 @@ export function staticClone(doc          , section         , slide        , step
   return clone;
 }
 
-/** サムネイルの列を list（ol）に作る。width は舞台の幅（縮める倍率の元）。 */
-export function startThumbs(list                  , stageWidth        , handlers               )         {
+/** サムネイルの列を list（ol）に作る。stage は舞台の寸法（縮める倍率の元と、要素の配置の換算）。 */
+export function startThumbs(list                  , stage        , handlers               )         {
   const doc = list.ownerDocument;
   const cache = new Map               ();
   /** 列に出している id の並び（改行で区切る）と、選んでいる枚。 */
@@ -81,12 +81,12 @@ export function startThumbs(list                  , stageWidth        , handlers
 
   /** section の複製に step を当てて、幅 width に縮めた絵（クラス className の入れ物）。 */
   function drawn(section         , slide        , step        , width        , className        )              {
-    const clone = staticClone(doc, section, slide, step);
-    const stage = Object.assign(doc.createElement("div"), { className: "stage" });
-    stage.style.transform = `scale(${width / stageWidth})`;
-    stage.append(clone);
+    const clone = staticClone(doc, section, slide, step, stage);
+    const frame = Object.assign(doc.createElement("div"), { className: "stage" });
+    frame.style.transform = `scale(${width / stage.width})`;
+    frame.append(clone);
     const pic = Object.assign(doc.createElement("div"), { className });
-    pic.append(stage);
+    pic.append(frame);
     return pic;
   }
 

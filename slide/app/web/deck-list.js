@@ -10,7 +10,7 @@
 // バンドルにも置かない。
 // 見せ方: 1 枚のカードに、直下のデッキ（見出し無し）を一番上に置き、その下にディレクトリごとの開けるカードを置く。ディレクトリの
 // カードは、名前と逆くの字の付いた見出しのボタンでできていて、最初は閉じている。押すとカードが開き、中のデッキのボタンが出る。
-// 開いたところには、閉じたカードの下端があった位置に横線が出る。並びは、直下のデッキが名前の順、ディレクトリが名前の順、
+// ディレクトリは個別に開閉でき、複数を同時に開ける。並びは、直下のデッキが名前の順、ディレクトリが名前の順、
 // その中でデッキ名の順（どれも符号単位の昇順）。
 // ボタンの字は ID の最後の部分（deckLeaf）で、data-deck-id は ID 全体。
 // 選ぶと、URL を ?deck=<ID>（encodeURIComponent。/ は %2F）にして（history.replaceState。ほかの引数と秘密は足さない）、一覧の層を外し、
@@ -36,12 +36,34 @@ const READING = "デッキの一覧を読んでいる…";
 export const NO_DECKS = "decks/ にデッキが無い（decks/<ディレクトリ>/<デッキ名>/deck.json を置く）";
 
                                                                                    
+                                                                                      
 
 /** 符号単位の昇順。 */
 const byCode = (a        , b        ) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** 項目のうち、名前が ID の部分の形に合うフォルダの名前（符号単位の昇順）。 */
 const folders = (entries            ) => entries.filter((e) => e.type === "dir" && DECK_PART.test(e.name)).map((e) => e.name).sort(byCode);
+
+/** 2 段読みで得た ID を、直下のデッキとディレクトリ別のデッキに分ける（どちらも名前の順）。 */
+export function groupDeckIds(ids                   )             {
+  const direct           = [];
+  const byDir = new Map                  ();
+  for (const id of ids) {
+    const at = id.indexOf("/");
+    if (at < 0) {
+      direct.push(id);
+      continue;
+    }
+    const dir = id.slice(0, at);
+    const list = byDir.get(dir) ?? [];
+    list.push(id);
+    byDir.set(dir, list);
+  }
+  return {
+    direct: direct.sort(byCode),
+    dirs: [...byDir.keys()].sort(byCode).map((dir) => ({ dir, ids: byDir.get(dir) .sort(byCode) })),
+  };
+}
 
 /** decks/ を 2 段読んだデッキの ID（見せる順。直下のデッキの後に、ディレクトリの順にその中のデッキ）。読めなければ理由の文言。 */
 export async function readDeckIds(client                         )                   {
@@ -82,11 +104,9 @@ export function chooseDeck(client                         )                  {
   layer.append(card);
   body.append(layer);
 
-  /** ディレクトリごとの組（見出しと ul）。読み直しで出し直すときに外す。 */
   const groups                = [];
 
   return new Promise((done, fail) => {
-    /** デッキのボタンの項目。字は ID の最後の部分、data-deck-id は ID 全体。 */
     const item = (id        ) => {
       const button = Object.assign(document.createElement("button"), { type: "button", className: "ed-deck-item" });
       button.append(Object.assign(document.createElement("span"), { textContent: deckLeaf(id) }));
@@ -110,7 +130,6 @@ export function chooseDeck(client                         )                  {
       li.append(button);
       return li;
     };
-    /** 読んだ結果を出す。デッキがあれば一覧、無い・読めなければ理由と再試行のボタン。 */
     const show = (got         ) => {
       if (!got.ok || got.ids.length === 0) {
         message.hidden = false;
@@ -121,16 +140,14 @@ export function chooseDeck(client                         )                  {
         return;
       }
       retry.remove();
-      // 一覧が出たときは説明の行を出さない（節点は残して隠すだけ。空の行の間隔も残さない）。
       message.textContent = "";
       message.hidden = true;
-      // 直下のデッキは最初の ul（見出し無し。無ければ隠して間隔も残さない）、ディレクトリのデッキは、その後ろのディレクトリごとの組に置く。
       const direct = got.ids.filter((id) => !id.includes("/"));
       list.replaceChildren(...direct.map(item));
       list.hidden = direct.length === 0;
       for (const group of groups.splice(0)) group.remove();
       let dir                    ;
-      let ul                              ;
+      let ul                         ;
       for (const id of got.ids.filter((id) => id.includes("/"))) {
         const name = id.slice(0, id.indexOf("/"));
         if (name !== dir || ul === undefined) {
@@ -175,7 +192,6 @@ export function chooseDeck(client                         )                  {
       try {
         show(await readDeckIds(client));
       } catch (e) {
-        // 読みの失敗でない例外（readDeckIds が投げ直したもの）: 読む前の理由とボタンへ戻し（reading のまま止めない）、上へ投げる。
         message.textContent = before.text;
         message.hidden = before.hidden;
         if (before.state !== undefined) body.dataset.deckList = before.state;
@@ -183,7 +199,6 @@ export function chooseDeck(client                         )                  {
         throw e;
       }
     });
-    // 最初の読みの間は body[data-deck-list] を付けない（読みの失敗でない例外は今までどおり上へ投げる）。
     readDeckIds(client).then(show, fail);
   });
 }

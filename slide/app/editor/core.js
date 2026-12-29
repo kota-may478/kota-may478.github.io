@@ -25,7 +25,7 @@ import { BLANK_LAYOUT, hasPageNumber } from "../render/pageNumber.js";
 import { anchoredRect } from "../model/types.js";
 import { followText } from "./text-runs.js";
 import { INSTANT_KINDS } from "../model/instant-kinds.js";
-import { gridSteps, roundField, roundPos, roundRect, roundSize,                } from "../model/grid.js";
+import { gridSteps, roundField, roundPos, roundRect, roundSize, stageBounds,                } from "../model/grid.js";
                                                 
 
 /** 判定の結果。できないときは画面に出す理由を持つ。 */
@@ -467,12 +467,12 @@ export function snapTargets(theme       , slide          , pslide        , step 
       add(s.x + s.w, s.y + s.h, `スロット ${name} の右下の辺`);
     }
   }
-  const { width, height } = theme.stage;
+  const b = stageBounds(theme.stage);
   if (want.has("slide-edges")) {
-    add(0, 0, "舞台の端");
-    add(width, height, "舞台の端");
+    add(b.x, b.y, "舞台の端");
+    add(b.x + b.w, b.y + b.h, "舞台の端");
   }
-  if (want.has("center-lines")) add(width / 2, height / 2, "舞台の中心線");
+  if (want.has("center-lines")) add(0, 0, "舞台の中心線");
   return out;
 }
 
@@ -703,7 +703,7 @@ export const ADD_TABLE_SIZE = { rows: 3, columns: 3 }         ;
  * 要素を足す。追加した要素の id を返す。
  *   id: <slide-id>-<kind>-<n>（デッキ全体のスライドと要素の id で未使用の最小の n、1 から）
  *   objectTag: <kind>-p<スライドの 1 始まりの位置>-<そのスライドの同じ prefix の最大 serial + 1>（figure- は付けない）
- *   位置を持つ種類: スロットなしで anchor center、舞台の中心（theme.stage の半分）
+ *   位置を持つ種類: スロットなしで anchor center、舞台の中心 (0, 0)
  *   appearAt: 表示中のステップ（0 なら書かない）。色・role・size・z・opacity は書かない（テーマの既定に任せる）。
  *   text: "テキスト"、math: "x"、shape: rect、path: 中心を通る水平の 2 点、region: 中心の 320×200 の四角の 4 点、ipe / image / video: src、
  *   table: 3 行 × 3 列の空のセルで、1 行目を見出し（header: true）にする
@@ -719,8 +719,8 @@ export function addElement(
   const id = `${slide.id}-${kind}-${n}`;
   const tag = new RegExp(`^${kind}-p\\d+-(\\d+)$`);
   const serial = slide.elements.reduce((m, e) => Math.max(m, Number(tag.exec(e.objectTag ?? "")?.[1] ?? 0)), 0) + 1;
-  const cx = theme.stage.width / 2;
-  const cy = theme.stage.height / 2;
+  const cx = 0;
+  const cy = 0;
   const common = { id, objectTag: `${kind}-p${slideIndex + 1}-${serial}`, ...(step > 0 ? { appearAt: step } : {}) };
   const placed = (w        , h        ) => ({ anchor: "center"         , x: cx, y: cy, w, h });
   let el            ;

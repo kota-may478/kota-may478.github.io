@@ -23,6 +23,7 @@ export const NARROW_QUERY = "screen and (max-width:959.98px)";
                         
                                                          
                              
+                            
                     
                     
                                                 
@@ -35,7 +36,7 @@ function patched(s       , patch                )        {
 }
 
 /**
- * 次の状態。遷移は次の 15 件で全部:
+ * 次の状態。遷移は次の 16 件で全部:
  *   T1  width で printing → 変えない（印刷の間は寸法も媒体も画面と違うので置き直さない）
  *   T2  width で narrow が今と同じ → 変えない
  *   T3  width で従来 → 狭い → サムネイルもパネルも閉じる（狭い画面の既定の形）
@@ -43,8 +44,9 @@ function patched(s       , patch                )        {
  *   T5  toggle-thumbs、従来の幅 → 変えない
  *   T6  toggle-thumbs、狭い画面で閉じている → サムネイルを開き、パネルを閉じる
  *   T7  toggle-thumbs、狭い画面で開いている → サムネイルを閉じる
- *   T8  pick、狭い画面で開いている → サムネイルを閉じる
- *   T9  pick、それ以外 → 変えない
+ *   T8  pick → 変えない（欄の中の選択では閉じない）
+ *   T9  close-thumbs、狭い画面で開いている → サムネイルを閉じる
+ *   T9b close-thumbs、それ以外 → 変えない
  *   T10 move → いつも変えない（並べ替えの間は開いたまま）
  *   T11 panel(tab)、従来の幅 → パネルを tab にする
  *   T12 panel(tab が undefined でない)、狭い画面 → パネルを tab にし、サムネイルを閉じる
@@ -60,11 +62,13 @@ export function shellStep(s       , e            )        {
     case "toggle-thumbs":
       if (!s.narrow) return s;
       return s.thumbs ? patched(s, { thumbs: false }) : patched(s, { thumbs: true, panel: undefined });
-    case "pick":
-    case "escape":
+    case "close-thumbs":
       return s.narrow && s.thumbs ? patched(s, { thumbs: false }) : s;
+    case "pick":
     case "move":
       return s;
+    case "escape":
+      return s.narrow && s.thumbs ? patched(s, { thumbs: false }) : s;
     case "panel":
       if (s.narrow && e.tab !== undefined) return patched(s, { panel: e.tab, thumbs: false });
       return patched(s, { panel: e.tab });

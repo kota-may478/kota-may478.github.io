@@ -15,7 +15,7 @@ import { stripTypeScriptTypes } from "../web/shim/node.js";
 import { extname } from "../web/shim/path.js";
                                                                                                                                                                          
 import { anchoredRect, TABLE_DEFAULTS } from "../model/resolve.js";
-import { polylineLength } from "../player/interp.js";
+import { polylineLength, toTopLeftRect } from "../player/interp.js";
                                                                         
 import { renderIpe,              } from "./ipe.js";
 import { inlineKatexCss, renderMath } from "./math.js";
@@ -230,14 +230,14 @@ function renderSlide(slide               , index        , deck              , pi
   const elements = slide.elements.map((el) => {
     const f = initialFrame(el);
     const place = el.kind === "text" || el.kind === "math" ? placementStyle(el.textInset, el.textValign) : "";
-    return `<div class="el ${el.kind}-box" id="${esc(el.id)}" style="${boxStyle(f.rect, `z-index:${el.z};opacity:${f.opacity};${place}`)}">${body(el, f)}</div>`;
+    return `<div class="el ${el.kind}-box" id="${esc(el.id)}" style="${boxStyle(toTopLeftRect(f.rect, theme.stage), `z-index:${el.z};opacity:${f.opacity};${place}`)}">${body(el, f)}</div>`;
   });
   // ページ番号は文字設定の行間で枠の上から描く（枠の高さを行の高さにしない）。オフのスライド（白紙だけ）には節点を出さない。
   const pn = theme.pageNumber;
   const pnStyle = theme.textStyles.pageNumber;
   const pnPlace = placementStyle(pn.textInset ?? { x: 0, y: 0 }, pn.textValign ?? "top");
   const pageNumber = slide.pageNumber
-    ? [`<div class="el page-number" style="${boxStyle(anchoredRect(pn.anchor, pn.x, pn.y, pn.w, pn.h), `font-size:${px(pnStyle.sizePt)}px;font-weight:${pnStyle.weight};line-height:${pnStyle.lineHeight};color:${hex(pnStyle.color)};text-align:${pnStyle.align};${pnPlace}`)}">${esc(pageNumberLabel(deck.slides, index))}</div>`]
+    ? [`<div class="el page-number" style="${boxStyle(toTopLeftRect(anchoredRect(pn.anchor, pn.x, pn.y, pn.w, pn.h), theme.stage), `font-size:${px(pnStyle.sizePt)}px;font-weight:${pnStyle.weight};line-height:${pnStyle.lineHeight};color:${hex(pnStyle.color)};text-align:${pnStyle.align};${pnPlace}`)}">${esc(pageNumberLabel(deck.slides, index))}</div>`]
     : [];
   return `<section class="slide" id="${esc(slide.id)}" data-steps="${slide.stepCount}" lang="${deck.lang}" hidden>\n${[...elements, ...pageNumber].join("\n")}\n</section>`;
 }
