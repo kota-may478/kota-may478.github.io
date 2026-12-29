@@ -9,6 +9,28 @@
 
                                                                    
                                       
+/** 舞台の寸法。座標の原点は舞台の中心で、右と下が正。 */
+                                                       
+
+/** 舞台座標（中心原点）の矩形を、画面上の左上原点の矩形にする。x, y だけを半幅・半高ずらす。 */
+export function toTopLeftRect(r       , stage        )        {
+  return { x: r.x + stage.width / 2, y: r.y + stage.height / 2, w: r.w, h: r.h };
+}
+
+/** 画面上の左上原点の矩形を、舞台座標（中心原点）の矩形にする。x, y だけを半幅・半高ずらす。 */
+export function toCenterRect(r       , stage        )        {
+  return { x: r.x - stage.width / 2, y: r.y - stage.height / 2, w: r.w, h: r.h };
+}
+
+/** 舞台座標（中心原点）の点を、画面上の左上原点の点にする。 */
+export function toTopLeftPoint(p        , stage        )         {
+  return [p[0] + stage.width / 2, p[1] + stage.height / 2];
+}
+
+/** 画面上の左上原点の点を、舞台座標（中心原点）の点にする。 */
+export function toCenterPoint(p        , stage        )         {
+  return [p[0] - stage.width / 2, p[1] - stage.height / 2];
+}
 /** 解決済みのプリセット。effect は morph には無い。 */
                                                                                                  
                                                                                                                      
@@ -222,7 +244,7 @@ export function staticScene(data            , pos          )              {
 
 // anchor の計算はこの 2 つの関数だけが受け持つ（プレイヤーとエディタが共有する）。
 
-/** anchor の点 (ax, ay) と大きさから、左上を原点とする矩形を求める。 */
+/** anchor の点 (ax, ay)（舞台座標、中心原点）と大きさから、左上を表す矩形を求める。 */
 export function rectFromAnchor(a         , ax        , ay        , w        , h        )        {
   return { x: ax - (a.fx * w + a.cx), y: ay - (a.fy * h + a.cy), w, h };
 }

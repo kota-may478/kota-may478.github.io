@@ -10,8 +10,8 @@
 // 溜めた数字は 3 秒で失効し、Delete で全部消え、Backspace で最後の 1 文字が消える。キー 1 つ分の判定は純関数 judgeKey、
 // 移動は純関数 jumpPlayer で、溜めは mountPlayer の閉包にある（タイマーは使わず、キーの時刻で比べる）。
 // Esc はここでは扱わない（動作も preventDefault も無く、溜めた数字も基準時刻も変えない）。エディタ内発表の Esc は present.ts が聞く。
-import { buildTransition, polylineLength, sceneAt, staticScene, staticVisuals } from "./interp.js";
-                                                                                                     
+import { buildTransition, polylineLength, sceneAt, staticScene, staticVisuals, toTopLeftRect } from "./interp.js";
+                                                                                                             
 import { expandSeries } from "./series.js";
 import { lineClass, pieceStyle, textPieceLines, textShape } from "./text.js";
                                            
@@ -205,9 +205,9 @@ function setPlayerText(doc          , node             , text        , bullets  
   node.replaceChildren(...parts);
 }
 
-/** 要素の見え方を DOM に当てはめる。矩形は左上が原点のまま left / top / width / height に入れる。 */
-function applyVisual(doc          , node             , el          , v        )       {
-  const { rect: r } = v;
+/** 要素の見え方を DOM に当てはめる。矩形は舞台座標（中心原点）から画面上の左上原点へ換算して left / top に入れる。 */
+function applyVisual(doc          , node             , el          , v        , stage        )       {
+  const r = toTopLeftRect(v.rect, stage);
   node.style.visibility = v.visible ? "" : "hidden";
   node.style.left = `${r.x}px`;
   node.style.top = `${r.y}px`;
@@ -300,11 +300,11 @@ function elementNodes(section             )                           {
 }
 
 /** スライド 1 枚の要素の見え方（要素の id から Visual）を、section の中の箱に当てはめる。 */
-function applySlide(doc          , nodes                          , slide        , visuals                        )       {
+function applySlide(doc          , nodes                          , slide        , visuals                        , stage        )       {
   for (const el of slide.elements) {
     const node = nodes.get(el.id);
     const v = visuals[el.id];
-    if (node !== undefined && v !== undefined) applyVisual(doc, node, el, v);
+    if (node !== undefined && v !== undefined) applyVisual(doc, node, el, v, stage);
   }
 }
 
@@ -312,8 +312,8 @@ function applySlide(doc          , nodes                          , slide       
  * スライド 1 枚のステップ step の静的な状態を、そのスライドの section に当てはめる（プレイヤーと同じ描画）。
  * section の表示・非表示と舞台の拡大縮小は呼ぶ側が受け持つ。エディタのキャンバスが使う。
  */
-export function applyStaticStep(doc          , section             , slide        , step        )       {
-  applySlide(doc, elementNodes(section), slide, staticVisuals(slide, step));
+export function applyStaticStep(doc          , section             , slide        , step        , stage        )       {
+  applySlide(doc, elementNodes(section), slide, staticVisuals(slide, step), stage);
 }
 
 /** プレイヤーの今の位置と、遷移が走っているか。mountPlayer が状態の変わるたびに onChange へ渡す。 */
@@ -365,7 +365,7 @@ export function mountPlayer(doc          , opts              )                  
       section.style.zIndex = String(order);
       section.style.opacity = sv.opacity === 1 ? "" : String(sv.opacity);
       section.style.transform = sv.dx === 0 && sv.dy === 0 ? "" : `translate(${sv.dx}px, ${sv.dy}px)`;
-      applySlide(doc, nodes[sv.slide], data.slides[sv.slide], sv.elements);
+      applySlide(doc, nodes[sv.slide], data.slides[sv.slide], sv.elements, data.stage);
     });
   };
   const render = (now        ) => {

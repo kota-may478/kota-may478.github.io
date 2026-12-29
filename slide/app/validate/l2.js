@@ -8,7 +8,7 @@
 // 点列を使う規則（point-count、data-limit-*、data-x-order）を飛ばす（点列は空なので out-of-stage も出ない）。
 import { existsSync, readFileSync } from "../web/shim/fs.js";
 import katex from "../../vendor/katex.mjs";
-import { figureLimit, fitsFigureLimit, gridSteps, isGridField, isGridPoint, isSize,                } from "../model/grid.js";
+import { figureLimit, fitsFigureLimit, gridSteps, isGridField, isGridPoint, isSize, stageBounds,                } from "../model/grid.js";
 import { isPointKind, seriesStatus, STATUS_FIELD, tableColumns } from "../model/resolve.js";
 import { isVisible, stepRangeProblem } from "../model/steps.js";
              
@@ -287,7 +287,8 @@ export const L2_RULES                    = [
     check: (deck) =>
       perVisibleFrame(deck, (_el, { rect: r }) => {
         const { width, height } = deck.theme.stage;
-        return r.x < 0 || r.y < 0 || r.x + r.w > width || r.y + r.h > height
+        const b = stageBounds(deck.theme.stage);
+        return r.x < b.x || r.y < b.y || r.x + r.w > b.x + b.w || r.y + r.h > b.y + b.h
           ? `矩形 (${r.x}, ${r.y}, ${r.w}×${r.h}) が舞台 ${width}×${height} からはみ出す`
           : undefined;
       }),

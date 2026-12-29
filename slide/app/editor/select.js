@@ -15,7 +15,7 @@
 //   位置整理 arrangeElements（揃える相手は選択範囲かスライド）と等間隔 distributeElements
 //   文字の揃え setTextAlign と、今効いている揃え effectiveTextAlign
 import { canEdit, frameRect, gridOf, layoutRect, moveElement, round2, updateElement, withKey } from "./core.js";
-import { roundPos } from "../model/grid.js";
+import { roundPos, stageBounds } from "../model/grid.js";
                                                                          
 import { alignElement, copyElement, dragCopyElement, duplicateElement, pasteElement, reorderElement } from "./ops.js";
                                                                     
@@ -243,7 +243,6 @@ export function arrangeElements(deck         , slideIndex        , items        
   if (items.length === 1 && to === "slide") return alignElement(deck, slideIndex, items[0].el.id, items[0].pel, step, theme, how);
   const rects = itemRects(items, step);
   const B = boundsOf(rects);
-  const { width: W, height: H } = theme.stage;
   const g = gridOf(theme);
   /** 矩形 r の、揃えた後の左上（片方の軸だけ動く）。 */
   const place = (r       , box       )         => ({
@@ -256,7 +255,7 @@ export function arrangeElements(deck         , slideIndex        , items        
       return [round2(x - r.x), round2(y - r.y)];
     })
     : (() => {
-      const [x, y] = place(B, { x: 0, y: 0, w: W, h: H });
+      const [x, y] = place(B, stageBounds(theme.stage));
       const d         = [round2(x - B.x), round2(y - B.y)];
       return rects.map(() => d);
     })();
@@ -267,8 +266,9 @@ export function arrangeElements(deck         , slideIndex        , items        
  * 等間隔。3 つ以上の要素を、その軸の中心の順（同点は元の順）に並べ、空きをそろえる。矩形は layoutRect。横は左端、縦は上端を固定する:
  *   最初の始端 s を最寄りの 1 pt へそろえて固定する。n = 要素数、m = n − 1、D = 寸法の和、G0 = 元の全体（最初の始端から最後の終端まで）− D。
  *   空き g は 1 pt の倍数で、まず大きい側 g = ceil(G0 ÷ (2m)) × 2（2 は 1 pt の units。最後の要素も動く）。
- *   s + D + m × g が舞台の軸長を超えるときだけ、g = floor(G0 ÷ (2m)) × 2 へ切り下げる。負の空き（重なり）も式のまま許す。
- *   切り下げてもはみ出すときと、s が負のときは、何も変えずに理由つきで断る。
+ *   s + D + m × g が舞台の軸の最大を超えるときだけ、g = floor(G0 ÷ (2m)) × 2 へ切り下げる。負の空き（重なり）も式のまま許す。
+ *   切り下げてもはみ出すときと、s が舞台の軸の最小未満のときは、何も変えずに理由つきで断る。
+ * 舞台の軸の範囲は stageBounds の最小と最大で決める。
  * 書くのは選んだ軸だけ（横は x、縦は y。点列は全点のその軸、系列の path は series.frame のその軸）。もう片方の軸は、
  * グリッドから外れた古い値も丸めず、スロットから引き継いで省略されていれば書き足さない。量が 0 の要素は何も書かない。
  * 揃える相手（選択範囲 / スライド）には依らない。3 つ未満と、動かせない要素が混ざるときは全体を断る。
@@ -279,19 +279,21 @@ export function distributeElements(deck         , slideIndex        , items     
   if (blocked !== undefined) return refuse(blocked);
   const g = gridOf(theme);
   const horizontal = axis === "horizontal";
-  const length = horizontal ? theme.stage.width : theme.stage.height;
+  const b = stageBounds(theme.stage);
+  const min = horizontal ? b.x : b.y;
+  const max = min + (horizontal ? b.w : b.h);
   const span = (r       )                   => (horizontal ? [r.x, r.w] : [r.y, r.h]);
   const order = itemRects(items, step).map((r, i) => ({ i, r }))
     .sort((a, b) => span(a.r)[0] + span(a.r)[1] / 2 - (span(b.r)[0] + span(b.r)[1] / 2) || a.i - b.i);
   const s = roundPos(span(order[0].r)[0], g);
-  if (s < 0) return refuse(`始端 ${s} が舞台の外（負）にある`);
+  if (s < min) return refuse(`始端 ${s} が舞台の外（${min} 未満）にある`);
   const m = order.length - 1;
   const D = order.reduce((sum, o) => sum + span(o.r)[1], 0);
   const [lastStart, lastSize] = span(order[m].r);
   const G0 = lastStart + lastSize - span(order[0].r)[0] - D;
   let gap = Math.ceil(G0 / (g.pos * m)) * g.pos;
-  if (s + D + m * gap > length) gap = Math.floor(G0 / (g.pos * m)) * g.pos;
-  if (s + D + m * gap > length) return refuse(`舞台（${length} units）に収まらない: 始端 ${s}、要素の合計 ${D}、空き ${gap}×${m}`);
+  if (s + D + m * gap > max) gap = Math.floor(G0 / (g.pos * m)) * g.pos;
+  if (s + D + m * gap > max) return refuse(`舞台（${min}..${max} units）に収まらない: 始端 ${s}、要素の合計 ${D}、空き ${gap}×${m}`);
   const deltas           = items.map(() => [0, 0]);
   let start = s;
   for (const o of order) {

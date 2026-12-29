@@ -42,8 +42,8 @@ import { fitDropdown, placeDropdown, placeSubmenu } from "./narrow.js";
                     
   
 
-/** 今開いているメニュー。placed は、開いたときに画面基準で置いたか（place を通ったか）。 */
-let open                                                                               ;
+/** 今開いているメニュー。placed は、開いたときに画面基準で置いたか（place を通ったか）、hover は乗って切り替わったか。 */
+let open                                                                                               ;
 /** 今開いているサブメニュー（親の項目と入れ物）。開いているメニューの中にだけある。 */
 let sub                                                              ;
 
@@ -80,7 +80,7 @@ function placeSub({ parent, list }                                              
   if (maxHeight !== undefined) list.style.maxHeight = `${maxHeight}px`;
 }
 
-function setOpen(next                                                              )       {
+function setOpen(next                                                              , hover = false)       {
   if (sub !== undefined) setSub(undefined);
   if (open !== undefined) {
     open.list.hidden = true;
@@ -89,7 +89,7 @@ function setOpen(next                                                           
     open.list.style.maxHeight = "";
     open.button.setAttribute("aria-expanded", "false");
   }
-  open = next === undefined ? undefined : { ...next, placed: false };
+  open = next === undefined ? undefined : { ...next, placed: false, hover };
   if (open !== undefined) {
     open.list.hidden = false;
     open.button.setAttribute("aria-expanded", "true");
@@ -181,10 +181,17 @@ export function createMenu(host             , spec          , onPick            
   list.setAttribute("role", "menu");
   list.append(...spec.items.flatMap((item) => itemNodes(doc, item)));
   host.append(button, list);
-  button.addEventListener("click", () => setOpen(open?.button === button ? undefined : { button, list }));
+  button.addEventListener("click", () => {
+    if (open?.button !== button) return setOpen({ button, list });
+    if (open.hover) {
+      open.hover = false;
+      return;
+    }
+    setOpen(undefined);
+  });
   // 別のメニューが開いている間は、ボタンに乗るだけで切り替える。
   button.addEventListener("pointerenter", () => {
-    if (open !== undefined && open.button !== button && open.button.classList.contains("ed-menu-button") && button.classList.contains("ed-menu-button")) setOpen({ button, list });
+    if (open !== undefined && open.button !== button && open.button.classList.contains("ed-menu-button") && button.classList.contains("ed-menu-button")) setOpen({ button, list }, true);
   });
   list.addEventListener("click", (e) => {
     const target = (e.target               ).closest                   ("button");

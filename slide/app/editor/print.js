@@ -23,7 +23,7 @@ export function buildPrintLayer(doc          , stageHtml        , player        
     if (slide === undefined) return;
     for (const el of section.querySelectorAll             (":scope > .el[id]")) el.dataset.pdfElement = el.id;
     const stage = Object.assign(doc.createElement("div"), { className: "stage" });
-    stage.append(staticClone(doc, section, slide, slide.stepCount - 1));
+    stage.append(staticClone(doc, section, slide, slide.stepCount - 1, player.stage));
     const page = Object.assign(doc.createElement("div"), { className: "ed-print-page" });
     page.dataset.printPage = String(i);
     page.append(stage);

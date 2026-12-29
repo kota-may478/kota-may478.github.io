@@ -217,6 +217,7 @@
 //   キャンバスの上の Ctrl+ホイールでスライドだけを拡大縮小する（キャンバスの上の 2 本指も同じ。キーではない）。
 import { applyStaticStep, expandPlayerSeries, pauseVideos } from "../player/runtime.js";
 import { startPresentation } from "./present.js";
+import { toCenterPoint, toCenterRect, toTopLeftPoint, toTopLeftRect } from "../player/interp.js";
                                                                              
                                                                                                                                        
                                                                                                            
@@ -245,7 +246,7 @@ import {
 } from "./select.js";
                                                                          
 import {
-  FIT_MARGIN, PANEL_TABS, PANEL_TITLES, ZOOM_CHOICES, anchoredScroll, gridLineSteps, hhmm, keepPosition, pinchZoom, saveStatus, settlePosition, stepNeighbor, togglePanel, wheelZoom,
+  FIT_MARGIN, PANEL_TABS, PANEL_TITLES, ZOOM_CHOICES, anchoredScroll, gridLineSteps, hhmm, keepPosition, pinchZoom, saveFailureMessage, saveStatus, settlePosition, stepNeighbor, togglePanel, wheelZoom,
   zoomFloor, zoomLabel, zoomModeName, zoomScale,
 } from "./view.js";
                                                     
@@ -687,17 +688,34 @@ function showCanvas()       {
   stageEl.querySelectorAll             (":scope > .slide").forEach((section, i) => {
     section.hidden = i !== S.slide;
     if (section.hidden) pauseVideos(section);
-    if (i === S.slide && slide !== undefined) applyStaticStep(document, section, slide, Math.min(S.step, slide.stepCount - 1));
+    if (i === S.slide && slide !== undefined) applyStaticStep(document, section, slide, Math.min(S.step, slide.stepCount - 1), S.theme.stage);
   });
   placeGrid();
   drawOverlay();
 }
 
 /**
- * グリッド線の節点（エディタの生きた舞台だけに置く。S.stageHtml には入れない）。線は CSS の背景で、段階ごとに縦と横の linear-gradient を
- * 1 組ずつ、太い段階を手前（背景の並びの先）に置く。線の太さは画面上 1px（calc(1px / var(--ed-scale))）で、線の左端・上端が座標に合う。
+ * グリッド線の節点（エディタの生きた舞台だけに置く。S.stageHtml には入れない）。線は CSS の背景で、段階ごとに縦と横の SVG の繰り返しを
+ * 1 組ずつ、太い段階を手前（背景の並びの先）に置く。縦横の中心線は別の層（::before / ::after）が橙色の実線で描く。
  */
 const gridLayer = make("div", { className: "ed-grid" }, { gridLayer: "" });
+const GRID_DASH_PX = 4;
+const GRID_GAP_PX = 4;
+
+function gridTile(color        , stage                                                       , pt        , vertical         )                                                    {
+  const spacing = pt * stage.unitsPerPt;
+  const thickness = 1 / S.scale;
+  const dash = GRID_DASH_PX / S.scale;
+  const period = (GRID_DASH_PX + GRID_GAP_PX) / S.scale;
+  const w = vertical ? spacing : period;
+  const h = vertical ? period : spacing;
+  const rect = vertical ? `x="0" y="0" width="${thickness}" height="${dash}"` : `x="0" y="0" width="${dash}" height="${thickness}"`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect ${rect} fill="${color}"/></svg>`;
+  const image = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  const size = vertical ? `${spacing}px ${period}px` : `${period}px ${spacing}px`;
+  const position = vertical ? `${stage.width / 2}px 0px` : `0px ${stage.height / 2}px`;
+  return { image, size, position };
+}
 
 /**
  * グリッド線の節点を置き直す。入っていて舞台が古くなければ、見える段階（gridLineSteps）を data-steps と背景に書き、舞台の最初の子へ戻す
@@ -711,18 +729,26 @@ function placeGrid()       {
   }
   const upp = S.theme.stage.unitsPerPt;
   const steps = gridLineSteps(S.scale, upp);
+  const rootStyle = getComputedStyle(document.documentElement);
   const images           = [];
   const sizes           = [];
+  const positions           = [];
   for (const pt of steps) {
-    const stop = `var(--ab-grid-${pt}) 0 calc(1px / var(--ed-scale, 1)), transparent 0`;
-    images.push(`linear-gradient(to right, ${stop})`, `linear-gradient(to bottom, ${stop})`);
-    sizes.push(`${pt * upp}px ${pt * upp}px`, `${pt * upp}px ${pt * upp}px`);
+    const color = rootStyle.getPropertyValue(`--ab-grid-${pt}`).trim() || "rgba(68,71,70,.2)";
+    for (const vertical of [true, false]) {
+      const tile = gridTile(color, S.theme.stage, pt, vertical);
+      images.push(tile.image);
+      sizes.push(tile.size);
+      positions.push(tile.position);
+    }
   }
-  const key = steps.join(" ");
-  if (gridLayer.dataset.steps !== key || gridLayer.style.backgroundSize !== sizes.join(", ")) {
-    gridLayer.dataset.steps = key;
+  const key = `${steps.join(" ")}|${S.scale}`;
+  if (gridLayer.dataset.render !== key) {
+    gridLayer.dataset.render = key;
+    gridLayer.dataset.steps = steps.join(" ");
     gridLayer.style.backgroundImage = images.join(", ");
     gridLayer.style.backgroundSize = sizes.join(", ");
+    gridLayer.style.backgroundPosition = positions.join(", ");
   }
   if (stageEl.firstChild !== gridLayer) stageEl.prepend(gridLayer);
 }
@@ -762,7 +788,8 @@ function emptySlotNode(slot           , names                   )              {
   const { rect: r, textInset: inset, textValign: valign } = slot;
   const lang = deck().lang ?? "ja";
   const node = make("div", { className: "ed-empty-slot", lang }, { emptySlot: slot.name });
-  Object.assign(node.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
+  const css = toTopLeftRect(r, S.theme.stage);
+  Object.assign(node.style, { left: `${css.x}px`, top: `${css.y}px`, width: `${css.w}px`, height: `${css.h}px` });
   const place = make("div", { className: "ed-empty-slot-place" });
   Object.assign(place.style, { padding: `${inset.y}px ${inset.x}px`, justifyContent: valign === "center" ? "center" : valign === "bottom" ? "flex-end" : "flex-start" });
   // src/render/html.ts の文字の式と同じ（大きさは sizePt × unitsPerPt、英語のデッキの両端揃えは左揃え）。
@@ -792,7 +819,8 @@ function drawOverlay(preview                             , guides          = [],
   const nodes                = [];
   const box = (className        , r       , data                         = {}) => {
     const node = make("div", { className }, data);
-    Object.assign(node.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
+    const css = toTopLeftRect(r, S.theme.stage);
+    Object.assign(node.style, { left: `${css.x}px`, top: `${css.y}px`, width: `${css.w}px`, height: `${css.h}px` });
     nodes.push(node);
   };
   markLiveVideo();
@@ -833,7 +861,7 @@ function drawOverlay(preview                             , guides          = [],
       box(visible ? "ed-sel" : "ed-sel ed-hidden", r, { selId: id });
       if (S.selected.length === 1 && canEdit(el, S.step, "resize").ok) {
         for (const h of HANDLES) {
-          const [x, y] = handlePoint(r, h);
+          const [x, y] = toTopLeftPoint(handlePoint(r, h), S.theme.stage);
           const handle = make("div", { className: "ed-handle" }, { handle: h });
           Object.assign(handle.style, { left: `${x}px`, top: `${y}px`, cursor: `${h}-resize` });
           nodes.push(handle);
@@ -852,8 +880,9 @@ function drawOverlay(preview                             , guides          = [],
   }
   for (const g of guides) {
     const line = make("div", { className: `ed-guide ed-${g.axis}`, title: g.label });
-    if (g.axis === "x") line.style.left = `${g.at}px`;
-    else line.style.top = `${g.at}px`;
+    const at = g.at + (g.axis === "x" ? S.theme.stage.width / 2 : S.theme.stage.height / 2);
+    if (g.axis === "x") line.style.left = `${at}px`;
+    else line.style.top = `${at}px`;
     nodes.push(line);
   }
   overlay.replaceChildren(...nodes);
@@ -864,11 +893,12 @@ function drawOverlay(preview                             , guides          = [],
  * 舞台の外でも見え、スクロールできる範囲を広げない）。当たりの判定は切る前の矩形で行う。
  */
 function clipToSizer(r       )        {
-  const x0 = Math.max(r.x, -S.offset[0] / S.scale);
-  const y0 = Math.max(r.y, -S.offset[1] / S.scale);
-  const x1 = Math.min(r.x + r.w, (sizer.clientWidth - S.offset[0]) / S.scale);
-  const y1 = Math.min(r.y + r.h, (sizer.clientHeight - S.offset[1]) / S.scale);
-  return { x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) };
+  const c = toTopLeftRect(r, S.theme.stage);
+  const x0 = Math.max(c.x, -S.offset[0] / S.scale);
+  const y0 = Math.max(c.y, -S.offset[1] / S.scale);
+  const x1 = Math.min(c.x + c.w, (sizer.clientWidth - S.offset[0]) / S.scale);
+  const y1 = Math.min(c.y + c.h, (sizer.clientHeight - S.offset[1]) / S.scale);
+  return toCenterRect({ x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) }, S.theme.stage);
 }
 
 /** 動画 1 つだけを選んでいるとき、その舞台の箱に data-ed-live を付ける（操作部品を使える。ほかの動画からは外す）。 */
@@ -895,7 +925,7 @@ function liveVideoPress(id        , e              , p        )          {
 function stageRect(node         )        {
   const f = frame.getBoundingClientRect();
   const r = node.getBoundingClientRect();
-  return { x: (r.left - f.left) / S.scale, y: (r.top - f.top) / S.scale, w: r.width / S.scale, h: r.height / S.scale };
+  return toCenterRect({ x: (r.left - f.left) / S.scale, y: (r.top - f.top) / S.scale, w: r.width / S.scale, h: r.height / S.scale }, S.theme.stage);
 }
 
 /** 表 id の、row 行 col 列（0 始まり）のセルの節点（舞台の <td> か <th>）。 */
@@ -991,12 +1021,14 @@ function restoreColumns(drag                                   )       {
 
 function toStage(e                           )         {
   const box = frame.getBoundingClientRect();
-  return [(e.clientX - box.left) / S.scale, (e.clientY - box.top) / S.scale];
+  return toCenterPoint([(e.clientX - box.left) / S.scale, (e.clientY - box.top) / S.scale], S.theme.stage);
 }
 
 function previewRect(id        , r       )       {
   const node = stageNode(id);
-  if (node !== null) Object.assign(node.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
+  if (node === null) return;
+  const css = toTopLeftRect(r, S.theme.stage);
+  Object.assign(node.style, { left: `${css.x}px`, top: `${css.y}px`, width: `${css.w}px`, height: `${css.h}px` });
 }
 
 /** 画面で DRAG_MIN 以上動いたか。 */
@@ -1222,7 +1254,10 @@ function previewCarry(drag       , guides         )       {
     const r = { ...r0, x: r0.x + drag.delta[0], y: r0.y + drag.delta[1] };
     preview.set(id, r);
     const node = drag.copy === undefined ? stageNode(id) : copyNode(drag.copy, id);
-    if (node !== null) Object.assign(node.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
+    if (node !== null) {
+      const css = toTopLeftRect(r, S.theme.stage);
+      Object.assign(node.style, { left: `${css.x}px`, top: `${css.y}px`, width: `${css.w}px`, height: `${css.h}px` });
+    }
   }
   drawOverlay(preview, guides);
 }
@@ -1541,7 +1576,7 @@ function openDirect(id        , caret         )       {
   const originalRuns = el.kind === "text" ? el.runs : undefined;
   const colors = S.theme.colors;
   S.textEdit = openDirectEdit({
-    host: frame, id, rect: frameRect(pel, S.step), value: original, stage: stageEl, tex: el.kind === "math", markers: S.theme.bullet.markers, caret,
+    host: frame, id, rect: toTopLeftRect(frameRect(pel, S.step), S.theme.stage), value: original, stage: stageEl, tex: el.kind === "math", markers: S.theme.bullet.markers, caret,
     source: stageNode(id)?.querySelector             (el.kind === "text" ? ".text" : ".math") ?? null,
     ...(el.kind === "text" ? { runs: originalRuns ?? [], runColor: (t        ) => (Object.hasOwn(colors, t) ? colors[t].hex : undefined), onChange: syncRunButtons } : {}),
     done: (value, runs) => {
@@ -1573,7 +1608,7 @@ function openSlotEdit(name        )       {
   const slideIndex = S.slide;
   const colors = S.theme.colors;
   S.textEdit = openDirectEdit({
-    host: frame, id: `empty-slot:${name}`, rect: slot.rect, value: "", stage: stageEl, tex: false, markers: S.theme.bullet.markers, caret: 0,
+    host: frame, id: `empty-slot:${name}`, rect: toTopLeftRect(slot.rect, S.theme.stage), value: "", stage: stageEl, tex: false, markers: S.theme.bullet.markers, caret: 0,
     source: overlay.querySelector             (`[data-empty-slot="${CSS.escape(name)}"] .text`),
     runs: [], runColor: (t        ) => (Object.hasOwn(colors, t) ? colors[t].hex : undefined), onChange: syncRunButtons,
     done: (value, runs) => {
@@ -1627,7 +1662,7 @@ function openCell(id        , row        , col        )       {
   const slideIndex = S.slide;
   S.tableCell = { id, row, col };
   S.textEdit = openDirectEdit({
-    host: frame, id, rect: stageRect(node), value: original, stage: stageEl, tex: false, markers: [], source: node               ,
+    host: frame, id, rect: toTopLeftRect(stageRect(node), S.theme.stage), value: original, stage: stageEl, tex: false, markers: [], source: node               ,
     done: (value) => {
       S.textEdit = undefined;
       mark("textEditing", "0");
@@ -1785,6 +1820,16 @@ function sendWidth()       {
 }
 
 thumbsToggle.addEventListener("click", () => dispatchShell({ type: "toggle-thumbs" }));
+const leftPane = document.querySelector             (".ed-left") ;
+window.addEventListener("pointerdown", (e) => {
+  if (!S.shell.narrow || !S.shell.thumbs) return;
+  const target = e.target;
+  if (!(target instanceof Node)) return;
+  if (leftPane.contains(target) || thumbsToggle.contains(target)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  dispatchShell({ type: "close-thumbs" });
+}, true);
 narrowQuery.addEventListener("change", sendWidth);
 printQuery.addEventListener("change", () => {
   if (!printQuery.matches) sendWidth();
@@ -2576,8 +2621,8 @@ async function save(auto = false)                  {
       S.autoFailing = false;
       S.failure = undefined;
       S.lastSaved = { time: hhmm(new Date()), auto };
-      // 保存の間に deck が変わったら「保存完了」は出さない（未保存の表示が残る）。
-      S.message = deck() === sent ? success(auto ? "自動保存完了" : "保存完了") : NO_MESSAGE;
+      // 保存の間に deck が変わったら未保存の表示が残る。成功の一時文言は出さず、前の失敗表示も消す。
+      S.message = NO_MESSAGE;
     } else if (status === 409 && editorOptions.onSaveConflict !== undefined) {
       S.message = failure(SYNC_CONFLICT_MESSAGE);
     } else if (status === 409) {
@@ -2588,7 +2633,7 @@ async function save(auto = false)                  {
       S.message = failure("保存しなかった: 違反がある");
       S.failure = "違反がある（422）";
     } else {
-      failed(`保存できなかった（${status}）: ${text.trim()}`, `（${status}）${text.trim()}`);
+      failed(saveFailureMessage(status, text), `（${status}）${text.trim()}`);
     }
   } catch (e) {
     if (mine !== round) return 0;
@@ -3225,7 +3270,7 @@ export async function startEditor(to               , opts                = {})  
   part("deck-name").textContent = init.id;
   exportButton.hidden = backend.exportHtml === undefined;
   part('rail-tab="figures"').hidden = opts.openFigure === undefined;
-  thumbs = startThumbs(part                  ("slides"), S.theme.stage.width, {
+  thumbs = startThumbs(part                  ("slides"), S.theme.stage, {
     pick: (index) => {
       goSlide(index);
       dispatchShell({ type: "pick" });

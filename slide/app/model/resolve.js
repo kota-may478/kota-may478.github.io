@@ -255,9 +255,10 @@ function resolveElement(
   const style = theme.textStyles[role];
   const placed = !isPointKind(raw.kind);
 
-  // 基本の層の幾何。x, y を省くと、要素のアンカーの点をスロットの同じアンカーの点にそろえる
-  // （固有の点のアンカーでは、要素の左上をスロットの左上にそろえる）。w, h を省くとスロットの大きさを継承する。
-  const base       = slot ?? { x: 0, y: 0, w: 0, h: 0 };
+  // 基本の層の幾何（舞台座標、中心原点）。x, y を省くと、要素のアンカーの点をスロットの同じアンカーの点にそろえる
+  // （固有の点のアンカーでは、要素の左上をスロットの左上にそろえる）。スロットも無ければ舞台の左上を既定にする。
+  // w, h を省くとスロットの大きさを継承する。
+  const base       = slot ?? { x: -theme.stage.width / 2, y: -theme.stage.height / 2, w: 0, h: 0 };
   const w = raw.w ?? base.w;
   const h = raw.h ?? base.h;
   const anchor = anchorOffset(raw);

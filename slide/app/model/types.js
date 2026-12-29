@@ -31,6 +31,7 @@ export const LAYOUT_NAMES = [
 /** 色トークン名（theme の colors のキー）。 */
                            
 
+/** ステージ座標（中心が原点、右と下が正）の矩形。x, y は左上。 */
                                                                   
 
 /** 標準の 9 点の、矩形の中での相対位置（0 = 左・上、1 = 右・下）。 */
@@ -40,7 +41,7 @@ export const STANDARD_FACTORS                                          = {
   "bottom-left": [0, 1], "bottom": [0.5, 1], "bottom-right": [1, 1],
 };
 
-/** アンカーで表した位置を、左上を原点とする矩形にする。 */
+/** アンカーで表した位置（舞台座標、中心原点）を、左上を表す矩形にする。 */
 export function anchoredRect(anchor                , x        , y        , w        , h        )       {
   const [fx, fy] = STANDARD_FACTORS[anchor];
   return { x: x - fx * w, y: y - fy * h, w, h };
@@ -75,6 +76,7 @@ export function anchoredRect(anchor                , x        , y        , w    
                                                      
 /** 文字の置き方。省くと内側余白 0、上寄せ。枠の外形（Rect）は変えない。 */
                                                                                
+/** スロットの矩形（舞台座標、中心原点）。 */
                                                                                  
 /** 表の見た目（テーマの最上位の table。省くと TABLE_DEFAULTS）。headerWeight は見出しの行の太さ、cellPadding はセルの内側余白、ruleWidth は罫線の太さ（units）。 */
                                                                                                 
@@ -132,6 +134,7 @@ export function anchoredRect(anchor                , x        , y        , w    
 
 // ---- deck.json（差分だけ） ----
 
+/** ステージ座標（中心が原点、右と下が正）の点。 */
                                      
 
 /** プリセット名、または { preset, durationMs }（そのプリセットの長さの上書き）。 */
@@ -140,7 +143,7 @@ export function anchoredRect(anchor                , x        , y        , w    
 /** 経路移動。from と to は path の全長に対する位置の割合。 */
                                                                 
 
-/** キーフレーム。t はステップ開始からのミリ秒。x, y は要素の anchor の点。 */
+/** キーフレーム。t はステップ開始からのミリ秒。x, y は舞台座標（中心原点）の要素の anchor の点。 */
                                                                                                                         
 
 /** 位置・大きさ・不透明度とステップ内再生の項目。基本の層と state に共通。 */
@@ -241,6 +244,7 @@ export function anchoredRect(anchor                , x        , y        , w    
  * motionAxes は、位置が motion で決まっている軸（折れ線上の点は一般に小数なので、L2 の規則 grid はその軸の位置を見ない）。
  * motion を重ねた層で両軸に立ち、後の層が x（y）を書くか、キーフレームがその軸の最終値を書くと、その軸だけ外れる。無ければ持たない。
  * 検証のための印で、プレイヤー用データ（render/html.ts の playerData）には写さない。
+ * rect は舞台座標（中心原点）の左上の矩形。
  */
                                                                                                                                                            
 /** 位置の軸。 */
@@ -300,7 +304,7 @@ export function anchoredRect(anchor                , x        , y        , w    
                                  
                   
   
-/** points はステージ座標。系列に結びついた path では、展開後の全点。 */
+/** points は舞台座標（中心原点）。系列に結びついた path では、展開後の全点。 */
                                                                                                                                              
                                                                                                                             
 
